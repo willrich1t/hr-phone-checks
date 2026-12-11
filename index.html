@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Phone frame check</title>
+<meta name="claude:search" content="A phone speed check for a card game's match screen, built to run in a phone browser and inside Telegram. It plays a nearly empty page, an empty full-screen WebGL surface, the match scene drawn as stacked Canvas 2D layers, and the same scene as one WebGL surface, then shows frames a second, the worst second and a result code. Also called a frame-rate test or renderer benchmark.">
+<style>
+/* VOICE: a calm bench instrument, one button, one readout you can photograph.
+   IDEA: a meter's printout: each run a line, the numbers large, one code at the foot to read back.
+   PICTURE: the results table itself, frames a second in large type, runs in the order they ran.
+   COLOUR and TYPE: aluminium and black with one orange pointer; the system's own sans, tabular figures.
+   LAYOUT: one column: title, what this phone is, button, readout, result code, notes. */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--ink:light-dark(#111,#eceef1);--mute:light-dark(#555a61,#9aa0a8);--line:light-dark(#c9ccd1,#2a2d31);--card:light-dark(#f6f7f8,#1c1e21);--acc:#ff4f00}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,4vw,48px) max(4vw,14px);max-width:760px;margin:0 auto}
+h1{font-weight:600;font-size:clamp(28px,6vw,40px);line-height:1.05;margin:0 0 10px;text-wrap:balance}
+p{margin:0 0 10px;max-width:62ch}.mute{color:var(--mute);font-size:14px}
+button{font:600 17px system-ui,sans-serif;min-height:48px;padding:0 22px;border-radius:12px;border:0;background:var(--ink);color:var(--bg);cursor:pointer}
+button.sec{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}button:disabled{opacity:.45;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
+#status{font-size:15px;color:var(--mute);min-height:1.5em}
+#dev{display:grid;grid-template-columns:auto minmax(0,1fr);gap:1px 12px;font-size:13px;line-height:1.35;background:var(--card);border-radius:12px;padding:10px 12px;margin:12px 0}
+#dev dt{color:var(--mute)}#dev dd{margin:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:14px;overflow:hidden;margin-top:8px}
+table{table-layout:fixed}
+th,td{padding:7px 6px;text-align:right;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left;width:34%}
+th{font-size:12px;font-weight:500;color:var(--mute);line-height:1.2;vertical-align:bottom}
+td{font-size:15px}td:first-child{font-size:14px;line-height:1.25}
+td.big{font-size:26px;font-weight:600;line-height:1}
+td small{display:block;font-size:11px;color:var(--mute)}
+body.done .intro{display:none}body.done h1{font-size:24px;margin-bottom:6px}body.done td{padding-block:4px}body.done td.big{font-size:23px}body.done #dev{padding:6px 10px;margin:8px 0}
+tr.mark td.big{color:var(--acc)}
+#code{margin:0 0 8px;padding:10px 12px;border-radius:12px;background:var(--ink);color:var(--bg);font:600 17px/1.35 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere;display:none}
+#copied{font-size:13px;color:var(--mute);white-space:pre-wrap;overflow-wrap:anywhere}
+#stage{position:fixed;inset:0;border:0;width:100vw;height:100vh;display:none;z-index:50;background:#000}
+#cover{position:fixed;inset:0;z-index:60;display:none;align-items:flex-end;justify-content:center;pointer-events:none}
+#cover span{margin-bottom:14px;padding:6px 12px;border-radius:10px;background:#000a;color:#fff;font-size:14px}
+@media(max-width:400px){th,td{padding:6px 4px}td.big{font-size:25px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head>
+<body>
+<div class="band">
+<h1>Phone frame check</h1>
+<p class="intro">Four ways of drawing, each timed on this phone for 8 seconds after 4 seconds to settle: a nearly empty page with one moving dot (the most this browser, or Telegram around it, gives any page), an empty full-screen WebGL surface (the most any WebGL page gets here), the match board the way it draws today (eleven stacked Canvas 2D layers), and the same board as one WebGL surface.</p>
+<p class="mute intro">Let the phone cool first if it is warm, and keep it on the charger. It takes about two minutes and fills the screen while it runs. Do not touch the screen until the table is back.</p>
+<dl id="dev"></dl>
+<div id="status" aria-live="polite"></div>
+<div id="code"></div>
+<table><thead><tr><th>Run</th><th>Frames /s</th><th>Worst second</th><th>Over 50&nbsp;ms</th><th>Done early</th></tr></thead><tbody id="rows"><tr><td colspan="5" class="mute">No run yet.</td></tr></tbody></table>
+<div class="row"><button id="go">Run the check</button><button id="copy" class="sec" disabled>Copy results</button></div>
+<div id="copied"></div>
+<p class="mute intro" style="margin-top:18px">Page done early: the share of frames the page had finished with in under half the frame's time, so the wait was the screen, its compositor or the app around the page. The board uses the game's own art: the arena's painted screen, ten performers' real frames, lights, shadows, particles and effects. PixiJS 8.23.0 (MIT licence) draws the WebGL way.</p>
+</div>
+<iframe id="stage" title="Drawing being measured"></iframe>
+<div id="cover"><span id="coverText"></span></div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const UA=String(navigator.userAgent||'');
+/* Telegram Android injects its bridge (TelegramWebviewProxy) into every frame of its WebView, this one too, so the page
+   can ask Telegram for things; Telegram's answers go to the top page only (the viewer around this one), so the page
+   reads the effect itself: its own size before and after. */
+const proxy=window.TelegramWebviewProxy&&typeof window.TelegramWebviewProxy.postEvent==='function'?window.TelegramWebviewProxy:null;
+const tgUA=/Telegram-Android\/([\d.]+) \(([^;()]*); Android ([\d.]+); SDK (\d+); (LOW|AVERAGE|HIGH)\)/.exec(UA);
+const tgIOS=!!(window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.performAction);
+const tg=!!(proxy||tgUA);
+const browser=/SamsungBrowser\/[\d.]+/.exec(UA)?.[0]||/EdgA?\/[\d.]+/.exec(UA)?.[0]||/Firefox\/[\d.]+/.exec(UA)?.[0]||/Chrome\/[\d.]+/.exec(UA)?.[0]||(/Safari\//.test(UA)?'Safari':'');
+const container=tg?'Telegram Android':tgIOS?'Telegram iPhone':browser?browser.replace('/',' '):'Other';
+const cc=tg?'TA':tgIOS?'TI':/^SamsungBrowser/.test(browser)?'SB':/^Chrome/.test(browser)?'CH':/^Safari/.test(browser)?'SF':'OT';
+const tgClass=tgUA?{LOW:'LOW',AVERAGE:'AVG',HIGH:'HIGH'}[tgUA[5]]:'-';
+const post=(type,data)=>{try{proxy.postEvent(type,JSON.stringify(data||{}));return true;}catch(_){return false;}};
+if(proxy){post('web_app_ready');post('web_app_expand');post('web_app_setup_swipe_behavior',{allow_vertical_swipe:false});}
+let gpu='';
+try{const c=document.createElement('canvas');c.width=c.height=1;const gl=c.getContext('webgl2')||c.getContext('webgl');if(gl){const d=gl.getExtension('WEBGL_debug_renderer_info');gpu=String(gl.getParameter(d?d.UNMASKED_RENDERER_WEBGL:gl.RENDERER)||'').slice(0,64)+(gl instanceof (window.WebGL2RenderingContext||Object)?' (WebGL 2)':' (WebGL 1)');gl.getExtension('WEBGL_lose_context')?.loseContext();}else gpu='no WebGL';}catch(_){gpu='no WebGL';}
+const sizeNow=()=>innerWidth+'×'+innerHeight;
+const ratio=()=>{const w=screen.width,h=screen.height,a=Math.max(w,h)/Math.min(w,h);return w+'×'+h+' at '+(devicePixelRatio||1).toFixed(2)+'x, ratio '+a.toFixed(2);};
+let fs={asked:false,before:'',after:'',grew:null};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function showDev(){
+  const rows=[['Opened in',container+(window.top!==window?' (inside a viewer frame)':'')],
+    ...(tgUA?[['Telegram',tgUA[1]+', class '+tgUA[5]+', Android '+tgUA[3]+' (SDK '+tgUA[4]+')'],['Phone',tgUA[2]]]:[]),
+    ['Screen',ratio()],['This page',sizeNow()],['Graphics',gpu||'?'],['Cores',String(navigator.hardwareConcurrency||'?')],
+    ...(tg?[['Fullscreen',fs.asked?(fs.grew?'asked; the page grew from '+fs.before+' to '+fs.after:'asked; the page stayed '+fs.before+' (Telegram may have refused, or the sheet was full already)'):'asked just before the runs that follow the first bare one']]:[])];
+  $('dev').innerHTML=rows.map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd>').join('');
+}
+showDev();
+const NAMES={bare:'Bare page','gl-empty':'Empty WebGL','canvas':'Today’s board','pixi-webgl':'WebGL board'};
+const LETTER={bare:'b','gl-empty':'g',canvas:'c','pixi-webgl':'w'};
+/* the name each arm's frame reports for itself: a WebGL arm that drew some other way is an error, never a WebGL result */
+const SELF={bare:'bare','gl-empty':'gl-empty',canvas:'canvas2d','pixi-webgl':'pixi-webgl'};
+const WARM=4,MEAS=8;let results=[],running=false;
+const runOne=(arm,label)=>new Promise(res=>{
+  const f=$('stage');let done=false;
+  const end=r=>{if(done)return;done=true;removeEventListener('message',on);f.style.display='none';f.src='about:blank';$('cover').style.display='none';res(r);};
+  const on=e=>{if(e.source!==f.contentWindow||!e.data||!e.data.check)return;end({arm,...e.data.check});};
+  addEventListener('message',on);
+  setTimeout(()=>end({arm,fps:0,worst:0,long:0,early:-1,busy:-1,err:'no answer'}),(WARM+MEAS+25)*1000);
+  f.style.display='block';$('coverText').textContent=label;$('cover').style.display='flex';
+  f.src='run.html?arm='+arm+'&measure='+WARM+','+MEAS+'&n=10';
+});
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const pct=v=>v>=0?v+'%':'–';
+function codeOf(){
+  return ['HR2',cc,tgClass,fs.asked?(fs.grew?'F+':'F='):'F-',...results.map(r=>(r.outside?'o':LETTER[r.arm])+(r.err?'x':Math.round(r.fps)+'/'+(r.early>=0?r.early:'-')+'/'+r.long))].join(' ');
+}
+function show(){
+  $('rows').innerHTML=results.map(r=>'<tr'+(r.arm==='pixi-webgl'?' class="mark"':'')+'><td>'+esc(NAMES[r.arm]||r.arm)+'<small>'+(r.outside?'before fullscreen · ':'')+(r.got?esc(r.got)+' · ':'')+esc((r.vw||'?')+'×'+(r.vh||'?'))+(r.err?' · '+esc(r.err):'')+'</small></td><td class="big">'+(r.err?'–':Math.round(r.fps))+'</td><td>'+(r.err?'–':Math.round(r.worst))+'</td><td>'+(r.err?'–':r.long)+'</td><td>'+(r.err?'–':pct(r.early))+'</td></tr>').join('')||'<tr><td colspan="5" class="mute">No run yet.</td></tr>';
+  if(results.length){$('code').style.display='block';$('code').textContent=codeOf();}
+}
+$('go').addEventListener('click',async()=>{
+  if(running)return;running=true;document.body.classList.remove('done');$('go').disabled=true;$('copy').disabled=true;results=[];$('copied').textContent='';show();
+  const order=['bare','gl-empty','canvas','pixi-webgl','pixi-webgl','canvas','gl-empty','bare'];
+  const plan=tg?[{arm:'bare',outside:true},...order.map(arm=>({arm}))]:order.map(arm=>({arm}));
+  for(let i=0;i<plan.length;i++){
+    const step=plan[i];
+    if(tg&&!step.outside&&!fs.asked){
+      $('status').textContent='Asking Telegram for fullscreen…';
+      fs.asked=true;fs.before=sizeNow();post('web_app_request_fullscreen',{blur:false});
+      await wait(2000);fs.after=sizeNow();fs.grew=fs.after!==fs.before;showDev();
+    }
+    const label='Run '+(i+1)+' of '+plan.length+': '+NAMES[step.arm]+(step.outside?', before fullscreen':'');
+    $('status').textContent=label+'…';
+    const r=await runOne(step.arm,label);
+    const wrong=!r.err&&r.arm!==SELF[step.arm]?'drew as '+r.arm+', not as asked':'';
+    results.push({...r,err:r.err||wrong,arm:step.arm,outside:!!step.outside});show();
+  }
+  document.body.classList.add('done');scrollTo(0,0);
+  $('status').textContent='Done. Take one screenshot of this screen.';
+  $('copy').disabled=false;$('go').disabled=false;running=false;
+});
+$('copy').addEventListener('click',async()=>{
+  const lines=['Phone frame check',...[...document.querySelectorAll('#dev dt')].map(dt=>dt.textContent+': '+dt.nextElementSibling.textContent),
+    ...results.map(r=>(NAMES[r.arm]||r.arm)+(r.outside?' (before fullscreen)':'')+': '+(r.err?r.err:Math.round(r.fps)+' fps, worst second '+Math.round(r.worst)+', over 50 ms '+r.long+', done early '+pct(r.early)+', busy '+pct(r.busy)+', '+(r.got?r.got+', ':'')+r.vw+'×'+r.vh)),codeOf()];
+  const t=lines.join('\n');
+  try{await navigator.clipboard.writeText(t);$('status').textContent='Copied.';}catch(_){$('status').textContent='Copy is blocked here; the screenshot is enough.';$('copied').textContent=t;}
+});
+}
+</script>
+</body></html>

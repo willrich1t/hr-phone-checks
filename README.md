@@ -1,1 +1,9 @@
-# hr-phone-checks
+# Phone check pages
+
+Small pages that time how a phone draws a card game's match board, run in the phone's browser or inside Telegram.
+
+- `index.html`: the phone frame check. It times a nearly empty page, an empty WebGL surface, the board as stacked
+  Canvas 2D layers and the board as one WebGL surface, and shows frames a second with a short result code.
+
+PixiJS 8.23.0 (MIT licence) is bundled in `lib/pixi.min.js` with its licence notice. The pictures under `assets/` are
+the game's own art, all rights reserved; they are here only so the check can draw them.
