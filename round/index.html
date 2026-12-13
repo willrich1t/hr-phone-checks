@@ -49,6 +49,8 @@
   /* the 30-minute run's board: the new board drawing from the picture store (the path that holds the most in graphics
      memory, so the one that can run out of it) */
   const LONG_STORE = 1;
+  /* the plan the start page's button plays: "full" on round/; "ko" on the knockout variants' folder (cel/, 13 Dec) */
+  const START_MODE = "full";
   const KEY = "hrRound";
   const Q = new URLSearchParams(location.search);
   const app = document.getElementById("app");
@@ -103,6 +105,18 @@
   function planFor(mode, dev) {
     if (mode === "long") return [S("30", "30 minutes of matches on " + C, "gpu", LONG_STORE, "long", { minutes: 30, play: 100 })];
     if (mode === "probes") return [];
+    /* the knockout's lighter variants (Headroom, 13 Dec 12:25 UTC; Integration's go 12:23): the cel kind's busy match on
+       C with the celebrations on and globalThis.__PARK_CEL_KO__ set ('light' or 'flash'; unset = as built), against as
+       built (Y) and off (X), Y L F X F L Y against the phone's warming */
+    if (mode === "ko") return [
+      S("Y1", "Knockouts and win confetti as built, " + C, "gpu", 1, "cel", { cel: 1 }),
+      S("L1", "Knockouts lighter ('light'), " + C, "gpu", 1, "cel", { cel: 1, ko: "light" }),
+      S("F1", "Knockouts as a flash ('flash'), " + C, "gpu", 1, "cel", { cel: 1, ko: "flash" }),
+      S("X1", "Knockouts and win confetti off, " + C, "gpu", 1, "cel", { cel: 0 }),
+      S("F2", "Knockouts as a flash ('flash'), " + C, "gpu", 1, "cel", { cel: 1, ko: "flash" }),
+      S("L2", "Knockouts lighter ('light'), " + C, "gpu", 1, "cel", { cel: 1, ko: "light" }),
+      S("Y2", "Knockouts and win confetti as built, " + C, "gpu", 1, "cel", { cel: 1 })
+    ];
     const touch = dev && dev.eventTiming;
     if (where.startsWith("telegram")) return [
       S("A1", "Busy match, " + A, "today", 0, "busy"), S("C1", "Busy match, " + C, "gpu", 1, "busy"),
@@ -118,7 +132,9 @@
       /* the knockout and the win confetti, with (Y) and without (X), A-B-B-A: five knockouts and an Ovation on the busy match */
       S("Y1", "Knockouts and win confetti on, " + C, "gpu", 1, "cel", { cel: 1 }), S("X1", "Knockouts and win confetti off, " + C, "gpu", 1, "cel", { cel: 0 }),
       S("X2", "Knockouts and win confetti off, " + C, "gpu", 1, "cel", { cel: 0 }), S("Y2", "Knockouts and win confetti on, " + C, "gpu", 1, "cel", { cel: 1 }),
-      S("WC", "Worst case, " + C, "gpu", 1, "worst"), S("WB", "Worst case, " + B, "gpu", 0, "worst"), S("WA", "Worst case, " + A, "today", 0, "worst"),
+      S("WC", "Worst case, " + C, "gpu", 1, "worst"),
+      /* the worst case with the tides, floor and effects in the scene too (Integration 13 Dec 12:43 UTC, the iPhone's deck cost) */
+      S("WG", "Worst case, " + C + ", tides, floor and effects in the scene", "gpu", 1, "worst", { tides: 1 }), S("WB", "Worst case, " + B, "gpu", 0, "worst"), S("WA", "Worst case, " + A, "today", 0, "worst"),
       /* a few big acts: the worst case for the pictures the board pins (Integration, 13 Dec 01:37 UTC), C and G arms */
       S("KC", "A few big acts, " + C, "gpu", 1, "big"), S("KG", "A few big acts, " + C + ", tides, floor and effects in the scene", "gpu", 1, "big", { tides: 1 }),
       S("N", "The page with the board not drawn", "today", 0, "nodraw"),
@@ -181,7 +197,7 @@
       const f = x.frames || {}, g = x.game || {}, dr = x.drawn || {}, t = x.tex || {};
       const row = [p.label, REND[dr.rend] || dr.rend || "?", dr.why || "", R1(f.fps), f.p95, f.p99, f.longest, f.over50, g.fps ?? null, R1(dr.texMb), t.mb ?? null, t.peakMb ?? null, t.evicted ?? null, t.overMb ?? null, t.standMb ?? null, t.pageMisses ?? null, x.compiles ? x.compiles.n : null, x.errorCount || 0, x.missingCount || 0];
       out.R.push(row);
-      if ((p.label === "C1" || p.label === "C2" || p.tides) && x.frames) {
+      if ((p.label === "C1" || p.label === "C2" || p.label === "WC" || p.tides) && x.frames) {
         const f = x.frames, td = x.tides || {}, g = x.game || {};
         (out.TD = out.TD || {})[p.label] = [td.scene == null ? null : td.scene ? 1 : 0, f.p50, f.p95, f.longest, f.over33, f.over50, f.work, f.lag, g.busy ?? null, g.script ?? null,
           td.under == null ? null : td.under ? 1 : 0, td.over == null ? null : td.over ? 1 : 0, td.deck ? td.deck.path ?? null : null, td.deck ? td.deck.copies ?? null : null];
@@ -214,10 +230,10 @@
   /* ---- screens ---- */
   function startScreen(r) {
     const dev = window.HRProbes ? window.HRProbes.device() : null;
-    const full = planFor("full", dev);
+    const full = planFor(START_MODE, dev);
     const has = r && r.id === EXPORT && Array.isArray(r.results) && r.results.length;
     /* a round that stopped partway (the browser or the phone stopped it): carry on from the first step without a result */
-    const plan = r && r.id === EXPORT && Array.isArray(r.plan) && r.plan.length && r.doneAt == null && r.mode === "full" ? r.plan : null;
+    const plan = r && r.id === EXPORT && Array.isArray(r.plan) && r.plan.length && r.doneAt == null && (r.mode === "full" || r.mode === "ko") ? r.plan : null;
     const next = plan ? plan.findIndex((p, i) => !(r.results || [])[i]) : -1;
     app.innerHTML = `
       <h1>Phone check: the new match board</h1>
@@ -233,7 +249,7 @@
       ${HEADROOM_URL && !HEADROOM_URL.startsWith("__") ? `<button id="head" class="second">Graphics headroom test (only when asked)</button>` : ""}
       ${has ? `<button id="last" class="second">Show the last results</button>` : ""}
       <p class="muted">Nothing is sent anywhere by this page. At the end it shows a link with the results for you to send back.</p>`;
-    document.getElementById("go").onclick = () => begin("full");
+    document.getElementById("go").onclick = () => begin(START_MODE);
     const c = document.getElementById("cont");
     if (c) c.onclick = () => { if (r.started) delete r.started[next]; delete r.hop; write(r); between(r, next); };
     document.getElementById("long").onclick = () => begin("long");
@@ -251,8 +267,9 @@
     const dev = window.HRProbes ? window.HRProbes.device() : null;
     r.probes.device = dev;
     st.textContent = "Checking the browser's cache...";
-    try { r.probes.cacheOnly = window.HRCacheOnly ? await window.HRCacheOnly("probe/cannonball-coyote-1-58.webp") : null; } catch (e) { r.probes.cacheOnly = { verdict: "other", err: String(e && e.message || e).slice(0, 80) }; }
-    if (mode !== "long") {
+    /* (the knockout variants' plan has no probes: the main round has them) */
+    if (mode !== "ko") try { r.probes.cacheOnly = window.HRCacheOnly ? await window.HRCacheOnly("probe/cannonball-coyote-1-58.webp") : null; } catch (e) { r.probes.cacheOnly = { verdict: "other", err: String(e && e.message || e).slice(0, 80) }; }
+    if (mode !== "long" && mode !== "ko") {
       try {
         r.probes.resize = await window.HRProbes.resize(["probe/bruno-the-bear-1-175.webp", "probe/balloon-vendor-2.webp", "probe/cannonball-coyote-1-58.webp"],
           (file, s) => { st.textContent = "Checking how this browser shrinks pictures (" + String(file).split("/").pop().split("-")[0] + ", " + s + ")..."; });

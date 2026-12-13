@@ -53,7 +53,9 @@
         /* the celebrations' sub-arm of kind cel: 1 on (the server's switch with the GPU Surface), 0 off (?celebrate=0) */
         cel: String(pick("cel", Q.get("celebrate") === "0" ? "0" : "1")) !== "0",
         tides: String(pick("tides", "0")) === "1",
-        label: String(pick("label", ""))
+        label: String(pick("label", "")),
+        /* the knockout's variant (kind cel, celebrations on): 'light' | 'flash' sets globalThis.__PARK_CEL_KO__ */
+        ko: String(pick("ko", ""))
     };
     if (cfg.kind === "worst") cfg.secs = Math.max(cfg.secs, 10);
     /* The screen stays on through the whole round (13 Dec: on the A50's first run the round stalled between two steps,
@@ -172,6 +174,8 @@
     if (cfg.store) globalThis.__PARK_STORE_SHEETS__ = true;
     /* (the knockout and the win confetti off: the switch says so with ?celebrate=0, and the lab's own word wins too) */
     if (cfg.kind === "cel" && !cfg.cel) globalThis.__PARK_CELEBRATE__ = false;
+    /* (the knockout's lighter variants, Headroom 13 Dec: read by their build of the gpu module; unset = as built) */
+    if (cfg.kind === "cel" && cfg.cel && (cfg.ko === "light" || cfg.ko === "flash")) globalThis.__PARK_CEL_KO__ = cfg.ko;
     /* (the tides on the scene, B of Tides' A-B, ruled 12 Dec 14:12 UTC: set before the match board is made) */
     /* (the floor and the effects layers on the scene too, judged with the tides: Integration 12 Dec 15:37 UTC; each
      switch reads its own global when the board is made, and a build without them reads nothing here) */
@@ -854,8 +858,11 @@
                 if (cfg.kind === "worst") {
                     const win = measure(M, cfg.secs);
                     await sleep(Math.max(0, cfg.secs * 1000 - 9000));
+                    /* (the scene's signs before the finale ends the match and the board is put away: WG, 13 Dec) */
+                    const tidesEarly = tidesNow(M);
                     play.finale().catch(() => {});
                     Object.assign(result, await win);
+                    if (!result.tides || result.tides.scene == null) result.tides = tidesEarly;
                 } else Object.assign(result, await measure(M, cfg.secs));
                 result.held = heldNow(M);
                 if (cfg.kind === "loss") { badge(cfg.label ? cfg.label + ": graphics reset test" : "reset test"); result.loss = await lossRun(M); }
