@@ -96,6 +96,19 @@
         };
     };
     const hookTimer = setInterval(hookStage, 200);
+    /* the store's manifests that failed to read in this run, when (page clock, ms), and the browser's timing of each
+       (the store thread, 13 Dec 12:23 UTC: the A50's 'manifest' page misses) */
+    const manifestFails = () => {
+        try {
+            const T = hookedStage && hookedStage.textures, list = T && T.manifests ? [...T.manifests].filter(([u, m]) => m && m.failedMs) : [];
+            return list.slice(0, 8).map(([u, m]) => {
+                let e = null;
+                try { e = performance.getEntriesByName(new URL(u, location.href).href).slice(-1)[0] || null; } catch (_) { e = null; }
+                return { u: String(u).slice(0, 160), failedMs: Math.round(m.failedMs), dur: e ? Math.round(e.duration) : null, size: e ? e.transferSize : null,
+                    status: e && "responseStatus" in e ? e.responseStatus : null, start: e ? Math.round(e.startTime) : null };
+            });
+        } catch (_) { return []; }
+    };
     /* The game asks the browser's "Leave site?" when a page the player has touched unloads during a match (rivals.js
        LeaveGuard, on a web page). Between two steps the round leaves on purpose, so it says so the game's way
        (HypeRivalsLeaveGuard.intend), and a listener registered before the game's own stops the question if anything
@@ -764,6 +777,7 @@
         clearInterval(hookTimer);
         if (result && typeof result === "object" && result.vis == null) result.vis = visNow();
         if (result && typeof result === "object" && faultLog.length) result.faultLog = faultLog.slice(0, 10);
+        if (result && typeof result === "object") { const mf = manifestFails(); if (mf.length) result.manifestFails = mf; }
         window.__lab.result = result; window.__lab.done = true;
         const r = readRound();
         r.results = Array.isArray(r.results) ? r.results : [];

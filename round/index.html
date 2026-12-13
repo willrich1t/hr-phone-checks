@@ -171,6 +171,8 @@
       /* (times the page was hidden during the run and for how long; whether the screen lock held; a slow way back) */
       if (x.vis) { if (x.vis.hidden) (out.VH = out.VH || {})[p.label] = [x.vis.hidden, x.vis.ms]; if (out.wk == null) out.wk = x.vis.wake; }
       if (x.hopMs > 3000) (out.HP = out.HP || {})[p.label] = x.hopMs;
+      /* (the store's failed manifests: file, when it failed, the browser's duration, size and status for it) */
+      if (Array.isArray(x.manifestFails) && x.manifestFails.length) (out.MF = out.MF || {})[p.label] = x.manifestFails.slice(0, 4).map(f => [String(f.u).split("/").slice(-3).join("/"), f.failedMs, f.dur, f.size, f.status, f.start]);
       /* (the GPU stage's faults and fallback: when, the error's words and its first frame) */
       if (Array.isArray(x.faultLog) && x.faultLog.length) (out.FL = out.FL || {})[p.label] = x.faultLog.slice(0, 3).map(f => f.fallBack ? [f.t, "fallBack " + f.fallBack] : [f.t, f.n + ": " + f.m, String(f.s || "").split(" | ").slice(1, 3).join(" | ").replace(/https?:\/\/[^/\s)]+/g, "").replace(/\s+/g, " ").slice(0, 200)]);
       if (x.err) { out.R.push([p.label, "err", String(x.err).slice(0, 60)]); return; }
