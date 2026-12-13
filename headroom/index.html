@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hype Rivals graphics headroom demo</title>
+<meta name="claude:search" content="A live demo page of GPU building blocks drawn over a stand-in of a card game's match board: confetti and coin particles, sweeping spotlights, glowing sparkles, a knockout shockwave, a night scene and heat haze. Tap a scene to see it run on your phone, with a frame-rate readout and a button that measures the phone.">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#fff;font:15px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+#board{position:absolute;inset:0;overflow:hidden}
+.stagebox{position:absolute;top:96px;bottom:150px;border:2px solid #ffffff40;border-radius:14px;z-index:12;box-sizing:border-box;pointer-events:none}
+.meter{position:absolute;top:64px;width:84px;height:10px;border-radius:5px;background:#0006;overflow:hidden;z-index:12}
+.meter i{display:block;height:100%;width:60%;background:linear-gradient(90deg,#ffd34d,#ff7a2f)}
+#top{position:absolute;left:0;right:0;top:0;z-index:30;padding:8px 8px 0;background:linear-gradient(#0b0820f0,#0b082000)}
+#chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:6px}
+#chips::-webkit-scrollbar{display:none}
+#chips button{flex:none;min-height:36px;padding:0 13px;border-radius:18px;border:1px solid #ffffff38;background:#1d1640d0;color:#fff;font:600 14px system-ui,sans-serif}
+#chips button[aria-pressed=true]{background:#ffd34d;color:#1b1030;border-color:#ffd34d}
+#badge{position:absolute;right:8px;top:52px;z-index:30;font:600 11px system-ui,sans-serif;background:#ff4f00;color:#fff;padding:2px 7px;border-radius:9px}
+#meter{position:absolute;left:8px;top:52px;z-index:30;font:500 11px ui-monospace,Menlo,monospace;background:#000a;padding:2px 6px;border-radius:6px;max-width:calc(100% - 140px)}
+#bottom{position:absolute;left:0;right:0;bottom:0;z-index:30;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(#0b082000,#0b0820f2 28%)}
+#caption{margin:0 0 8px;font-size:15px;min-height:3.9em}
+#row{display:flex;gap:10px;align-items:center;justify-content:space-between}
+#row label{display:flex;gap:7px;align-items:center;font-size:14px;min-height:44px}
+#row input{width:20px;height:20px}
+#benchbtn{min-height:44px;padding:0 14px;border-radius:12px;border:0;background:#fff;color:#1b1030;font:700 14px system-ui,sans-serif}
+#benchbtn:disabled{opacity:.5}
+#rmnote{font-size:12px;opacity:.8;margin:-4px 0 6px}
+#result{position:absolute;left:8px;right:8px;top:92px;z-index:40;white-space:pre-wrap;font:12px/1.4 ui-monospace,Menlo,monospace;background:#000d;border:1px solid #ffffff40;border-radius:10px;padding:10px;max-height:50%;overflow:auto}
+button:focus-visible,input:focus-visible{outline:2px solid #5ad1ff;outline-offset:2px}
+</style>
+</head>
+<body>
+<div id="board"></div>
+<div id="top"><div id="chips" role="group" aria-label="Scenes"></div></div>
+<div id="meter">starting</div>
+<div id="badge">Idea, not in the game</div>
+<pre id="result" hidden></pre>
+<div id="bottom">
+  <p id="caption">Loading the board and the building blocks.</p>
+  <p id="rmnote" hidden>Reduce Motion is on: moving decoration is off, as in the game.</p>
+  <div id="row">
+    <label><input type="checkbox" id="rm"> Reduce Motion</label>
+    <button type="button" id="benchbtn">Measure this phone</button>
+  </div>
+</div>
+<script src="paths.js"></script>
+<script>
+{
+  /* the stages' frames and meters stay page elements over the canvas, as on the live board */
+  const b=document.getElementById('board'),W=innerWidth;
+  for(let c=0;c<3;c++){const d=document.createElement('div');d.className='stagebox';d.style.left=(c*W/3+4)+'px';d.style.width=(W/3-8)+'px';b.appendChild(d);}
+  for(let c=0;c<3;c++){const m=document.createElement('div');m.className='meter';m.style.left=(c*W/3+(W/3-84)/2)+'px';m.innerHTML='<i></i>';document.body.appendChild(m);}
+  const P=window.HR_PATHS,list=[P.engine,P.kit,P.frames,'board.js','demo.js'];
+  const next=i=>{if(i>=list.length)return;const s=document.createElement('script');s.src=list[i];s.onload=()=>next(i+1);
+    s.onerror=()=>{document.getElementById('caption').textContent='Could not load '+list[i];};document.body.appendChild(s);};
+  next(0);
+}
+</script>
+</body></html>
