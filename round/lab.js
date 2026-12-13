@@ -73,6 +73,29 @@
     });
     keepAwake();
     const visNow = () => ({ hidden: vis.hidden, ms: Math.round(vis.ms + (vis.since != null ? performance.now() - vis.since : 0)), wake: vis.wake });
+    /* The GPU stage's faults and its fallback, with the error's words (13 Dec: the Xiaomi's worst case on the new board
+       fell back to today's canvases with why 'fault', and on this head a stage's fault reaches no report). The stage is
+       reachable once a board is up; its instance's _fault and fallBack are wrapped, nothing else changes. */
+    const faultLog = [];
+    let hookedStage = null;
+    const hookStage = () => {
+        let st = null;
+        try { const M = window.RR && window.RR.Match; st = M && (M._parkRend?.drawn?.stage || M._parkView?.surf?.stage) || null; } catch (_) { st = null; }
+        if (!st || st === hookedStage) return;
+        hookedStage = st;
+        const at = () => Math.round(performance.now() - T0);
+        const f0 = st._fault, b0 = st.fallBack;
+        if (typeof f0 === "function") st._fault = function (error) {
+            try { if (faultLog.length < 8) faultLog.push({ t: at(), m: String(error && (error.message || error) || "").slice(0, 160), n: String(error && error.name || ""),
+                s: String(error && error.stack || "").split("\n").slice(0, 5).join(" | ").slice(0, 500) }); } catch (_) { }
+            return f0.apply(this, arguments);
+        };
+        if (typeof b0 === "function") st.fallBack = function (why) {
+            try { faultLog.push({ t: at(), fallBack: String(why), fallen: !!this.fallen }); } catch (_) { }
+            return b0.apply(this, arguments);
+        };
+    };
+    const hookTimer = setInterval(hookStage, 200);
     /* The game asks the browser's "Leave site?" when a page the player has touched unloads during a match (rivals.js
        LeaveGuard, on a web page). Between two steps the round leaves on purpose, so it says so the game's way
        (HypeRivalsLeaveGuard.intend), and a listener registered before the game's own stops the question if anything
@@ -738,7 +761,9 @@
         writeRound(r);
     }
     function finish(result) {
+        clearInterval(hookTimer);
         if (result && typeof result === "object" && result.vis == null) result.vis = visNow();
+        if (result && typeof result === "object" && faultLog.length) result.faultLog = faultLog.slice(0, 10);
         window.__lab.result = result; window.__lab.done = true;
         const r = readRound();
         r.results = Array.isArray(r.results) ? r.results : [];

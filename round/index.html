@@ -171,6 +171,8 @@
       /* (times the page was hidden during the run and for how long; whether the screen lock held; a slow way back) */
       if (x.vis) { if (x.vis.hidden) (out.VH = out.VH || {})[p.label] = [x.vis.hidden, x.vis.ms]; if (out.wk == null) out.wk = x.vis.wake; }
       if (x.hopMs > 3000) (out.HP = out.HP || {})[p.label] = x.hopMs;
+      /* (the GPU stage's faults and fallback: when, the error's words and its first frame) */
+      if (Array.isArray(x.faultLog) && x.faultLog.length) (out.FL = out.FL || {})[p.label] = x.faultLog.slice(0, 3).map(f => f.fallBack ? [f.t, "fallBack " + f.fallBack] : [f.t, f.n + ": " + f.m, String(f.s || "").split(" | ").slice(1, 3).join(" | ").replace(/https?:\/\/[^/\s)]+/g, "").replace(/\s+/g, " ").slice(0, 200)]);
       if (x.err) { out.R.push([p.label, "err", String(x.err).slice(0, 60)]); return; }
       /* the browser's engine, its version and the iOS: once for the round, and per step where a step differs */
       if (x.env) { const ev = [x.env.e, x.env.v, x.env.app, x.env.ios, x.env.frozen ? 1 : 0].join(" "); if (out.E == null) out.E = ev; else if (ev !== out.E) (out.EX = out.EX || {})[p.label] = ev; }
