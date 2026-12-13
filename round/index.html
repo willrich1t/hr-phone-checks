@@ -58,6 +58,14 @@
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   /* (where the page is, for the cloud check's log) */
   const trace = (...a) => { try { console.log("[round]", Math.round(performance.now()), ...a); } catch (_) { } };
+  /* the screen stays on through the round (lab.js says why); the lock goes with the page, so ask on every page */
+  let wakeLock = null;
+  const keepAwake = async () => {
+    if (document.visibilityState !== "visible" || (wakeLock && !wakeLock.released)) return;
+    try { wakeLock = navigator.wakeLock ? await navigator.wakeLock.request("screen") : null; } catch (_) { }
+  };
+  document.addEventListener("visibilitychange", keepAwake);
+  keepAwake();
   trace("page", location.search.slice(0, 40));
   const here = new URL("./", location.href);
   const abs = rel => new URL(rel, here).href;
@@ -160,6 +168,9 @@
     (r.plan || []).forEach((p, i) => {
       const x = (r.results || [])[i];
       if (!x) { out.R.push([p.label, "-"]); return; }
+      /* (times the page was hidden during the run and for how long; whether the screen lock held; a slow way back) */
+      if (x.vis) { if (x.vis.hidden) (out.VH = out.VH || {})[p.label] = [x.vis.hidden, x.vis.ms]; if (out.wk == null) out.wk = x.vis.wake; }
+      if (x.hopMs > 3000) (out.HP = out.HP || {})[p.label] = x.hopMs;
       if (x.err) { out.R.push([p.label, "err", String(x.err).slice(0, 60)]); return; }
       /* the browser's engine, its version and the iOS: once for the round, and per step where a step differs */
       if (x.env) { const ev = [x.env.e, x.env.v, x.env.app, x.env.ios, x.env.frozen ? 1 : 0].join(" "); if (out.E == null) out.E = ev; else if (ev !== out.E) (out.EX = out.EX || {})[p.label] = ev; }
@@ -201,6 +212,9 @@
     const dev = window.HRProbes ? window.HRProbes.device() : null;
     const full = planFor("full", dev);
     const has = r && r.id === EXPORT && Array.isArray(r.results) && r.results.length;
+    /* a round that stopped partway (the browser or the phone stopped it): carry on from the first step without a result */
+    const plan = r && r.id === EXPORT && Array.isArray(r.plan) && r.plan.length && r.doneAt == null && r.mode === "full" ? r.plan : null;
+    const next = plan ? plan.findIndex((p, i) => !(r.results || [])[i]) : -1;
     app.innerHTML = `
       <h1>Phone check: the new match board</h1>
       <p>This page plays short test matches of Hype Rivals and measures how smoothly this phone draws them. There is no account, no game server and nothing to buy: the matches are played by the page itself.</p>
@@ -209,12 +223,15 @@
         <p>Close other apps. Turn the screen brightness to the middle. If the battery is above 30%, unplug the charger. Keep the screen on and the page open until it says Done. Don't touch the screen unless the page asks you to.</p>
         <p class="muted">Found: ${esc(WHERE_WORDS[where])}.</p>
       </div>
-      <button id="go">Start the check (about ${minutesOf(full)} minutes)</button>
+      ${next >= 0 ? `<button id="cont">Continue the check from step ${next + 1} of ${plan.length}</button>` : ""}
+      <button id="go"${next >= 0 ? ` class="second"` : ""}>${next >= 0 ? "Start the check again from the beginning" : `Start the check (about ${minutesOf(full)} minutes)`}</button>
       <button id="long" class="second">30-minute run (only when asked)</button>
       ${HEADROOM_URL && !HEADROOM_URL.startsWith("__") ? `<button id="head" class="second">Graphics headroom test (only when asked)</button>` : ""}
       ${has ? `<button id="last" class="second">Show the last results</button>` : ""}
       <p class="muted">Nothing is sent anywhere by this page. At the end it shows a link with the results for you to send back.</p>`;
     document.getElementById("go").onclick = () => begin("full");
+    const c = document.getElementById("cont");
+    if (c) c.onclick = () => { if (r.started) delete r.started[next]; delete r.hop; write(r); between(r, next); };
     document.getElementById("long").onclick = () => begin("long");
     const h = document.getElementById("head"); if (h) h.onclick = () => location.assign(abs(HEADROOM_URL));
     const l = document.getElementById("last"); if (l) l.onclick = () => resultsScreen(read());
@@ -320,6 +337,8 @@
     const n = Number(Q.get("next"));
     /* a run that did not write its result (it never got there) */
     if (n > 0 && !(r.results || [])[n - 1]) { r.results[n - 1] = { err: "no result", note: "the run did not finish" }; write(r); }
+    if (r.hop && r.hop.run === n - 1 && r.results[n - 1] && typeof r.results[n - 1] === "object") { r.results[n - 1].hopMs = Date.now() - r.hop.at; }
+    if (r.hop) { delete r.hop; write(r); }
     between(r, n);
   } else if (Q.get("auto") === "1") begin(Q.get("mode") || "full");
   else startScreen(r);
