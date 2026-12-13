@@ -1,0 +1,4304 @@
+{
+  "content_hash": "17cc1beb41b387452907c4cd769571d9b02fcbb89f6a722898b604b4a9255a60",
+  "gameplay_content_hash": "35bd2c62d7cfd004453bb75471c4a363549734149034b78d933e8d9f16b631d3",
+  "rules_source_sha256": "34e31dbd0e36d589ee621ee8af199c4d51089ec04ca103383ab177b0d244ee68",
+  "manifest": {
+    "game": "rivals",
+    "public_title": "Hype Rivals",
+    "version": "hype.v2",
+    "supported_locales": [
+      "en",
+      "ru",
+      "zh",
+      "ar",
+      "de",
+      "fr",
+      "es",
+      "it",
+      "tr",
+      "pt",
+      "uk",
+      "ms",
+      "id",
+      "vi",
+      "hi",
+      "tl",
+      "fa",
+      "ko",
+      "ja",
+      "pl",
+      "nl",
+      "th",
+      "zh-Hant",
+      "sv",
+      "nb",
+      "da",
+      "he",
+      "fi"
+    ],
+    "created_utc": "2026-07-15T00:00:00Z",
+    "source_cards_sha256": "04ad18868ec92198391264b214b14c882f481c51a7b486d31a3ffa1721d68238",
+    "meta_authoring_sha256": "e3dd569d369a21509180578367ef549a7c0ba2b0263ac4ef3bf015636ddcb375",
+    "assembly_policy": "standing_ovation_meta_v2"
+  },
+  "rules": {
+    "version": "hype.v2",
+    "stages": [
+      "stage_1",
+      "stage_2",
+      "stage_3"
+    ],
+    "deck_size": 8,
+    "hand_size": 4,
+    "next_preview_count": 1,
+    "starting_energy": 5,
+    "energy_cap": 10,
+    "tick_ms": 100,
+    "entrance_ms": 1000,
+    "regulation_ms": 180000,
+    "overtime_end_ms": 300000,
+    "phases": [
+      {
+        "id": "opening_act",
+        "start_ms": 0,
+        "end_ms": 120000,
+        "energy_multiplier": 1
+      },
+      {
+        "id": "main_event",
+        "start_ms": 120000,
+        "end_ms": 240000,
+        "energy_multiplier": 2
+      },
+      {
+        "id": "grand_finale",
+        "start_ms": 240000,
+        "end_ms": 300000,
+        "energy_multiplier": 3
+      }
+    ],
+    "base_ms_per_energy": 2800,
+    "warning_share_bp": 8000,
+    "ovations_to_win": 2
+  },
+  "cards": [
+    {
+      "spec_number": 1,
+      "id": "rocket_rabbit",
+      "name": "Rocket Rabbit",
+      "name_key": "rivals.hype.v2.card.rocket_rabbit.name",
+      "effect_text_key": "rivals.hype.v2.card.rocket_rabbit.effect",
+      "flavor_text_key": "rivals.hype.v2.card.rocket_rabbit.flavor",
+      "short_text_key": "rivals.hype.v2.card.rocket_rabbit.effect",
+      "kind": "performer",
+      "rarity": "common",
+      "cost": 2,
+      "arena": 1
+    },
+    {
+      "spec_number": 2,
+      "id": "bruno_the_bear",
+      "name": "Bruno the Bear",
+      "name_key": "rivals.hype.v2.card.bruno_the_bear.name",
+      "effect_text_key": "rivals.hype.v2.card.bruno_the_bear.effect",
+      "flavor_text_key": "rivals.hype.v2.card.bruno_the_bear.flavor",
+      "short_text_key": "rivals.hype.v2.card.bruno_the_bear.effect",
+      "kind": "performer",
+      "rarity": "common",
+      "cost": 3,
+      "arena": 1
+    },
+    {
+      "spec_number": 3,
+      "id": "beach_ball_crew",
+      "name": "Beach Ball Crew",
+      "name_key": "rivals.hype.v2.card.beach_ball_crew.name",
+      "effect_text_key": "rivals.hype.v2.card.beach_ball_crew.effect",
+      "flavor_text_key": "rivals.hype.v2.card.beach_ball_crew.flavor",
+      "short_text_key": "rivals.hype.v2.card.beach_ball_crew.effect",
+      "kind": "performer",
+      "rarity": "common",
+      "cost": 3,
+      "arena": 1
+    },
+    {
+      "spec_number": 4,
+      "id": "piano_llama",
+      "name": "Piano Llama",
+      "name_key": "rivals.hype.v2.card.piano_llama.name",
+      "effect_text_key": "rivals.hype.v2.card.piano_llama.effect",
+      "flavor_text_key": "rivals.hype.v2.card.piano_llama.flavor",
+      "short_text_key": "rivals.hype.v2.card.piano_llama.effect",
+      "kind": "performer",
+      "rarity": "common",
+      "cost": 4,
+      "arena": 3
+    },
+    {
+      "spec_number": 5,
+      "id": "sir_slothington",
+      "name": "Sir Slothington",
+      "name_key": "rivals.hype.v2.card.sir_slothington.name",
+      "effect_text_key": "rivals.hype.v2.card.sir_slothington.effect",
+      "flavor_text_key": "rivals.hype.v2.card.sir_slothington.flavor",
+      "short_text_key": "rivals.hype.v2.card.sir_slothington.effect",
+      "kind": "performer",
+      "rarity": "common",
+      "cost": 5,
+      "arena": 1
+    },
+    {
+      "spec_number": 6,
+      "id": "balloon_vendor",
+      "name": "Balloon Vendor",
+      "name_key": "rivals.hype.v2.card.balloon_vendor.name",
+      "effect_text_key": "rivals.hype.v2.card.balloon_vendor.effect",
+      "flavor_text_key": "rivals.hype.v2.card.balloon_vendor.flavor",
+      "short_text_key": "rivals.hype.v2.card.balloon_vendor.effect",
+      "kind": "performer",
+      "rarity": "common",
+      "cost": 3,
+      "arena": 1
+    },
+    {
+      "spec_number": 7,
+      "id": "water_balloon",
+      "name": "Water Balloon",
+      "name_key": "rivals.hype.v2.card.water_balloon.name",
+      "effect_text_key": "rivals.hype.v2.card.water_balloon.effect",
+      "flavor_text_key": "rivals.hype.v2.card.water_balloon.flavor",
+      "short_text_key": "rivals.hype.v2.card.water_balloon.effect",
+      "kind": "trick",
+      "rarity": "common",
+      "cost": 2,
+      "arena": 3
+    },
+    {
+      "spec_number": 8,
+      "id": "popcorn_blast",
+      "name": "Popcorn Blast",
+      "name_key": "rivals.hype.v2.card.popcorn_blast.name",
+      "effect_text_key": "rivals.hype.v2.card.popcorn_blast.effect",
+      "flavor_text_key": "rivals.hype.v2.card.popcorn_blast.flavor",
+      "short_text_key": "rivals.hype.v2.card.popcorn_blast.effect",
+      "kind": "trick",
+      "rarity": "common",
+      "cost": 3,
+      "arena": 1
+    },
+    {
+      "spec_number": 9,
+      "id": "squeaky_mouse",
+      "name": "Squeaky Mouse",
+      "name_key": "rivals.hype.v2.card.squeaky_mouse.name",
+      "effect_text_key": "rivals.hype.v2.card.squeaky_mouse.effect",
+      "flavor_text_key": "rivals.hype.v2.card.squeaky_mouse.flavor",
+      "short_text_key": "rivals.hype.v2.card.squeaky_mouse.effect",
+      "kind": "performer",
+      "rarity": "common",
+      "cost": 1,
+      "arena": 2
+    },
+    {
+      "spec_number": 10,
+      "id": "startle_horn",
+      "name": "Startle Horn",
+      "name_key": "rivals.hype.v2.card.startle_horn.name",
+      "effect_text_key": "rivals.hype.v2.card.startle_horn.effect",
+      "flavor_text_key": "rivals.hype.v2.card.startle_horn.flavor",
+      "short_text_key": "rivals.hype.v2.card.startle_horn.effect",
+      "kind": "trick",
+      "rarity": "common",
+      "cost": 2,
+      "arena": 2
+    },
+    {
+      "spec_number": 11,
+      "id": "pretzel_pigeons",
+      "name": "Pretzel Pigeons",
+      "name_key": "rivals.hype.v2.card.pretzel_pigeons.name",
+      "effect_text_key": "rivals.hype.v2.card.pretzel_pigeons.effect",
+      "flavor_text_key": "rivals.hype.v2.card.pretzel_pigeons.flavor",
+      "short_text_key": "rivals.hype.v2.card.pretzel_pigeons.effect",
+      "kind": "performer",
+      "rarity": "common",
+      "cost": 1,
+      "arena": 2
+    },
+    {
+      "spec_number": 12,
+      "id": "ferret_duo",
+      "name": "Ferret Duo",
+      "name_key": "rivals.hype.v2.card.ferret_duo.name",
+      "effect_text_key": "rivals.hype.v2.card.ferret_duo.effect",
+      "flavor_text_key": "rivals.hype.v2.card.ferret_duo.flavor",
+      "short_text_key": "rivals.hype.v2.card.ferret_duo.effect",
+      "kind": "performer",
+      "rarity": "common",
+      "cost": 2,
+      "arena": 3
+    },
+    {
+      "spec_number": 13,
+      "id": "confetti_kid",
+      "name": "Confetti Kid",
+      "name_key": "rivals.hype.v2.card.confetti_kid.name",
+      "effect_text_key": "rivals.hype.v2.card.confetti_kid.effect",
+      "flavor_text_key": "rivals.hype.v2.card.confetti_kid.flavor",
+      "short_text_key": "rivals.hype.v2.card.confetti_kid.effect",
+      "kind": "performer",
+      "rarity": "common",
+      "cost": 3,
+      "arena": 1
+    },
+    {
+      "spec_number": 14,
+      "id": "spotlight_flick",
+      "name": "Spotlight Flick",
+      "name_key": "rivals.hype.v2.card.spotlight_flick.name",
+      "effect_text_key": "rivals.hype.v2.card.spotlight_flick.effect",
+      "flavor_text_key": "rivals.hype.v2.card.spotlight_flick.flavor",
+      "short_text_key": "rivals.hype.v2.card.spotlight_flick.effect",
+      "kind": "trick",
+      "rarity": "common",
+      "cost": 1,
+      "arena": 1
+    },
+    {
+      "spec_number": 15,
+      "id": "mailman_sprint",
+      "name": "Mailman Sprint",
+      "name_key": "rivals.hype.v2.card.mailman_sprint.name",
+      "effect_text_key": "rivals.hype.v2.card.mailman_sprint.effect",
+      "flavor_text_key": "rivals.hype.v2.card.mailman_sprint.flavor",
+      "short_text_key": "rivals.hype.v2.card.mailman_sprint.effect",
+      "kind": "performer",
+      "rarity": "common",
+      "cost": 3,
+      "arena": 4
+    },
+    {
+      "spec_number": 16,
+      "id": "shove",
+      "name": "Shove",
+      "name_key": "rivals.hype.v2.card.shove.name",
+      "effect_text_key": "rivals.hype.v2.card.shove.effect",
+      "flavor_text_key": "rivals.hype.v2.card.shove.flavor",
+      "short_text_key": "rivals.hype.v2.card.shove.effect",
+      "kind": "trick",
+      "rarity": "common",
+      "cost": 2,
+      "arena": 4
+    },
+    {
+      "spec_number": 17,
+      "id": "snowball_toss",
+      "name": "Snowball Toss",
+      "name_key": "rivals.hype.v2.card.snowball_toss.name",
+      "effect_text_key": "rivals.hype.v2.card.snowball_toss.effect",
+      "flavor_text_key": "rivals.hype.v2.card.snowball_toss.flavor",
+      "short_text_key": "rivals.hype.v2.card.snowball_toss.effect",
+      "kind": "trick",
+      "rarity": "common",
+      "cost": 2,
+      "arena": 4
+    },
+    {
+      "spec_number": 18,
+      "id": "drumline_ducks",
+      "name": "Drumline Ducks",
+      "name_key": "rivals.hype.v2.card.drumline_ducks.name",
+      "effect_text_key": "rivals.hype.v2.card.drumline_ducks.effect",
+      "flavor_text_key": "rivals.hype.v2.card.drumline_ducks.flavor",
+      "short_text_key": "rivals.hype.v2.card.drumline_ducks.effect",
+      "kind": "performer",
+      "rarity": "common",
+      "cost": 4,
+      "arena": 5
+    },
+    {
+      "spec_number": 19,
+      "id": "encore_flowers",
+      "name": "Encore Flowers",
+      "name_key": "rivals.hype.v2.card.encore_flowers.name",
+      "effect_text_key": "rivals.hype.v2.card.encore_flowers.effect",
+      "flavor_text_key": "rivals.hype.v2.card.encore_flowers.flavor",
+      "short_text_key": "rivals.hype.v2.card.encore_flowers.effect",
+      "kind": "trick",
+      "rarity": "common",
+      "cost": 3,
+      "arena": 5
+    },
+    {
+      "spec_number": 20,
+      "id": "cannonball_coyote",
+      "name": "Cannonball Coyote",
+      "name_key": "rivals.hype.v2.card.cannonball_coyote.name",
+      "effect_text_key": "rivals.hype.v2.card.cannonball_coyote.effect",
+      "flavor_text_key": "rivals.hype.v2.card.cannonball_coyote.flavor",
+      "short_text_key": "rivals.hype.v2.card.cannonball_coyote.effect",
+      "kind": "performer",
+      "rarity": "common",
+      "cost": 3,
+      "arena": 5
+    },
+    {
+      "spec_number": 21,
+      "id": "strongman_otter",
+      "name": "Strongman Otter",
+      "name_key": "rivals.hype.v2.card.strongman_otter.name",
+      "effect_text_key": "rivals.hype.v2.card.strongman_otter.effect",
+      "flavor_text_key": "rivals.hype.v2.card.strongman_otter.flavor",
+      "short_text_key": "rivals.hype.v2.card.strongman_otter.effect",
+      "kind": "performer",
+      "rarity": "rare",
+      "cost": 4,
+      "arena": 6
+    },
+    {
+      "spec_number": 22,
+      "id": "big_splash",
+      "name": "Big Splash",
+      "name_key": "rivals.hype.v2.card.big_splash.name",
+      "effect_text_key": "rivals.hype.v2.card.big_splash.effect",
+      "flavor_text_key": "rivals.hype.v2.card.big_splash.flavor",
+      "short_text_key": "rivals.hype.v2.card.big_splash.effect",
+      "kind": "trick",
+      "rarity": "common",
+      "cost": 4,
+      "arena": 6
+    },
+    {
+      "spec_number": 23,
+      "id": "drumroll_dog",
+      "name": "Drumroll Dog",
+      "name_key": "rivals.hype.v2.card.drumroll_dog.name",
+      "effect_text_key": "rivals.hype.v2.card.drumroll_dog.effect",
+      "flavor_text_key": "rivals.hype.v2.card.drumroll_dog.flavor",
+      "short_text_key": "rivals.hype.v2.card.drumroll_dog.effect",
+      "kind": "performer",
+      "rarity": "common",
+      "cost": 3,
+      "arena": 6
+    },
+    {
+      "spec_number": 24,
+      "id": "freeze_pop",
+      "name": "Freeze Pop",
+      "name_key": "rivals.hype.v2.card.freeze_pop.name",
+      "effect_text_key": "rivals.hype.v2.card.freeze_pop.effect",
+      "flavor_text_key": "rivals.hype.v2.card.freeze_pop.flavor",
+      "short_text_key": "rivals.hype.v2.card.freeze_pop.effect",
+      "kind": "trick",
+      "rarity": "rare",
+      "cost": 4,
+      "arena": 7
+    },
+    {
+      "spec_number": 25,
+      "id": "hype_hamster",
+      "name": "Hype Hamster",
+      "name_key": "rivals.hype.v2.card.hype_hamster.name",
+      "effect_text_key": "rivals.hype.v2.card.hype_hamster.effect",
+      "flavor_text_key": "rivals.hype.v2.card.hype_hamster.flavor",
+      "short_text_key": "rivals.hype.v2.card.hype_hamster.effect",
+      "kind": "performer",
+      "rarity": "rare",
+      "cost": 3,
+      "arena": 7
+    },
+    {
+      "spec_number": 26,
+      "id": "firefly_swarm",
+      "name": "Firefly Swarm",
+      "name_key": "rivals.hype.v2.card.firefly_swarm.name",
+      "effect_text_key": "rivals.hype.v2.card.firefly_swarm.effect",
+      "flavor_text_key": "rivals.hype.v2.card.firefly_swarm.flavor",
+      "short_text_key": "rivals.hype.v2.card.firefly_swarm.effect",
+      "kind": "performer",
+      "rarity": "common",
+      "cost": 3,
+      "arena": 7
+    },
+    {
+      "spec_number": 27,
+      "id": "amp_up",
+      "name": "Amp Up",
+      "name_key": "rivals.hype.v2.card.amp_up.name",
+      "effect_text_key": "rivals.hype.v2.card.amp_up.effect",
+      "flavor_text_key": "rivals.hype.v2.card.amp_up.flavor",
+      "short_text_key": "rivals.hype.v2.card.amp_up.effect",
+      "kind": "trick",
+      "rarity": "rare",
+      "cost": 3,
+      "arena": 8
+    },
+    {
+      "spec_number": 28,
+      "id": "shadow_raccoon",
+      "name": "Shadow Raccoon",
+      "name_key": "rivals.hype.v2.card.shadow_raccoon.name",
+      "effect_text_key": "rivals.hype.v2.card.shadow_raccoon.effect",
+      "flavor_text_key": "rivals.hype.v2.card.shadow_raccoon.flavor",
+      "short_text_key": "rivals.hype.v2.card.shadow_raccoon.effect",
+      "kind": "performer",
+      "rarity": "rare",
+      "cost": 3,
+      "arena": 8
+    },
+    {
+      "spec_number": 29,
+      "id": "slippery_seal",
+      "name": "Slippery Seal",
+      "name_key": "rivals.hype.v2.card.slippery_seal.name",
+      "effect_text_key": "rivals.hype.v2.card.slippery_seal.effect",
+      "flavor_text_key": "rivals.hype.v2.card.slippery_seal.flavor",
+      "short_text_key": "rivals.hype.v2.card.slippery_seal.effect",
+      "kind": "performer",
+      "rarity": "rare",
+      "cost": 3,
+      "arena": 8
+    },
+    {
+      "spec_number": 30,
+      "id": "lifeguard_capybara",
+      "name": "Lifeguard Capybara",
+      "name_key": "rivals.hype.v2.card.lifeguard_capybara.name",
+      "effect_text_key": "rivals.hype.v2.card.lifeguard_capybara.effect",
+      "flavor_text_key": "rivals.hype.v2.card.lifeguard_capybara.flavor",
+      "short_text_key": "rivals.hype.v2.card.lifeguard_capybara.effect",
+      "kind": "performer",
+      "rarity": "rare",
+      "cost": 4,
+      "arena": 13
+    },
+    {
+      "spec_number": 31,
+      "id": "bounce_house",
+      "name": "Bounce House",
+      "name_key": "rivals.hype.v2.card.bounce_house.name",
+      "effect_text_key": "rivals.hype.v2.card.bounce_house.effect",
+      "flavor_text_key": "rivals.hype.v2.card.bounce_house.flavor",
+      "short_text_key": "rivals.hype.v2.card.bounce_house.effect",
+      "kind": "attraction",
+      "rarity": "common",
+      "cost": 4,
+      "arena": 9
+    },
+    {
+      "spec_number": 32,
+      "id": "stink_cloud",
+      "name": "Stink Cloud",
+      "name_key": "rivals.hype.v2.card.stink_cloud.name",
+      "effect_text_key": "rivals.hype.v2.card.stink_cloud.effect",
+      "flavor_text_key": "rivals.hype.v2.card.stink_cloud.flavor",
+      "short_text_key": "rivals.hype.v2.card.stink_cloud.effect",
+      "kind": "trick",
+      "rarity": "rare",
+      "cost": 3,
+      "arena": 10
+    },
+    {
+      "spec_number": 33,
+      "id": "peacock_prince",
+      "name": "Peacock Prince",
+      "name_key": "rivals.hype.v2.card.peacock_prince.name",
+      "effect_text_key": "rivals.hype.v2.card.peacock_prince.effect",
+      "flavor_text_key": "rivals.hype.v2.card.peacock_prince.flavor",
+      "short_text_key": "rivals.hype.v2.card.peacock_prince.effect",
+      "kind": "performer",
+      "rarity": "rare",
+      "cost": 4,
+      "arena": 13
+    },
+    {
+      "spec_number": 34,
+      "id": "snack_cart",
+      "name": "Snack Cart",
+      "name_key": "rivals.hype.v2.card.snack_cart.name",
+      "effect_text_key": "rivals.hype.v2.card.snack_cart.effect",
+      "flavor_text_key": "rivals.hype.v2.card.snack_cart.flavor",
+      "short_text_key": "rivals.hype.v2.card.snack_cart.effect",
+      "kind": "attraction",
+      "rarity": "rare",
+      "cost": 4,
+      "arena": 11
+    },
+    {
+      "spec_number": 35,
+      "id": "bulldozer_beetle",
+      "name": "Bulldozer Beetle",
+      "name_key": "rivals.hype.v2.card.bulldozer_beetle.name",
+      "effect_text_key": "rivals.hype.v2.card.bulldozer_beetle.effect",
+      "flavor_text_key": "rivals.hype.v2.card.bulldozer_beetle.flavor",
+      "short_text_key": "rivals.hype.v2.card.bulldozer_beetle.effect",
+      "kind": "performer",
+      "rarity": "rare",
+      "cost": 5,
+      "arena": 15
+    },
+    {
+      "spec_number": 36,
+      "id": "snow_cone_yeti",
+      "name": "Snow Cone Yeti",
+      "name_key": "rivals.hype.v2.card.snow_cone_yeti.name",
+      "effect_text_key": "rivals.hype.v2.card.snow_cone_yeti.effect",
+      "flavor_text_key": "rivals.hype.v2.card.snow_cone_yeti.flavor",
+      "short_text_key": "rivals.hype.v2.card.snow_cone_yeti.effect",
+      "kind": "performer",
+      "rarity": "rare",
+      "cost": 5,
+      "arena": 16
+    },
+    {
+      "spec_number": 37,
+      "id": "magnet_beam",
+      "name": "Magnet Beam",
+      "name_key": "rivals.hype.v2.card.magnet_beam.name",
+      "effect_text_key": "rivals.hype.v2.card.magnet_beam.effect",
+      "flavor_text_key": "rivals.hype.v2.card.magnet_beam.flavor",
+      "short_text_key": "rivals.hype.v2.card.magnet_beam.effect",
+      "kind": "trick",
+      "rarity": "rare",
+      "cost": 3,
+      "arena": 12
+    },
+    {
+      "spec_number": 38,
+      "id": "disco_panda",
+      "name": "Disco Panda",
+      "name_key": "rivals.hype.v2.card.disco_panda.name",
+      "effect_text_key": "rivals.hype.v2.card.disco_panda.effect",
+      "flavor_text_key": "rivals.hype.v2.card.disco_panda.flavor",
+      "short_text_key": "rivals.hype.v2.card.disco_panda.effect",
+      "kind": "performer",
+      "rarity": "epic",
+      "cost": 5,
+      "arena": 9
+    },
+    {
+      "spec_number": 39,
+      "id": "phoenix_chick",
+      "name": "Phoenix Chick",
+      "name_key": "rivals.hype.v2.card.phoenix_chick.name",
+      "effect_text_key": "rivals.hype.v2.card.phoenix_chick.effect",
+      "flavor_text_key": "rivals.hype.v2.card.phoenix_chick.flavor",
+      "short_text_key": "rivals.hype.v2.card.phoenix_chick.effect",
+      "kind": "performer",
+      "rarity": "legendary",
+      "cost": 5,
+      "arena": 10
+    },
+    {
+      "spec_number": 40,
+      "id": "ninja_lemur",
+      "name": "Ninja Lemur",
+      "name_key": "rivals.hype.v2.card.ninja_lemur.name",
+      "effect_text_key": "rivals.hype.v2.card.ninja_lemur.effect",
+      "flavor_text_key": "rivals.hype.v2.card.ninja_lemur.flavor",
+      "short_text_key": "rivals.hype.v2.card.ninja_lemur.effect",
+      "kind": "performer",
+      "rarity": "epic",
+      "cost": 4,
+      "arena": 14
+    },
+    {
+      "spec_number": 41,
+      "id": "parade_float",
+      "name": "Parade Float",
+      "name_key": "rivals.hype.v2.card.parade_float.name",
+      "effect_text_key": "rivals.hype.v2.card.parade_float.effect",
+      "flavor_text_key": "rivals.hype.v2.card.parade_float.flavor",
+      "short_text_key": "rivals.hype.v2.card.parade_float.effect",
+      "kind": "attraction",
+      "rarity": "rare",
+      "cost": 4,
+      "arena": 14
+    },
+    {
+      "spec_number": 42,
+      "id": "rollercoaster_rex",
+      "name": "Rollercoaster Rex",
+      "name_key": "rivals.hype.v2.card.rollercoaster_rex.name",
+      "effect_text_key": "rivals.hype.v2.card.rollercoaster_rex.effect",
+      "flavor_text_key": "rivals.hype.v2.card.rollercoaster_rex.flavor",
+      "short_text_key": "rivals.hype.v2.card.rollercoaster_rex.effect",
+      "kind": "performer",
+      "rarity": "rare",
+      "cost": 6,
+      "arena": 15
+    },
+    {
+      "spec_number": 43,
+      "id": "fireworks_tower",
+      "name": "Fireworks Tower",
+      "name_key": "rivals.hype.v2.card.fireworks_tower.name",
+      "effect_text_key": "rivals.hype.v2.card.fireworks_tower.effect",
+      "flavor_text_key": "rivals.hype.v2.card.fireworks_tower.flavor",
+      "short_text_key": "rivals.hype.v2.card.fireworks_tower.effect",
+      "kind": "attraction",
+      "rarity": "epic",
+      "cost": 5,
+      "arena": 11
+    },
+    {
+      "spec_number": 44,
+      "id": "inferno_tortoise",
+      "name": "Inferno Tortoise",
+      "name_key": "rivals.hype.v2.card.inferno_tortoise.name",
+      "effect_text_key": "rivals.hype.v2.card.inferno_tortoise.effect",
+      "flavor_text_key": "rivals.hype.v2.card.inferno_tortoise.flavor",
+      "short_text_key": "rivals.hype.v2.card.inferno_tortoise.effect",
+      "kind": "performer",
+      "rarity": "epic",
+      "cost": 6,
+      "arena": 16
+    },
+    {
+      "spec_number": 45,
+      "id": "blizzard",
+      "name": "Blizzard",
+      "name_key": "rivals.hype.v2.card.blizzard.name",
+      "effect_text_key": "rivals.hype.v2.card.blizzard.effect",
+      "flavor_text_key": "rivals.hype.v2.card.blizzard.flavor",
+      "short_text_key": "rivals.hype.v2.card.blizzard.effect",
+      "kind": "trick",
+      "rarity": "epic",
+      "cost": 4,
+      "arena": 12
+    },
+    {
+      "spec_number": 46,
+      "id": "marching_mammoth",
+      "name": "Marching Mammoth",
+      "name_key": "rivals.hype.v2.card.marching_mammoth.name",
+      "effect_text_key": "rivals.hype.v2.card.marching_mammoth.effect",
+      "flavor_text_key": "rivals.hype.v2.card.marching_mammoth.flavor",
+      "short_text_key": "rivals.hype.v2.card.marching_mammoth.effect",
+      "kind": "performer",
+      "rarity": "rare",
+      "cost": 6,
+      "arena": 16
+    },
+    {
+      "spec_number": 47,
+      "id": "ghost_conductor",
+      "name": "Ghost Conductor",
+      "name_key": "rivals.hype.v2.card.ghost_conductor.name",
+      "effect_text_key": "rivals.hype.v2.card.ghost_conductor.effect",
+      "flavor_text_key": "rivals.hype.v2.card.ghost_conductor.flavor",
+      "short_text_key": "rivals.hype.v2.card.ghost_conductor.effect",
+      "kind": "performer",
+      "rarity": "epic",
+      "cost": 5,
+      "arena": 17
+    },
+    {
+      "spec_number": 48,
+      "id": "carousel",
+      "name": "Carousel",
+      "name_key": "rivals.hype.v2.card.carousel.name",
+      "effect_text_key": "rivals.hype.v2.card.carousel.effect",
+      "flavor_text_key": "rivals.hype.v2.card.carousel.flavor",
+      "short_text_key": "rivals.hype.v2.card.carousel.effect",
+      "kind": "attraction",
+      "rarity": "epic",
+      "cost": 5,
+      "arena": 17
+    },
+    {
+      "spec_number": 49,
+      "id": "hype_train",
+      "name": "Hype Train",
+      "name_key": "rivals.hype.v2.card.hype_train.name",
+      "effect_text_key": "rivals.hype.v2.card.hype_train.effect",
+      "flavor_text_key": "rivals.hype.v2.card.hype_train.flavor",
+      "short_text_key": "rivals.hype.v2.card.hype_train.effect",
+      "kind": "attraction",
+      "rarity": "epic",
+      "cost": 6,
+      "arena": 17
+    },
+    {
+      "spec_number": 50,
+      "id": "hype_dragon",
+      "name": "Hype Dragon",
+      "name_key": "rivals.hype.v2.card.hype_dragon.name",
+      "effect_text_key": "rivals.hype.v2.card.hype_dragon.effect",
+      "flavor_text_key": "rivals.hype.v2.card.hype_dragon.flavor",
+      "short_text_key": "rivals.hype.v2.card.hype_dragon.effect",
+      "kind": "performer",
+      "rarity": "legendary",
+      "cost": 8,
+      "arena": 18
+    },
+    {
+      "spec_number": 51,
+      "id": "grand_parade",
+      "name": "The Grand Parade",
+      "name_key": "rivals.hype.v2.card.grand_parade.name",
+      "effect_text_key": "rivals.hype.v2.card.grand_parade.effect",
+      "flavor_text_key": "rivals.hype.v2.card.grand_parade.flavor",
+      "short_text_key": "rivals.hype.v2.card.grand_parade.effect",
+      "kind": "trick",
+      "rarity": "legendary",
+      "cost": 5,
+      "arena": 18
+    },
+    {
+      "spec_number": 52,
+      "id": "kraken_tank",
+      "name": "The Kraken Tank",
+      "name_key": "rivals.hype.v2.card.kraken_tank.name",
+      "effect_text_key": "rivals.hype.v2.card.kraken_tank.effect",
+      "flavor_text_key": "rivals.hype.v2.card.kraken_tank.flavor",
+      "short_text_key": "rivals.hype.v2.card.kraken_tank.effect",
+      "kind": "attraction",
+      "rarity": "legendary",
+      "cost": 7,
+      "arena": 18
+    }
+  ],
+  "arenas": [
+    {
+      "arena": 1,
+      "id": "starter_park",
+      "trophy_gate": 0,
+      "name_key": "rivals.hype.v2.arena.starter_park.name",
+      "description_key": "rivals.hype.v2.arena.starter_park.description",
+      "unlock_cards": [
+        1,
+        2,
+        3,
+        5,
+        6,
+        8,
+        13,
+        14
+      ]
+    },
+    {
+      "arena": 2,
+      "id": "snack_street",
+      "trophy_gate": 300,
+      "name_key": "rivals.hype.v2.arena.snack_street.name",
+      "description_key": "rivals.hype.v2.arena.snack_street.description",
+      "unlock_cards": [
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "arena": 3,
+      "id": "sugar_rush_square",
+      "trophy_gate": 600,
+      "name_key": "rivals.hype.v2.arena.sugar_rush_square.name",
+      "description_key": "rivals.hype.v2.arena.sugar_rush_square.description",
+      "unlock_cards": [
+        4,
+        7,
+        12
+      ]
+    },
+    {
+      "arena": 4,
+      "id": "ride_queue_junction",
+      "trophy_gate": 1000,
+      "name_key": "rivals.hype.v2.arena.ride_queue_junction.name",
+      "description_key": "rivals.hype.v2.arena.ride_queue_junction.description",
+      "unlock_cards": [
+        15,
+        16,
+        17
+      ]
+    },
+    {
+      "arena": 5,
+      "id": "bumper_boulevard",
+      "trophy_gate": 1300,
+      "name_key": "rivals.hype.v2.arena.bumper_boulevard.name",
+      "description_key": "rivals.hype.v2.arena.bumper_boulevard.description",
+      "unlock_cards": [
+        18,
+        19,
+        20
+      ]
+    },
+    {
+      "arena": 6,
+      "id": "splash_lagoon",
+      "trophy_gate": 1600,
+      "name_key": "rivals.hype.v2.arena.splash_lagoon.name",
+      "description_key": "rivals.hype.v2.arena.splash_lagoon.description",
+      "unlock_cards": [
+        21,
+        22,
+        23
+      ]
+    },
+    {
+      "arena": 7,
+      "id": "frostpop_pier",
+      "trophy_gate": 2000,
+      "name_key": "rivals.hype.v2.arena.frostpop_pier.name",
+      "description_key": "rivals.hype.v2.arena.frostpop_pier.description",
+      "unlock_cards": [
+        24,
+        25,
+        26
+      ]
+    },
+    {
+      "arena": 8,
+      "id": "lantern_hollow",
+      "trophy_gate": 2300,
+      "name_key": "rivals.hype.v2.arena.lantern_hollow.name",
+      "description_key": "rivals.hype.v2.arena.lantern_hollow.description",
+      "unlock_cards": [
+        27,
+        28,
+        29
+      ]
+    },
+    {
+      "arena": 9,
+      "id": "mirror_manor",
+      "trophy_gate": 2600,
+      "name_key": "rivals.hype.v2.arena.mirror_manor.name",
+      "description_key": "rivals.hype.v2.arena.mirror_manor.description",
+      "unlock_cards": [
+        31,
+        38
+      ]
+    },
+    {
+      "arena": 10,
+      "id": "jungle_parade",
+      "trophy_gate": 3000,
+      "name_key": "rivals.hype.v2.arena.jungle_parade.name",
+      "description_key": "rivals.hype.v2.arena.jungle_parade.description",
+      "unlock_cards": [
+        32,
+        39
+      ]
+    },
+    {
+      "arena": 11,
+      "id": "mascot_workshop",
+      "trophy_gate": 3400,
+      "name_key": "rivals.hype.v2.arena.mascot_workshop.name",
+      "description_key": "rivals.hype.v2.arena.mascot_workshop.description",
+      "unlock_cards": [
+        34,
+        43
+      ]
+    },
+    {
+      "arena": 12,
+      "id": "robot_arcade",
+      "trophy_gate": 3800,
+      "name_key": "rivals.hype.v2.arena.robot_arcade.name",
+      "description_key": "rivals.hype.v2.arena.robot_arcade.description",
+      "unlock_cards": [
+        37,
+        45
+      ]
+    },
+    {
+      "arena": 13,
+      "id": "galaxy_garage",
+      "trophy_gate": 4200,
+      "name_key": "rivals.hype.v2.arena.galaxy_garage.name",
+      "description_key": "rivals.hype.v2.arena.galaxy_garage.description",
+      "unlock_cards": [
+        30,
+        33
+      ]
+    },
+    {
+      "arena": 14,
+      "id": "snow_carnival",
+      "trophy_gate": 4600,
+      "name_key": "rivals.hype.v2.arena.snow_carnival.name",
+      "description_key": "rivals.hype.v2.arena.snow_carnival.description",
+      "unlock_cards": [
+        40,
+        41
+      ]
+    },
+    {
+      "arena": 15,
+      "id": "frostpeak_fair",
+      "trophy_gate": 5000,
+      "name_key": "rivals.hype.v2.arena.frostpeak_fair.name",
+      "description_key": "rivals.hype.v2.arena.frostpeak_fair.description",
+      "unlock_cards": [
+        35,
+        42
+      ]
+    },
+    {
+      "arena": 16,
+      "id": "kraken_harbor",
+      "trophy_gate": 5500,
+      "name_key": "rivals.hype.v2.arena.kraken_harbor.name",
+      "description_key": "rivals.hype.v2.arena.kraken_harbor.description",
+      "unlock_cards": [
+        36,
+        44,
+        46
+      ]
+    },
+    {
+      "arena": 17,
+      "id": "crownfire_coliseum",
+      "trophy_gate": 6000,
+      "name_key": "rivals.hype.v2.arena.crownfire_coliseum.name",
+      "description_key": "rivals.hype.v2.arena.crownfire_coliseum.description",
+      "unlock_cards": [
+        47,
+        48,
+        49
+      ]
+    },
+    {
+      "arena": 18,
+      "id": "finale_fair",
+      "trophy_gate": 6500,
+      "name_key": "rivals.hype.v2.arena.finale_fair.name",
+      "description_key": "rivals.hype.v2.arena.finale_fair.description",
+      "unlock_cards": [
+        50,
+        51,
+        52
+      ]
+    }
+  ],
+  "chests": [
+    {
+      "chest_id": 1,
+      "chest_key": "stage_case",
+      "rarity": "common",
+      "name_key": "rivals.hype.v2.chest.stage_case.name",
+      "payload": {
+        "items": []
+      },
+      "bands": [
+        {
+          "arena_min": 1,
+          "arena_max": 5,
+          "coins": 48,
+          "cards": 3,
+          "fixed_cards_by_rarity": null,
+          "avatar_chance_bp": 0
+        },
+        {
+          "arena_min": 6,
+          "arena_max": 12,
+          "coins": 48,
+          "cards": 5,
+          "fixed_cards_by_rarity": null,
+          "avatar_chance_bp": 0
+        },
+        {
+          "arena_min": 13,
+          "arena_max": 18,
+          "coins": 48,
+          "cards": 9,
+          "fixed_cards_by_rarity": null,
+          "avatar_chance_bp": 0
+        }
+      ],
+      "rarity_weights_bp": {
+        "rare": 90,
+        "epic": 25,
+        "legendary": 4
+      }
+    },
+    {
+      "chest_id": 2,
+      "chest_key": "encore_chest",
+      "rarity": "rare",
+      "name_key": "rivals.hype.v2.chest.encore_chest.name",
+      "payload": {
+        "items": []
+      },
+      "bands": [
+        {
+          "arena_min": 1,
+          "arena_max": 5,
+          "coins": 112,
+          "cards": 7,
+          "fixed_cards_by_rarity": null,
+          "avatar_chance_bp": 833
+        },
+        {
+          "arena_min": 6,
+          "arena_max": 12,
+          "coins": 112,
+          "cards": 16,
+          "fixed_cards_by_rarity": null,
+          "avatar_chance_bp": 833
+        },
+        {
+          "arena_min": 13,
+          "arena_max": 18,
+          "coins": 112,
+          "cards": 24,
+          "fixed_cards_by_rarity": null,
+          "avatar_chance_bp": 833
+        }
+      ],
+      "rarity_weights_bp": {
+        "rare": 90,
+        "epic": 25,
+        "legendary": 4
+      }
+    },
+    {
+      "chest_id": 3,
+      "chest_key": "spotlight_chest",
+      "rarity": "epic",
+      "name_key": "rivals.hype.v2.chest.spotlight_chest.name",
+      "payload": {
+        "items": []
+      },
+      "bands": [
+        {
+          "arena_min": 1,
+          "arena_max": 5,
+          "coins": 320,
+          "cards": 20,
+          "fixed_cards_by_rarity": null,
+          "avatar_chance_bp": 833
+        },
+        {
+          "arena_min": 6,
+          "arena_max": 12,
+          "coins": 320,
+          "cards": 40,
+          "fixed_cards_by_rarity": null,
+          "avatar_chance_bp": 833
+        },
+        {
+          "arena_min": 13,
+          "arena_max": 18,
+          "coins": 320,
+          "cards": 60,
+          "fixed_cards_by_rarity": null,
+          "avatar_chance_bp": 833
+        }
+      ],
+      "rarity_weights_bp": {
+        "rare": 90,
+        "epic": 25,
+        "legendary": 4
+      }
+    },
+    {
+      "chest_id": 4,
+      "chest_key": "standing_ovation_chest",
+      "rarity": "legendary",
+      "name_key": "rivals.hype.v2.chest.standing_ovation_chest.name",
+      "payload": {
+        "items": []
+      },
+      "bands": [
+        {
+          "arena_min": 1,
+          "arena_max": 5,
+          "coins": 320,
+          "cards": 14,
+          "fixed_cards_by_rarity": null,
+          "avatar_chance_bp": 2500
+        },
+        {
+          "arena_min": 6,
+          "arena_max": 12,
+          "coins": 320,
+          "cards": 26,
+          "fixed_cards_by_rarity": null,
+          "avatar_chance_bp": 2500
+        },
+        {
+          "arena_min": 13,
+          "arena_max": 18,
+          "coins": 320,
+          "cards": 40,
+          "fixed_cards_by_rarity": null,
+          "avatar_chance_bp": 2500
+        }
+      ],
+      "rarity_weights_bp": {
+        "rare": 180,
+        "epic": 100,
+        "legendary": 20
+      }
+    },
+    {
+      "chest_id": 5,
+      "chest_key": "headliner_chest",
+      "rarity": "legendary",
+      "name_key": "rivals.hype.v2.chest.headliner_chest.name",
+      "payload": {
+        "items": []
+      },
+      "bands": [
+        {
+          "arena_min": 1,
+          "arena_max": 5,
+          "coins": 2400,
+          "cards": 0,
+          "fixed_cards_by_rarity": {
+            "common": 30
+          },
+          "avatar_chance_bp": 5000
+        },
+        {
+          "arena_min": 6,
+          "arena_max": 12,
+          "coins": 2400,
+          "cards": 0,
+          "fixed_cards_by_rarity": {
+            "rare": 8
+          },
+          "avatar_chance_bp": 5000
+        },
+        {
+          "arena_min": 13,
+          "arena_max": 18,
+          "coins": 2400,
+          "cards": 0,
+          "fixed_cards_by_rarity": {
+            "epic": 2,
+            "legendary": 1
+          },
+          "avatar_chance_bp": 5000
+        }
+      ],
+      "rarity_weights_bp": null
+    },
+    {
+      "chest_id": 6,
+      "chest_key": "boss_chest",
+      "rarity": "epic",
+      "name_key": "rivals.hype.v2.chest.boss_chest.name",
+      "payload": {
+        "items": []
+      },
+      "bands": [
+        {
+          "arena_min": 1,
+          "arena_max": 5,
+          "coins": 672,
+          "cards": 63,
+          "fixed_cards_by_rarity": null,
+          "avatar_chance_bp": 0
+        },
+        {
+          "arena_min": 6,
+          "arena_max": 12,
+          "coins": 672,
+          "cards": 126,
+          "fixed_cards_by_rarity": null,
+          "avatar_chance_bp": 0
+        },
+        {
+          "arena_min": 13,
+          "arena_max": 18,
+          "coins": 672,
+          "cards": 189,
+          "fixed_cards_by_rarity": null,
+          "avatar_chance_bp": 0
+        }
+      ],
+      "rarity_weights_bp": {
+        "rare": 90,
+        "epic": 25,
+        "legendary": 4
+      }
+    }
+  ],
+  "tutorials": [
+    {
+      "id": "first_show",
+      "step_id": "tutorial_first_show",
+      "lesson": 1,
+      "title_key": "rivals.hype.v2.tutorial.first_show.title",
+      "body_key": "rivals.hype.v2.tutorial.first_show.body",
+      "prompt_key": "rivals.hype.v2.tutorial.first_show.prompt",
+      "starter_deck": [
+        1,
+        2,
+        3,
+        13,
+        5,
+        6,
+        14,
+        8
+      ],
+      "bot_deck": [
+        1,
+        2,
+        5,
+        13,
+        3,
+        11,
+        9,
+        12
+      ],
+      "required_starting_cards": [
+        2
+      ],
+      "introduces": [
+        "hype",
+        "show_time",
+        "standing_ovation",
+        "burst",
+        "crew",
+        "huge",
+        "amp",
+        "finale",
+        "cut",
+        "unit_aim",
+        "crowd_pop",
+        "fizzle"
+      ],
+      "script": [
+        {
+          "order": 1,
+          "at_ms": 0,
+          "actor": "player",
+          "card_id": 2,
+          "stage_id": 1,
+          "target_selector": "",
+          "prompt_key": "rivals.hype.v2.tutorial.first_show.m1.lead",
+          "auto_play": false,
+          "intent": "play_performer",
+          "stage_rule": "any"
+        },
+        {
+          "order": 2,
+          "at_ms": 0,
+          "actor": "player",
+          "card_id": null,
+          "stage_id": 0,
+          "target_selector": "",
+          "prompt_key": "rivals.hype.v2.tutorial.first_show.m2.lead",
+          "auto_play": false,
+          "intent": "play_performer",
+          "stage_rule": "same_as_focus",
+          "gate": "staged_m2"
+        },
+        {
+          "order": 3,
+          "at_ms": 0,
+          "actor": "player",
+          "card_id": null,
+          "stage_id": 0,
+          "target_selector": "",
+          "prompt_key": "rivals.hype.v2.tutorial.first_show.m3.lead",
+          "auto_play": false,
+          "intent": "play_performer",
+          "stage_rule": "same_as_focus",
+          "gate": "staged_m3"
+        },
+        {
+          "order": 4,
+          "at_ms": 0,
+          "actor": "player",
+          "card_id": null,
+          "stage_id": 0,
+          "target_selector": "",
+          "prompt_key": "rivals.hype.v2.tutorial.first_show.m4.lead",
+          "auto_play": false,
+          "intent": "play_performer",
+          "stage_rule": "same_as_focus",
+          "gate": "staged_m4"
+        },
+        {
+          "order": 5,
+          "at_ms": 0,
+          "actor": "player",
+          "card_id": null,
+          "stage_id": 0,
+          "target_selector": "",
+          "prompt_key": "rivals.hype.v2.tutorial.first_show.m4b.lead",
+          "auto_play": false,
+          "intent": "play_performer",
+          "stage_rule": "same_as_focus",
+          "gate": "staged_m4b"
+        },
+        {
+          "order": 6,
+          "at_ms": 0,
+          "actor": "player",
+          "card_id": 14,
+          "stage_id": 0,
+          "target_selector": "",
+          "prompt_key": "rivals.hype.v2.tutorial.first_show.m4c.lead",
+          "auto_play": false,
+          "intent": "aim_trick",
+          "stage_rule": "rival_push",
+          "gate": "staged_m4c"
+        },
+        {
+          "order": 7,
+          "at_ms": 0,
+          "actor": "player",
+          "card_id": 8,
+          "stage_id": 0,
+          "target_selector": "",
+          "prompt_key": "rivals.hype.v2.tutorial.first_show.m4d.lead",
+          "auto_play": false,
+          "intent": "trick_on_stage",
+          "stage_rule": "rival_push",
+          "gate": "staged_m4d"
+        },
+        {
+          "order": 8,
+          "at_ms": 0,
+          "actor": "player",
+          "card_id": null,
+          "stage_id": 0,
+          "target_selector": "",
+          "prompt_key": "rivals.hype.v2.tutorial.first_show.m4e.lead",
+          "auto_play": false,
+          "intent": "play_performer",
+          "stage_rule": "same_as_focus",
+          "gate": "staged_m4e"
+        },
+        {
+          "order": 9,
+          "at_ms": 0,
+          "actor": "player",
+          "card_id": null,
+          "stage_id": 0,
+          "target_selector": "",
+          "prompt_key": "rivals.hype.v2.tutorial.first_show.m5.lead",
+          "auto_play": false,
+          "intent": "play_performer",
+          "stage_rule": "different_from_closed",
+          "gate": "staged_m5"
+        },
+        {
+          "order": 10,
+          "at_ms": 0,
+          "actor": "player",
+          "card_id": null,
+          "stage_id": 0,
+          "target_selector": "",
+          "prompt_key": "rivals.hype.v2.tutorial.first_show.m6.lead",
+          "auto_play": false,
+          "intent": "play_performer",
+          "stage_rule": "same_as_focus",
+          "gate": "staged_m6"
+        },
+        {
+          "order": 11,
+          "at_ms": 0,
+          "actor": "player",
+          "card_id": 14,
+          "stage_id": 0,
+          "target_selector": "",
+          "prompt_key": "rivals.hype.v2.tutorial.first_show.m7.lead",
+          "auto_play": false,
+          "intent": "aim_trick",
+          "stage_rule": "rival_push",
+          "gate": "staged_m7"
+        },
+        {
+          "order": 12,
+          "at_ms": 0,
+          "actor": "player",
+          "card_id": null,
+          "stage_id": 0,
+          "target_selector": "",
+          "prompt_key": "rivals.hype.v2.tutorial.first_show.m8.lead",
+          "auto_play": false,
+          "intent": "play_performer",
+          "stage_rule": "same_as_focus",
+          "gate": "staged_m8"
+        }
+      ],
+      "completion": {
+        "type": "match_win",
+        "card_id": null,
+        "stage_id": null,
+        "time_limit_ms": 150000
+      },
+      "coach_cues": [],
+      "crowd_milli_hype": 150000,
+      "completion_reward_coins": 100,
+      "staging": "first_show_v3"
+    },
+    {
+      "id": "stop_the_show",
+      "step_id": "tutorial_stop_the_show",
+      "lesson": 2,
+      "title_key": "rivals.hype.v2.tutorial.stop_the_show.title",
+      "body_key": "rivals.hype.v2.tutorial.stop_the_show.body",
+      "prompt_key": "rivals.hype.v2.tutorial.stop_the_show.prompt",
+      "starter_deck": [
+        1,
+        2,
+        3,
+        13,
+        5,
+        6,
+        14,
+        8
+      ],
+      "bot_deck": [
+        9,
+        11,
+        1,
+        2,
+        6,
+        13,
+        14,
+        8
+      ],
+      "required_starting_cards": [
+        1,
+        6,
+        14,
+        8
+      ],
+      "introduces": [
+        "cut",
+        "unit_aim",
+        "fizzle",
+        "crowd_pop"
+      ],
+      "script": [
+        {
+          "order": 1,
+          "at_ms": 0,
+          "actor": "bot",
+          "card_id": 2,
+          "stage_id": 1,
+          "target_selector": "",
+          "prompt_key": "",
+          "auto_play": true,
+          "requires_opening_hand": true
+        },
+        {
+          "order": 2,
+          "at_ms": 4000,
+          "actor": "bot",
+          "card_id": 13,
+          "stage_id": 1,
+          "target_selector": "",
+          "prompt_key": "",
+          "auto_play": true,
+          "requires_opening_hand": true
+        },
+        {
+          "order": 3,
+          "at_ms": 9000,
+          "actor": "bot",
+          "card_id": 11,
+          "stage_id": 1,
+          "target_selector": "",
+          "prompt_key": "",
+          "auto_play": true,
+          "requires_opening_hand": true
+        },
+        {
+          "order": 4,
+          "at_ms": 15000,
+          "actor": "bot",
+          "card_id": 9,
+          "stage_id": 1,
+          "target_selector": "",
+          "prompt_key": "",
+          "auto_play": true,
+          "requires_opening_hand": true
+        },
+        {
+          "order": 5,
+          "at_ms": 19000,
+          "actor": "bot",
+          "card_id": 6,
+          "stage_id": 1,
+          "target_selector": "",
+          "prompt_key": "",
+          "auto_play": true
+        },
+        {
+          "order": 6,
+          "at_ms": 0,
+          "actor": "bot",
+          "card_id": 9,
+          "stage_id": 0,
+          "target_selector": "recovery_if_no_live_rival_act",
+          "prompt_key": "",
+          "auto_play": true,
+          "max_repeats": 9
+        },
+        {
+          "order": 7,
+          "at_ms": 0,
+          "actor": "player",
+          "card_id": 1,
+          "stage_id": 0,
+          "target_selector": "",
+          "prompt_key": "rivals.hype.v2.tutorial.prompt.rocket_rabbit",
+          "auto_play": false
+        },
+        {
+          "order": 8,
+          "at_ms": 0,
+          "actor": "player",
+          "card_id": 6,
+          "stage_id": 0,
+          "target_selector": "",
+          "prompt_key": "rivals.hype.v2.tutorial.prompt.balloon_vendor",
+          "auto_play": false
+        },
+        {
+          "order": 9,
+          "at_ms": 0,
+          "actor": "player",
+          "card_id": 14,
+          "stage_id": 1,
+          "target_selector": "rival_act_here",
+          "prompt_key": "rivals.hype.v2.tutorial.prompt.spotlight_flick",
+          "auto_play": false
+        },
+        {
+          "order": 10,
+          "at_ms": 0,
+          "actor": "player",
+          "card_id": 8,
+          "stage_id": 1,
+          "target_selector": "",
+          "prompt_key": "rivals.hype.v2.tutorial.stop_the_show.prompt.popcorn_blast",
+          "auto_play": false
+        },
+        {
+          "order": 11,
+          "at_ms": 0,
+          "actor": "player",
+          "card_id": 5,
+          "stage_id": 0,
+          "target_selector": "",
+          "prompt_key": "rivals.hype.v2.tutorial.prompt.sir_slothington",
+          "auto_play": false
+        },
+        {
+          "order": 12,
+          "at_ms": 0,
+          "actor": "player",
+          "card_id": 13,
+          "stage_id": 0,
+          "target_selector": "",
+          "prompt_key": "rivals.hype.v2.tutorial.prompt.confetti_kid",
+          "auto_play": false
+        },
+        {
+          "order": 13,
+          "at_ms": 0,
+          "actor": "player",
+          "card_id": 3,
+          "stage_id": 0,
+          "target_selector": "",
+          "prompt_key": "rivals.hype.v2.tutorial.prompt.beach_ball_crew",
+          "auto_play": false
+        },
+        {
+          "order": 14,
+          "at_ms": 0,
+          "actor": "player",
+          "card_id": 2,
+          "stage_id": 1,
+          "target_selector": "different_open_stage_from_previous_player_step",
+          "prompt_key": "rivals.hype.v2.tutorial.prompt.bruno_the_bear",
+          "auto_play": false
+        },
+        {
+          "order": 15,
+          "at_ms": 0,
+          "actor": "player",
+          "card_id": 1,
+          "stage_id": 1,
+          "target_selector": "any_open_stage",
+          "prompt_key": "rivals.hype.v2.tutorial.prompt.rocket_rabbit",
+          "auto_play": false
+        },
+        {
+          "order": 16,
+          "at_ms": 0,
+          "actor": "player",
+          "card_id": 6,
+          "stage_id": 1,
+          "target_selector": "any_open_stage",
+          "prompt_key": "rivals.hype.v2.tutorial.prompt.balloon_vendor",
+          "auto_play": false
+        },
+        {
+          "order": 17,
+          "at_ms": 0,
+          "actor": "player",
+          "card_id": 5,
+          "stage_id": 1,
+          "target_selector": "any_open_stage",
+          "prompt_key": "rivals.hype.v2.tutorial.prompt.sir_slothington",
+          "auto_play": false
+        },
+        {
+          "order": 18,
+          "at_ms": 0,
+          "actor": "player",
+          "card_id": 13,
+          "stage_id": 1,
+          "target_selector": "any_open_stage",
+          "prompt_key": "rivals.hype.v2.tutorial.prompt.confetti_kid",
+          "auto_play": false
+        }
+      ],
+      "completion": {
+        "type": "match_win",
+        "card_id": null,
+        "stage_id": null,
+        "time_limit_ms": 120000
+      },
+      "coach_cues": [
+        {
+          "id": "crowd_pop_landed",
+          "trigger": "crowd_pop_first_landed",
+          "threshold_percent": 0,
+          "title_key": "rivals.hype.v2.coach.crowd_pop_landed.title",
+          "body_key": "rivals.hype.v2.coach.crowd_pop_landed.body",
+          "window_ms": 4000
+        },
+        {
+          "id": "locked_target_fizzle",
+          "trigger": "locked_target_disappeared",
+          "threshold_percent": 0,
+          "title_key": "rivals.hype.v2.coach.fizzle.title",
+          "body_key": "rivals.hype.v2.coach.fizzle.body"
+        },
+        {
+          "id": "rival_warning_80",
+          "trigger": "rival_meter_percent_at_least",
+          "threshold_percent": 80,
+          "title_key": "rivals.hype.v2.coach.warning_80.title",
+          "body_key": "rivals.hype.v2.coach.warning_80.body"
+        }
+      ],
+      "crowd_milli_hype": 150000,
+      "drill": true
+    },
+    {
+      "id": "split_the_spotlight",
+      "step_id": "tutorial_split_the_spotlight",
+      "lesson": 3,
+      "title_key": "rivals.hype.v2.tutorial.split_the_spotlight.title",
+      "body_key": "rivals.hype.v2.tutorial.split_the_spotlight.body",
+      "prompt_key": "rivals.hype.v2.tutorial.split_the_spotlight.prompt",
+      "starter_deck": [
+        1,
+        2,
+        3,
+        13,
+        5,
+        6,
+        14,
+        8
+      ],
+      "bot_deck": [
+        1,
+        2,
+        6,
+        5,
+        13,
+        3,
+        11,
+        9
+      ],
+      "required_starting_cards": [
+        1,
+        6,
+        5,
+        13
+      ],
+      "introduces": [
+        "amp",
+        "finale",
+        "crew"
+      ],
+      "script": [
+        {
+          "order": 1,
+          "at_ms": 0,
+          "actor": "bot",
+          "card_id": 5,
+          "stage_id": 0,
+          "target_selector": "",
+          "prompt_key": "",
+          "auto_play": true,
+          "requires_opening_hand": true
+        },
+        {
+          "order": 2,
+          "at_ms": 11000,
+          "actor": "bot",
+          "card_id": 2,
+          "stage_id": 0,
+          "target_selector": "",
+          "prompt_key": "",
+          "auto_play": true,
+          "requires_opening_hand": true
+        },
+        {
+          "order": 3,
+          "at_ms": 22000,
+          "actor": "bot",
+          "card_id": 6,
+          "stage_id": 0,
+          "target_selector": "",
+          "prompt_key": "",
+          "auto_play": true,
+          "requires_opening_hand": true
+        },
+        {
+          "order": 4,
+          "at_ms": 31000,
+          "actor": "bot",
+          "card_id": 13,
+          "stage_id": 0,
+          "target_selector": "",
+          "prompt_key": "",
+          "auto_play": true,
+          "requires_opening_hand": true
+        },
+        {
+          "order": 5,
+          "at_ms": 37000,
+          "actor": "bot",
+          "card_id": 1,
+          "stage_id": 0,
+          "target_selector": "",
+          "prompt_key": "",
+          "auto_play": true
+        },
+        {
+          "order": 6,
+          "at_ms": 40000,
+          "actor": "bot",
+          "card_id": 3,
+          "stage_id": 0,
+          "target_selector": "",
+          "prompt_key": "",
+          "auto_play": true
+        },
+        {
+          "order": 7,
+          "at_ms": 0,
+          "actor": "bot",
+          "card_id": 9,
+          "stage_id": 0,
+          "target_selector": "recovery_if_no_live_rival_act",
+          "prompt_key": "",
+          "auto_play": true,
+          "max_repeats": 10
+        },
+        {
+          "order": 8,
+          "at_ms": 0,
+          "actor": "player",
+          "card_id": 1,
+          "stage_id": 1,
+          "target_selector": "",
+          "prompt_key": "rivals.hype.v2.tutorial.prompt.rocket_rabbit",
+          "auto_play": false
+        },
+        {
+          "order": 9,
+          "at_ms": 0,
+          "actor": "player",
+          "card_id": 6,
+          "stage_id": 1,
+          "target_selector": "",
+          "prompt_key": "rivals.hype.v2.tutorial.prompt.balloon_vendor",
+          "auto_play": false
+        },
+        {
+          "order": 10,
+          "at_ms": 0,
+          "actor": "player",
+          "card_id": 5,
+          "stage_id": 1,
+          "target_selector": "",
+          "prompt_key": "rivals.hype.v2.tutorial.prompt.sir_slothington",
+          "auto_play": false
+        },
+        {
+          "order": 11,
+          "at_ms": 0,
+          "actor": "player",
+          "card_id": 13,
+          "stage_id": 2,
+          "target_selector": "different_open_stage_from_previous_player_step",
+          "prompt_key": "rivals.hype.v2.tutorial.prompt.confetti_kid",
+          "auto_play": false
+        },
+        {
+          "order": 12,
+          "at_ms": 0,
+          "actor": "player",
+          "card_id": 3,
+          "stage_id": 2,
+          "target_selector": "any_open_stage",
+          "prompt_key": "rivals.hype.v2.tutorial.prompt.beach_ball_crew",
+          "auto_play": false
+        },
+        {
+          "order": 13,
+          "at_ms": 0,
+          "actor": "player",
+          "card_id": 2,
+          "stage_id": 1,
+          "target_selector": "",
+          "prompt_key": "rivals.hype.v2.tutorial.split_the_spotlight.prompt.bruno_the_bear",
+          "auto_play": false
+        },
+        {
+          "order": 14,
+          "at_ms": 0,
+          "actor": "player",
+          "card_id": 1,
+          "stage_id": 1,
+          "target_selector": "any_open_stage",
+          "prompt_key": "rivals.hype.v2.tutorial.prompt.rocket_rabbit",
+          "auto_play": false
+        },
+        {
+          "order": 15,
+          "at_ms": 0,
+          "actor": "player",
+          "card_id": 6,
+          "stage_id": 1,
+          "target_selector": "any_open_stage",
+          "prompt_key": "rivals.hype.v2.tutorial.prompt.balloon_vendor",
+          "auto_play": false
+        },
+        {
+          "order": 16,
+          "at_ms": 0,
+          "actor": "player",
+          "card_id": 5,
+          "stage_id": 2,
+          "target_selector": "any_open_stage",
+          "prompt_key": "rivals.hype.v2.tutorial.prompt.sir_slothington",
+          "auto_play": false
+        },
+        {
+          "order": 17,
+          "at_ms": 0,
+          "actor": "player",
+          "card_id": 13,
+          "stage_id": 2,
+          "target_selector": "any_open_stage",
+          "prompt_key": "rivals.hype.v2.tutorial.prompt.confetti_kid",
+          "auto_play": false
+        },
+        {
+          "order": 18,
+          "at_ms": 0,
+          "actor": "player",
+          "card_id": 3,
+          "stage_id": 2,
+          "target_selector": "any_open_stage",
+          "prompt_key": "rivals.hype.v2.tutorial.prompt.beach_ball_crew",
+          "auto_play": false
+        },
+        {
+          "order": 19,
+          "at_ms": 0,
+          "actor": "player",
+          "card_id": 2,
+          "stage_id": 2,
+          "target_selector": "any_open_stage",
+          "prompt_key": "rivals.hype.v2.tutorial.split_the_spotlight.prompt.bruno_the_bear",
+          "auto_play": false
+        }
+      ],
+      "completion": {
+        "type": "match_win",
+        "card_id": null,
+        "stage_id": null,
+        "time_limit_ms": 170000
+      },
+      "coach_cues": [
+        {
+          "id": "rival_ovation",
+          "trigger": "rival_first_ovation",
+          "threshold_percent": 0,
+          "title_key": "rivals.hype.v2.coach.rival_ovation.title",
+          "body_key": "rivals.hype.v2.coach.rival_ovation.body",
+          "window_ms": 5000
+        },
+        {
+          "id": "energy_at_cap",
+          "trigger": "energy_at_cap_idle",
+          "threshold_percent": 0,
+          "title_key": "rivals.hype.v2.coach.energy_at_cap.title",
+          "body_key": "rivals.hype.v2.coach.energy_at_cap.body"
+        }
+      ],
+      "crowd_milli_hype": 180000,
+      "avoid_stage_id": 0,
+      "drill": true
+    }
+  ],
+  "keyword_unlocks": [
+    {
+      "keyword": "burst",
+      "card_id": 1,
+      "arena": 1,
+      "title_key": "rivals.hype.v2.keyword.burst.title",
+      "body_key": "rivals.hype.v2.keyword.burst.body"
+    },
+    {
+      "keyword": "crew",
+      "card_id": 3,
+      "arena": 1,
+      "title_key": "rivals.hype.v2.keyword.crew.title",
+      "body_key": "rivals.hype.v2.keyword.crew.body"
+    },
+    {
+      "keyword": "huge",
+      "card_id": 5,
+      "arena": 1,
+      "title_key": "rivals.hype.v2.keyword.huge.title",
+      "body_key": "rivals.hype.v2.keyword.huge.body"
+    },
+    {
+      "keyword": "amp",
+      "card_id": 6,
+      "arena": 1,
+      "title_key": "rivals.hype.v2.keyword.amp.title",
+      "body_key": "rivals.hype.v2.keyword.amp.body"
+    },
+    {
+      "keyword": "finale",
+      "card_id": 13,
+      "arena": 1,
+      "title_key": "rivals.hype.v2.keyword.finale.title",
+      "body_key": "rivals.hype.v2.keyword.finale.body"
+    },
+    {
+      "keyword": "startle",
+      "card_id": 10,
+      "arena": 2,
+      "title_key": "rivals.hype.v2.keyword.startle.title",
+      "body_key": "rivals.hype.v2.keyword.startle.body"
+    },
+    {
+      "keyword": "shove",
+      "card_id": 16,
+      "arena": 4,
+      "title_key": "rivals.hype.v2.keyword.shove.title",
+      "body_key": "rivals.hype.v2.keyword.shove.body"
+    },
+    {
+      "keyword": "freeze",
+      "card_id": 17,
+      "arena": 4,
+      "title_key": "rivals.hype.v2.keyword.freeze.title",
+      "body_key": "rivals.hype.v2.keyword.freeze.body"
+    },
+    {
+      "keyword": "encore",
+      "card_id": 19,
+      "arena": 5,
+      "title_key": "rivals.hype.v2.keyword.encore.title",
+      "body_key": "rivals.hype.v2.keyword.encore.body"
+    },
+    {
+      "keyword": "shield",
+      "card_id": 21,
+      "arena": 6,
+      "title_key": "rivals.hype.v2.keyword.shield.title",
+      "body_key": "rivals.hype.v2.keyword.shield.body"
+    },
+    {
+      "keyword": "crescendo",
+      "card_id": 23,
+      "arena": 6,
+      "title_key": "rivals.hype.v2.keyword.crescendo.title",
+      "body_key": "rivals.hype.v2.keyword.crescendo.body"
+    },
+    {
+      "keyword": "zone",
+      "card_id": 27,
+      "arena": 8,
+      "title_key": "rivals.hype.v2.keyword.zone.title",
+      "body_key": "rivals.hype.v2.keyword.zone.body"
+    },
+    {
+      "keyword": "sneak",
+      "card_id": 28,
+      "arena": 8,
+      "title_key": "rivals.hype.v2.keyword.sneak.title",
+      "body_key": "rivals.hype.v2.keyword.sneak.body"
+    },
+    {
+      "keyword": "slip_away",
+      "card_id": 29,
+      "arena": 8,
+      "title_key": "rivals.hype.v2.keyword.slip_away.title",
+      "body_key": "rivals.hype.v2.keyword.slip_away.body"
+    },
+    {
+      "keyword": "spawner",
+      "card_id": 31,
+      "arena": 9,
+      "title_key": "rivals.hype.v2.keyword.spawner.title",
+      "body_key": "rivals.hype.v2.keyword.spawner.body"
+    },
+    {
+      "keyword": "magnet",
+      "card_id": 37,
+      "arena": 12,
+      "title_key": "rivals.hype.v2.keyword.magnet.title",
+      "body_key": "rivals.hype.v2.keyword.magnet.body"
+    }
+  ],
+  "emotes": [
+    {
+      "id": 1,
+      "kind": "taunt",
+      "set": null,
+      "text_key": "rivals.taunt.1.text",
+      "asset_key": "",
+      "card_id": null,
+      "default_unlocked": true,
+      "pass_season_id": null,
+      "unlock": null,
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 1,
+      "enabled": true
+    },
+    {
+      "id": 2,
+      "kind": "taunt",
+      "set": null,
+      "text_key": "rivals.taunt.2.text",
+      "asset_key": "",
+      "card_id": null,
+      "default_unlocked": true,
+      "pass_season_id": null,
+      "unlock": null,
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 2,
+      "enabled": true
+    },
+    {
+      "id": 3,
+      "kind": "taunt",
+      "set": null,
+      "text_key": "rivals.taunt.3.text",
+      "asset_key": "",
+      "card_id": null,
+      "default_unlocked": true,
+      "pass_season_id": null,
+      "unlock": null,
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 3,
+      "enabled": true
+    },
+    {
+      "id": 4,
+      "kind": "taunt",
+      "set": null,
+      "text_key": "rivals.taunt.4.text",
+      "asset_key": "",
+      "card_id": null,
+      "default_unlocked": true,
+      "pass_season_id": null,
+      "unlock": null,
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 4,
+      "enabled": true
+    },
+    {
+      "id": 5,
+      "kind": "taunt",
+      "set": null,
+      "text_key": "rivals.taunt.5.text",
+      "asset_key": "",
+      "card_id": null,
+      "default_unlocked": true,
+      "pass_season_id": null,
+      "unlock": null,
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 5,
+      "enabled": true
+    },
+    {
+      "id": 6,
+      "kind": "taunt",
+      "set": null,
+      "text_key": "rivals.taunt.6.text",
+      "asset_key": "",
+      "card_id": null,
+      "default_unlocked": true,
+      "pass_season_id": null,
+      "unlock": null,
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 6,
+      "enabled": true
+    },
+    {
+      "id": 7,
+      "kind": "taunt",
+      "set": null,
+      "text_key": "rivals.taunt.7.text",
+      "asset_key": "",
+      "card_id": null,
+      "default_unlocked": false,
+      "pass_season_id": 6,
+      "unlock": null,
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 7,
+      "enabled": true
+    },
+    {
+      "id": 8,
+      "kind": "taunt",
+      "set": null,
+      "text_key": "rivals.taunt.8.text",
+      "asset_key": "",
+      "card_id": null,
+      "default_unlocked": false,
+      "pass_season_id": 1,
+      "unlock": null,
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 8,
+      "enabled": true
+    },
+    {
+      "id": 9,
+      "kind": "taunt",
+      "set": null,
+      "text_key": "rivals.taunt.9.text",
+      "asset_key": "",
+      "card_id": null,
+      "default_unlocked": false,
+      "pass_season_id": 2,
+      "unlock": null,
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 9,
+      "enabled": true
+    },
+    {
+      "id": 10,
+      "kind": "taunt",
+      "set": null,
+      "text_key": "rivals.taunt.10.text",
+      "asset_key": "",
+      "card_id": null,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "referral_ladder",
+      "unlock_threshold": 25,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 10,
+      "enabled": true
+    },
+    {
+      "id": 11,
+      "kind": "taunt",
+      "set": null,
+      "text_key": "rivals.taunt.11.text",
+      "asset_key": "",
+      "card_id": null,
+      "default_unlocked": false,
+      "pass_season_id": 3,
+      "unlock": null,
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 11,
+      "enabled": true
+    },
+    {
+      "id": 12,
+      "kind": "taunt",
+      "set": null,
+      "text_key": "rivals.taunt.12.text",
+      "asset_key": "",
+      "card_id": null,
+      "default_unlocked": false,
+      "pass_season_id": 4,
+      "unlock": null,
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 12,
+      "enabled": true
+    },
+    {
+      "id": 13,
+      "kind": "taunt",
+      "set": null,
+      "text_key": "rivals.taunt.13.text",
+      "asset_key": "",
+      "card_id": null,
+      "default_unlocked": false,
+      "pass_season_id": 5,
+      "unlock": null,
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 13,
+      "enabled": true
+    },
+    {
+      "id": 14,
+      "kind": "taunt",
+      "set": null,
+      "text_key": "rivals.taunt.14.text",
+      "asset_key": "",
+      "card_id": null,
+      "default_unlocked": false,
+      "pass_season_id": 7,
+      "unlock": null,
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 14,
+      "enabled": true
+    },
+    {
+      "id": 15,
+      "kind": "taunt",
+      "set": null,
+      "text_key": "rivals.taunt.15.text",
+      "asset_key": "",
+      "card_id": null,
+      "default_unlocked": false,
+      "pass_season_id": 8,
+      "unlock": null,
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 15,
+      "enabled": true
+    },
+    {
+      "id": 16,
+      "kind": "taunt",
+      "set": null,
+      "text_key": "rivals.taunt.16.text",
+      "asset_key": "",
+      "card_id": null,
+      "default_unlocked": false,
+      "pass_season_id": 9,
+      "unlock": null,
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 16,
+      "enabled": true
+    },
+    {
+      "id": 17,
+      "kind": "taunt",
+      "set": null,
+      "text_key": "rivals.taunt.17.text",
+      "asset_key": "",
+      "card_id": null,
+      "default_unlocked": false,
+      "pass_season_id": 10,
+      "unlock": null,
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 17,
+      "enabled": true
+    },
+    {
+      "id": 18,
+      "kind": "taunt",
+      "set": null,
+      "text_key": "rivals.taunt.18.text",
+      "asset_key": "",
+      "card_id": null,
+      "default_unlocked": false,
+      "pass_season_id": 11,
+      "unlock": null,
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 18,
+      "enabled": true
+    },
+    {
+      "id": 19,
+      "kind": "taunt",
+      "set": null,
+      "text_key": "rivals.taunt.19.text",
+      "asset_key": "",
+      "card_id": null,
+      "default_unlocked": false,
+      "pass_season_id": 12,
+      "unlock": null,
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 19,
+      "enabled": true
+    },
+    {
+      "id": 101,
+      "kind": "emote",
+      "set": "starter",
+      "text_key": "rivals.emote.101.name",
+      "asset_key": "starter-hello",
+      "card_id": 2,
+      "default_unlocked": true,
+      "pass_season_id": null,
+      "unlock": null,
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 101,
+      "enabled": true
+    },
+    {
+      "id": 102,
+      "kind": "emote",
+      "set": "starter",
+      "text_key": "rivals.emote.102.name",
+      "asset_key": "starter-thanks",
+      "card_id": 5,
+      "default_unlocked": true,
+      "pass_season_id": null,
+      "unlock": null,
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 102,
+      "enabled": true
+    },
+    {
+      "id": 103,
+      "kind": "emote",
+      "set": "starter",
+      "text_key": "rivals.emote.103.name",
+      "asset_key": "starter-well-played",
+      "card_id": 13,
+      "default_unlocked": true,
+      "pass_season_id": null,
+      "unlock": null,
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 103,
+      "enabled": true
+    },
+    {
+      "id": 104,
+      "kind": "emote",
+      "set": "starter",
+      "text_key": "rivals.emote.104.name",
+      "asset_key": "starter-wow",
+      "card_id": 3,
+      "default_unlocked": true,
+      "pass_season_id": null,
+      "unlock": null,
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 104,
+      "enabled": true
+    },
+    {
+      "id": 105,
+      "kind": "emote",
+      "set": "starter",
+      "text_key": "rivals.emote.105.name",
+      "asset_key": "starter-oops",
+      "card_id": 1,
+      "default_unlocked": true,
+      "pass_season_id": null,
+      "unlock": null,
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 105,
+      "enabled": true
+    },
+    {
+      "id": 106,
+      "kind": "emote",
+      "set": "starter",
+      "text_key": "rivals.emote.106.name",
+      "asset_key": "starter-laugh",
+      "card_id": 1,
+      "default_unlocked": true,
+      "pass_season_id": null,
+      "unlock": null,
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 106,
+      "enabled": true
+    },
+    {
+      "id": 107,
+      "kind": "emote",
+      "set": "starter",
+      "text_key": "rivals.emote.107.name",
+      "asset_key": "starter-cry",
+      "card_id": 2,
+      "default_unlocked": true,
+      "pass_season_id": null,
+      "unlock": null,
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 107,
+      "enabled": true
+    },
+    {
+      "id": 108,
+      "kind": "emote",
+      "set": "starter",
+      "text_key": "rivals.emote.108.name",
+      "asset_key": "starter-angry",
+      "card_id": 6,
+      "default_unlocked": true,
+      "pass_season_id": null,
+      "unlock": null,
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 108,
+      "enabled": true
+    },
+    {
+      "id": 111,
+      "kind": "emote",
+      "set": "season",
+      "text_key": "rivals.emote.111.name",
+      "asset_key": "season-s01-splashdown-showdown",
+      "card_id": 29,
+      "default_unlocked": false,
+      "pass_season_id": 1,
+      "unlock": null,
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 111,
+      "enabled": true
+    },
+    {
+      "id": 112,
+      "kind": "emote",
+      "set": "season",
+      "text_key": "rivals.emote.112.name",
+      "asset_key": "season-s02-midnight-mischief",
+      "card_id": 38,
+      "default_unlocked": false,
+      "pass_season_id": 2,
+      "unlock": null,
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 112,
+      "enabled": true
+    },
+    {
+      "id": 113,
+      "kind": "emote",
+      "set": "season",
+      "text_key": "rivals.emote.113.name",
+      "asset_key": "season-s03-neon-night-market",
+      "card_id": 13,
+      "default_unlocked": false,
+      "pass_season_id": 3,
+      "unlock": null,
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 113,
+      "enabled": true
+    },
+    {
+      "id": 114,
+      "kind": "emote",
+      "set": "season",
+      "text_key": "rivals.emote.114.name",
+      "asset_key": "season-s04-frostlight-fair",
+      "card_id": 2,
+      "default_unlocked": false,
+      "pass_season_id": 4,
+      "unlock": null,
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 114,
+      "enabled": true
+    },
+    {
+      "id": 115,
+      "kind": "emote",
+      "set": "season",
+      "text_key": "rivals.emote.115.name",
+      "asset_key": "season-s05-lantern-liftoff",
+      "card_id": 1,
+      "default_unlocked": false,
+      "pass_season_id": 5,
+      "unlock": null,
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 115,
+      "enabled": true
+    },
+    {
+      "id": 116,
+      "kind": "emote",
+      "set": "season",
+      "text_key": "rivals.emote.116.name",
+      "asset_key": "season-s06-grand-encore",
+      "card_id": 23,
+      "default_unlocked": false,
+      "pass_season_id": 6,
+      "unlock": null,
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 116,
+      "enabled": true
+    },
+    {
+      "id": 117,
+      "kind": "emote",
+      "set": "season",
+      "text_key": "rivals.emote.117.name",
+      "asset_key": "season-s07-frostlight-fair",
+      "card_id": 40,
+      "default_unlocked": false,
+      "pass_season_id": 7,
+      "unlock": null,
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 117,
+      "enabled": true
+    },
+    {
+      "id": 118,
+      "kind": "emote",
+      "set": "season",
+      "text_key": "rivals.emote.118.name",
+      "asset_key": "season-s08-lantern-liftoff",
+      "card_id": 50,
+      "default_unlocked": false,
+      "pass_season_id": 8,
+      "unlock": null,
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 118,
+      "enabled": true
+    },
+    {
+      "id": 119,
+      "kind": "emote",
+      "set": "season",
+      "text_key": "rivals.emote.119.name",
+      "asset_key": "season-s09-grand-encore",
+      "card_id": 4,
+      "default_unlocked": false,
+      "pass_season_id": 9,
+      "unlock": null,
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 119,
+      "enabled": true
+    },
+    {
+      "id": 120,
+      "kind": "emote",
+      "set": "season",
+      "text_key": "rivals.emote.120.name",
+      "asset_key": "season-s10-neon-night-market",
+      "card_id": 11,
+      "default_unlocked": false,
+      "pass_season_id": 10,
+      "unlock": null,
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 120,
+      "enabled": true
+    },
+    {
+      "id": 121,
+      "kind": "emote",
+      "set": "season",
+      "text_key": "rivals.emote.121.name",
+      "asset_key": "season-s11-midnight-mischief",
+      "card_id": 28,
+      "default_unlocked": false,
+      "pass_season_id": 11,
+      "unlock": null,
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 121,
+      "enabled": true
+    },
+    {
+      "id": 122,
+      "kind": "emote",
+      "set": "season",
+      "text_key": "rivals.emote.122.name",
+      "asset_key": "season-s12-splashdown-showdown",
+      "card_id": 3,
+      "default_unlocked": false,
+      "pass_season_id": 12,
+      "unlock": null,
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 122,
+      "enabled": true
+    },
+    {
+      "id": 131,
+      "kind": "emote",
+      "set": "arena",
+      "text_key": "rivals.emote.131.name",
+      "asset_key": "arena-snack-street",
+      "card_id": 9,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "arena",
+      "unlock_threshold": 300,
+      "arena_id": 2,
+      "presents_taunt_id": null,
+      "sort_order": 131,
+      "enabled": true
+    },
+    {
+      "id": 132,
+      "kind": "emote",
+      "set": "arena",
+      "text_key": "rivals.emote.132.name",
+      "asset_key": "arena-sugar-rush-square",
+      "card_id": 12,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "arena",
+      "unlock_threshold": 600,
+      "arena_id": 3,
+      "presents_taunt_id": null,
+      "sort_order": 132,
+      "enabled": true
+    },
+    {
+      "id": 133,
+      "kind": "emote",
+      "set": "arena",
+      "text_key": "rivals.emote.133.name",
+      "asset_key": "arena-ride-queue-junction",
+      "card_id": 15,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "arena",
+      "unlock_threshold": 1000,
+      "arena_id": 4,
+      "presents_taunt_id": null,
+      "sort_order": 133,
+      "enabled": true
+    },
+    {
+      "id": 134,
+      "kind": "emote",
+      "set": "arena",
+      "text_key": "rivals.emote.134.name",
+      "asset_key": "arena-bumper-boulevard",
+      "card_id": 20,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "arena",
+      "unlock_threshold": 1300,
+      "arena_id": 5,
+      "presents_taunt_id": null,
+      "sort_order": 134,
+      "enabled": true
+    },
+    {
+      "id": 135,
+      "kind": "emote",
+      "set": "arena",
+      "text_key": "rivals.emote.135.name",
+      "asset_key": "arena-splash-lagoon",
+      "card_id": 21,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "arena",
+      "unlock_threshold": 1600,
+      "arena_id": 6,
+      "presents_taunt_id": null,
+      "sort_order": 135,
+      "enabled": true
+    },
+    {
+      "id": 136,
+      "kind": "emote",
+      "set": "arena",
+      "text_key": "rivals.emote.136.name",
+      "asset_key": "arena-frostpop-pier",
+      "card_id": 25,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "arena",
+      "unlock_threshold": 2000,
+      "arena_id": 7,
+      "presents_taunt_id": null,
+      "sort_order": 136,
+      "enabled": true
+    },
+    {
+      "id": 137,
+      "kind": "emote",
+      "set": "arena",
+      "text_key": "rivals.emote.137.name",
+      "asset_key": "arena-lantern-hollow",
+      "card_id": 28,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "arena",
+      "unlock_threshold": 2300,
+      "arena_id": 8,
+      "presents_taunt_id": null,
+      "sort_order": 137,
+      "enabled": true
+    },
+    {
+      "id": 138,
+      "kind": "emote",
+      "set": "arena",
+      "text_key": "rivals.emote.138.name",
+      "asset_key": "arena-mirror-manor",
+      "card_id": 38,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "arena",
+      "unlock_threshold": 2600,
+      "arena_id": 9,
+      "presents_taunt_id": null,
+      "sort_order": 138,
+      "enabled": true
+    },
+    {
+      "id": 139,
+      "kind": "emote",
+      "set": "arena",
+      "text_key": "rivals.emote.139.name",
+      "asset_key": "arena-jungle-parade",
+      "card_id": 39,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "arena",
+      "unlock_threshold": 3000,
+      "arena_id": 10,
+      "presents_taunt_id": null,
+      "sort_order": 139,
+      "enabled": true
+    },
+    {
+      "id": 140,
+      "kind": "emote",
+      "set": "arena",
+      "text_key": "rivals.emote.140.name",
+      "asset_key": "arena-mascot-workshop",
+      "card_id": 35,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "arena",
+      "unlock_threshold": 3400,
+      "arena_id": 11,
+      "presents_taunt_id": null,
+      "sort_order": 140,
+      "enabled": true
+    },
+    {
+      "id": 141,
+      "kind": "emote",
+      "set": "arena",
+      "text_key": "rivals.emote.141.name",
+      "asset_key": "arena-robot-arcade",
+      "card_id": 36,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "arena",
+      "unlock_threshold": 3800,
+      "arena_id": 12,
+      "presents_taunt_id": null,
+      "sort_order": 141,
+      "enabled": true
+    },
+    {
+      "id": 142,
+      "kind": "emote",
+      "set": "arena",
+      "text_key": "rivals.emote.142.name",
+      "asset_key": "arena-galaxy-garage",
+      "card_id": 33,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "arena",
+      "unlock_threshold": 4200,
+      "arena_id": 13,
+      "presents_taunt_id": null,
+      "sort_order": 142,
+      "enabled": true
+    },
+    {
+      "id": 143,
+      "kind": "emote",
+      "set": "arena",
+      "text_key": "rivals.emote.143.name",
+      "asset_key": "arena-snow-carnival",
+      "card_id": 40,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "arena",
+      "unlock_threshold": 4600,
+      "arena_id": 14,
+      "presents_taunt_id": null,
+      "sort_order": 143,
+      "enabled": true
+    },
+    {
+      "id": 144,
+      "kind": "emote",
+      "set": "arena",
+      "text_key": "rivals.emote.144.name",
+      "asset_key": "arena-frostpeak-fair",
+      "card_id": 42,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "arena",
+      "unlock_threshold": 5000,
+      "arena_id": 15,
+      "presents_taunt_id": null,
+      "sort_order": 144,
+      "enabled": true
+    },
+    {
+      "id": 145,
+      "kind": "emote",
+      "set": "arena",
+      "text_key": "rivals.emote.145.name",
+      "asset_key": "arena-kraken-harbor",
+      "card_id": 46,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "arena",
+      "unlock_threshold": 5500,
+      "arena_id": 16,
+      "presents_taunt_id": null,
+      "sort_order": 145,
+      "enabled": true
+    },
+    {
+      "id": 146,
+      "kind": "emote",
+      "set": "arena",
+      "text_key": "rivals.emote.146.name",
+      "asset_key": "arena-crownfire-coliseum",
+      "card_id": 47,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "arena",
+      "unlock_threshold": 6000,
+      "arena_id": 17,
+      "presents_taunt_id": null,
+      "sort_order": 146,
+      "enabled": true
+    },
+    {
+      "id": 147,
+      "kind": "emote",
+      "set": "arena",
+      "text_key": "rivals.emote.147.name",
+      "asset_key": "arena-finale-fair",
+      "card_id": 50,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "arena",
+      "unlock_threshold": 6500,
+      "arena_id": 18,
+      "presents_taunt_id": null,
+      "sort_order": 147,
+      "enabled": true
+    },
+    {
+      "id": 151,
+      "kind": "emote",
+      "set": "special",
+      "text_key": "rivals.emote.151.name",
+      "asset_key": "special-ringleader",
+      "card_id": 1,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "referral_ladder",
+      "unlock_threshold": 25,
+      "arena_id": null,
+      "presents_taunt_id": 10,
+      "sort_order": 151,
+      "enabled": true
+    },
+    {
+      "id": 152,
+      "kind": "emote",
+      "set": "special",
+      "text_key": "rivals.emote.152.name",
+      "asset_key": "special-house-go-team",
+      "card_id": 3,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "house_level",
+      "unlock_threshold": 2,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 152,
+      "enabled": true
+    },
+    {
+      "id": 153,
+      "kind": "emote",
+      "set": "special",
+      "text_key": "rivals.emote.153.name",
+      "asset_key": "special-house-rally",
+      "card_id": 46,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "house_level",
+      "unlock_threshold": 6,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 153,
+      "enabled": true
+    },
+    {
+      "id": 154,
+      "kind": "emote",
+      "set": "special",
+      "text_key": "rivals.emote.154.name",
+      "asset_key": "special-tournament-champion",
+      "card_id": 9,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "tournament_podium",
+      "unlock_threshold": 3,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 154,
+      "enabled": true
+    },
+    {
+      "id": 155,
+      "kind": "emote",
+      "set": "special",
+      "text_key": "rivals.emote.155.name",
+      "asset_key": "special-lucky-whistle",
+      "card_id": 30,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "play_games_reward",
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 155,
+      "enabled": true
+    },
+    {
+      "id": 161,
+      "kind": "emote",
+      "set": "signature",
+      "text_key": "rivals.emote.161.name",
+      "asset_key": "signature-rocket-rabbit",
+      "card_id": 1,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "card_level",
+      "unlock_threshold": 5,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 161,
+      "enabled": true
+    },
+    {
+      "id": 162,
+      "kind": "emote",
+      "set": "signature",
+      "text_key": "rivals.emote.162.name",
+      "asset_key": "signature-bruno-the-bear",
+      "card_id": 2,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "card_level",
+      "unlock_threshold": 5,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 162,
+      "enabled": true
+    },
+    {
+      "id": 163,
+      "kind": "emote",
+      "set": "signature",
+      "text_key": "rivals.emote.163.name",
+      "asset_key": "signature-beach-ball-crew",
+      "card_id": 3,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "card_level",
+      "unlock_threshold": 5,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 163,
+      "enabled": true
+    },
+    {
+      "id": 164,
+      "kind": "emote",
+      "set": "signature",
+      "text_key": "rivals.emote.164.name",
+      "asset_key": "signature-piano-llama",
+      "card_id": 4,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "card_level",
+      "unlock_threshold": 5,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 164,
+      "enabled": true
+    },
+    {
+      "id": 165,
+      "kind": "emote",
+      "set": "signature",
+      "text_key": "rivals.emote.165.name",
+      "asset_key": "signature-sir-slothington",
+      "card_id": 5,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "card_level",
+      "unlock_threshold": 5,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 165,
+      "enabled": true
+    },
+    {
+      "id": 166,
+      "kind": "emote",
+      "set": "signature",
+      "text_key": "rivals.emote.166.name",
+      "asset_key": "signature-balloon-vendor",
+      "card_id": 6,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "card_level",
+      "unlock_threshold": 5,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 166,
+      "enabled": true
+    },
+    {
+      "id": 167,
+      "kind": "emote",
+      "set": "signature",
+      "text_key": "rivals.emote.167.name",
+      "asset_key": "signature-squeaky-mouse",
+      "card_id": 9,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "card_level",
+      "unlock_threshold": 5,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 167,
+      "enabled": true
+    },
+    {
+      "id": 168,
+      "kind": "emote",
+      "set": "signature",
+      "text_key": "rivals.emote.168.name",
+      "asset_key": "signature-pretzel-pigeons",
+      "card_id": 11,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "card_level",
+      "unlock_threshold": 5,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 168,
+      "enabled": true
+    },
+    {
+      "id": 169,
+      "kind": "emote",
+      "set": "signature",
+      "text_key": "rivals.emote.169.name",
+      "asset_key": "signature-ferret-duo",
+      "card_id": 12,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "card_level",
+      "unlock_threshold": 5,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 169,
+      "enabled": true
+    },
+    {
+      "id": 170,
+      "kind": "emote",
+      "set": "signature",
+      "text_key": "rivals.emote.170.name",
+      "asset_key": "signature-confetti-kid",
+      "card_id": 13,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "card_level",
+      "unlock_threshold": 5,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 170,
+      "enabled": true
+    },
+    {
+      "id": 171,
+      "kind": "emote",
+      "set": "signature",
+      "text_key": "rivals.emote.171.name",
+      "asset_key": "signature-mailman-sprint",
+      "card_id": 15,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "card_level",
+      "unlock_threshold": 5,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 171,
+      "enabled": true
+    },
+    {
+      "id": 172,
+      "kind": "emote",
+      "set": "signature",
+      "text_key": "rivals.emote.172.name",
+      "asset_key": "signature-drumline-ducks",
+      "card_id": 18,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "card_level",
+      "unlock_threshold": 5,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 172,
+      "enabled": true
+    },
+    {
+      "id": 173,
+      "kind": "emote",
+      "set": "signature",
+      "text_key": "rivals.emote.173.name",
+      "asset_key": "signature-cannonball-coyote",
+      "card_id": 20,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "card_level",
+      "unlock_threshold": 5,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 173,
+      "enabled": true
+    },
+    {
+      "id": 174,
+      "kind": "emote",
+      "set": "signature",
+      "text_key": "rivals.emote.174.name",
+      "asset_key": "signature-strongman-otter",
+      "card_id": 21,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "card_level",
+      "unlock_threshold": 7,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 174,
+      "enabled": true
+    },
+    {
+      "id": 175,
+      "kind": "emote",
+      "set": "signature",
+      "text_key": "rivals.emote.175.name",
+      "asset_key": "signature-drumroll-dog",
+      "card_id": 23,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "card_level",
+      "unlock_threshold": 5,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 175,
+      "enabled": true
+    },
+    {
+      "id": 176,
+      "kind": "emote",
+      "set": "signature",
+      "text_key": "rivals.emote.176.name",
+      "asset_key": "signature-hype-hamster",
+      "card_id": 25,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "card_level",
+      "unlock_threshold": 7,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 176,
+      "enabled": true
+    },
+    {
+      "id": 177,
+      "kind": "emote",
+      "set": "signature",
+      "text_key": "rivals.emote.177.name",
+      "asset_key": "signature-firefly-swarm",
+      "card_id": 26,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "card_level",
+      "unlock_threshold": 5,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 177,
+      "enabled": true
+    },
+    {
+      "id": 178,
+      "kind": "emote",
+      "set": "signature",
+      "text_key": "rivals.emote.178.name",
+      "asset_key": "signature-shadow-raccoon",
+      "card_id": 28,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "card_level",
+      "unlock_threshold": 7,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 178,
+      "enabled": true
+    },
+    {
+      "id": 179,
+      "kind": "emote",
+      "set": "signature",
+      "text_key": "rivals.emote.179.name",
+      "asset_key": "signature-slippery-seal",
+      "card_id": 29,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "card_level",
+      "unlock_threshold": 7,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 179,
+      "enabled": true
+    },
+    {
+      "id": 180,
+      "kind": "emote",
+      "set": "signature",
+      "text_key": "rivals.emote.180.name",
+      "asset_key": "signature-lifeguard-capybara",
+      "card_id": 30,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "card_level",
+      "unlock_threshold": 7,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 180,
+      "enabled": true
+    },
+    {
+      "id": 181,
+      "kind": "emote",
+      "set": "signature",
+      "text_key": "rivals.emote.181.name",
+      "asset_key": "signature-peacock-prince",
+      "card_id": 33,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "card_level",
+      "unlock_threshold": 7,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 181,
+      "enabled": true
+    },
+    {
+      "id": 182,
+      "kind": "emote",
+      "set": "signature",
+      "text_key": "rivals.emote.182.name",
+      "asset_key": "signature-bulldozer-beetle",
+      "card_id": 35,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "card_level",
+      "unlock_threshold": 7,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 182,
+      "enabled": true
+    },
+    {
+      "id": 183,
+      "kind": "emote",
+      "set": "signature",
+      "text_key": "rivals.emote.183.name",
+      "asset_key": "signature-snow-cone-yeti",
+      "card_id": 36,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "card_level",
+      "unlock_threshold": 7,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 183,
+      "enabled": true
+    },
+    {
+      "id": 184,
+      "kind": "emote",
+      "set": "signature",
+      "text_key": "rivals.emote.184.name",
+      "asset_key": "signature-disco-panda",
+      "card_id": 38,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "card_level",
+      "unlock_threshold": 10,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 184,
+      "enabled": true
+    },
+    {
+      "id": 185,
+      "kind": "emote",
+      "set": "signature",
+      "text_key": "rivals.emote.185.name",
+      "asset_key": "signature-phoenix-chick",
+      "card_id": 39,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "card_level",
+      "unlock_threshold": 13,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 185,
+      "enabled": true
+    },
+    {
+      "id": 186,
+      "kind": "emote",
+      "set": "signature",
+      "text_key": "rivals.emote.186.name",
+      "asset_key": "signature-ninja-lemur",
+      "card_id": 40,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "card_level",
+      "unlock_threshold": 10,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 186,
+      "enabled": true
+    },
+    {
+      "id": 187,
+      "kind": "emote",
+      "set": "signature",
+      "text_key": "rivals.emote.187.name",
+      "asset_key": "signature-rollercoaster-rex",
+      "card_id": 42,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "card_level",
+      "unlock_threshold": 7,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 187,
+      "enabled": true
+    },
+    {
+      "id": 188,
+      "kind": "emote",
+      "set": "signature",
+      "text_key": "rivals.emote.188.name",
+      "asset_key": "signature-inferno-tortoise",
+      "card_id": 44,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "card_level",
+      "unlock_threshold": 10,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 188,
+      "enabled": true
+    },
+    {
+      "id": 189,
+      "kind": "emote",
+      "set": "signature",
+      "text_key": "rivals.emote.189.name",
+      "asset_key": "signature-marching-mammoth",
+      "card_id": 46,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "card_level",
+      "unlock_threshold": 7,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 189,
+      "enabled": true
+    },
+    {
+      "id": 190,
+      "kind": "emote",
+      "set": "signature",
+      "text_key": "rivals.emote.190.name",
+      "asset_key": "signature-ghost-conductor",
+      "card_id": 47,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "card_level",
+      "unlock_threshold": 10,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 190,
+      "enabled": true
+    },
+    {
+      "id": 191,
+      "kind": "emote",
+      "set": "signature",
+      "text_key": "rivals.emote.191.name",
+      "asset_key": "signature-hype-dragon",
+      "card_id": 50,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "card_level",
+      "unlock_threshold": 13,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 191,
+      "enabled": true
+    },
+    {
+      "id": 201,
+      "kind": "emote",
+      "set": "road",
+      "text_key": "rivals.emote.201.name",
+      "asset_key": "road-frostlight-fair",
+      "card_id": 36,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "seasonal_road",
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 201,
+      "enabled": true,
+      "road_theme_id": "frostlight_fair"
+    },
+    {
+      "id": 202,
+      "kind": "emote",
+      "set": "road",
+      "text_key": "rivals.emote.202.name",
+      "asset_key": "road-lantern-liftoff",
+      "card_id": 39,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "seasonal_road",
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 202,
+      "enabled": true,
+      "road_theme_id": "lantern_liftoff"
+    },
+    {
+      "id": 203,
+      "kind": "emote",
+      "set": "road",
+      "text_key": "rivals.emote.203.name",
+      "asset_key": "road-grand-encore",
+      "card_id": 44,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "seasonal_road",
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 203,
+      "enabled": true,
+      "road_theme_id": "grand_encore"
+    },
+    {
+      "id": 204,
+      "kind": "emote",
+      "set": "road",
+      "text_key": "rivals.emote.204.name",
+      "asset_key": "road-splashdown-showdown",
+      "card_id": 21,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "seasonal_road",
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 204,
+      "enabled": true,
+      "road_theme_id": "splashdown_showdown"
+    },
+    {
+      "id": 205,
+      "kind": "emote",
+      "set": "road",
+      "text_key": "rivals.emote.205.name",
+      "asset_key": "road-midnight-mischief",
+      "card_id": 47,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "seasonal_road",
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 205,
+      "enabled": true,
+      "road_theme_id": "midnight_mischief"
+    },
+    {
+      "id": 206,
+      "kind": "emote",
+      "set": "road",
+      "text_key": "rivals.emote.206.name",
+      "asset_key": "road-neon-night-market",
+      "card_id": 25,
+      "default_unlocked": false,
+      "pass_season_id": null,
+      "unlock": "seasonal_road",
+      "unlock_threshold": null,
+      "arena_id": null,
+      "presents_taunt_id": null,
+      "sort_order": 206,
+      "enabled": true,
+      "road_theme_id": "neon_night_market"
+    }
+  ],
+  "leaderboard_rank_titles": [
+    {
+      "rank": 1,
+      "title_key": "rivals.leaderboard.rank_title.001"
+    },
+    {
+      "rank": 2,
+      "title_key": "rivals.leaderboard.rank_title.002"
+    },
+    {
+      "rank": 3,
+      "title_key": "rivals.leaderboard.rank_title.003"
+    },
+    {
+      "rank": 4,
+      "title_key": "rivals.leaderboard.rank_title.004"
+    },
+    {
+      "rank": 5,
+      "title_key": "rivals.leaderboard.rank_title.005"
+    },
+    {
+      "rank": 6,
+      "title_key": "rivals.leaderboard.rank_title.006"
+    },
+    {
+      "rank": 7,
+      "title_key": "rivals.leaderboard.rank_title.007"
+    },
+    {
+      "rank": 8,
+      "title_key": "rivals.leaderboard.rank_title.008"
+    },
+    {
+      "rank": 9,
+      "title_key": "rivals.leaderboard.rank_title.009"
+    },
+    {
+      "rank": 10,
+      "title_key": "rivals.leaderboard.rank_title.010"
+    },
+    {
+      "rank": 11,
+      "title_key": "rivals.leaderboard.rank_title.011"
+    },
+    {
+      "rank": 12,
+      "title_key": "rivals.leaderboard.rank_title.012"
+    },
+    {
+      "rank": 13,
+      "title_key": "rivals.leaderboard.rank_title.013"
+    },
+    {
+      "rank": 14,
+      "title_key": "rivals.leaderboard.rank_title.014"
+    },
+    {
+      "rank": 15,
+      "title_key": "rivals.leaderboard.rank_title.015"
+    },
+    {
+      "rank": 16,
+      "title_key": "rivals.leaderboard.rank_title.016"
+    },
+    {
+      "rank": 17,
+      "title_key": "rivals.leaderboard.rank_title.017"
+    },
+    {
+      "rank": 18,
+      "title_key": "rivals.leaderboard.rank_title.018"
+    },
+    {
+      "rank": 19,
+      "title_key": "rivals.leaderboard.rank_title.019"
+    },
+    {
+      "rank": 20,
+      "title_key": "rivals.leaderboard.rank_title.020"
+    },
+    {
+      "rank": 21,
+      "title_key": "rivals.leaderboard.rank_title.021"
+    },
+    {
+      "rank": 22,
+      "title_key": "rivals.leaderboard.rank_title.022"
+    },
+    {
+      "rank": 23,
+      "title_key": "rivals.leaderboard.rank_title.023"
+    },
+    {
+      "rank": 24,
+      "title_key": "rivals.leaderboard.rank_title.024"
+    },
+    {
+      "rank": 25,
+      "title_key": "rivals.leaderboard.rank_title.025"
+    },
+    {
+      "rank": 26,
+      "title_key": "rivals.leaderboard.rank_title.026"
+    },
+    {
+      "rank": 27,
+      "title_key": "rivals.leaderboard.rank_title.027"
+    },
+    {
+      "rank": 28,
+      "title_key": "rivals.leaderboard.rank_title.028"
+    },
+    {
+      "rank": 29,
+      "title_key": "rivals.leaderboard.rank_title.029"
+    },
+    {
+      "rank": 30,
+      "title_key": "rivals.leaderboard.rank_title.030"
+    },
+    {
+      "rank": 31,
+      "title_key": "rivals.leaderboard.rank_title.031"
+    },
+    {
+      "rank": 32,
+      "title_key": "rivals.leaderboard.rank_title.032"
+    },
+    {
+      "rank": 33,
+      "title_key": "rivals.leaderboard.rank_title.033"
+    },
+    {
+      "rank": 34,
+      "title_key": "rivals.leaderboard.rank_title.034"
+    },
+    {
+      "rank": 35,
+      "title_key": "rivals.leaderboard.rank_title.035"
+    },
+    {
+      "rank": 36,
+      "title_key": "rivals.leaderboard.rank_title.036"
+    },
+    {
+      "rank": 37,
+      "title_key": "rivals.leaderboard.rank_title.037"
+    },
+    {
+      "rank": 38,
+      "title_key": "rivals.leaderboard.rank_title.038"
+    },
+    {
+      "rank": 39,
+      "title_key": "rivals.leaderboard.rank_title.039"
+    },
+    {
+      "rank": 40,
+      "title_key": "rivals.leaderboard.rank_title.040"
+    },
+    {
+      "rank": 41,
+      "title_key": "rivals.leaderboard.rank_title.041"
+    },
+    {
+      "rank": 42,
+      "title_key": "rivals.leaderboard.rank_title.042"
+    },
+    {
+      "rank": 43,
+      "title_key": "rivals.leaderboard.rank_title.043"
+    },
+    {
+      "rank": 44,
+      "title_key": "rivals.leaderboard.rank_title.044"
+    },
+    {
+      "rank": 45,
+      "title_key": "rivals.leaderboard.rank_title.045"
+    },
+    {
+      "rank": 46,
+      "title_key": "rivals.leaderboard.rank_title.046"
+    },
+    {
+      "rank": 47,
+      "title_key": "rivals.leaderboard.rank_title.047"
+    },
+    {
+      "rank": 48,
+      "title_key": "rivals.leaderboard.rank_title.048"
+    },
+    {
+      "rank": 49,
+      "title_key": "rivals.leaderboard.rank_title.049"
+    },
+    {
+      "rank": 50,
+      "title_key": "rivals.leaderboard.rank_title.050"
+    },
+    {
+      "rank": 51,
+      "title_key": "rivals.leaderboard.rank_title.051"
+    },
+    {
+      "rank": 52,
+      "title_key": "rivals.leaderboard.rank_title.052"
+    },
+    {
+      "rank": 53,
+      "title_key": "rivals.leaderboard.rank_title.053"
+    },
+    {
+      "rank": 54,
+      "title_key": "rivals.leaderboard.rank_title.054"
+    },
+    {
+      "rank": 55,
+      "title_key": "rivals.leaderboard.rank_title.055"
+    },
+    {
+      "rank": 56,
+      "title_key": "rivals.leaderboard.rank_title.056"
+    },
+    {
+      "rank": 57,
+      "title_key": "rivals.leaderboard.rank_title.057"
+    },
+    {
+      "rank": 58,
+      "title_key": "rivals.leaderboard.rank_title.058"
+    },
+    {
+      "rank": 59,
+      "title_key": "rivals.leaderboard.rank_title.059"
+    },
+    {
+      "rank": 60,
+      "title_key": "rivals.leaderboard.rank_title.060"
+    },
+    {
+      "rank": 61,
+      "title_key": "rivals.leaderboard.rank_title.061"
+    },
+    {
+      "rank": 62,
+      "title_key": "rivals.leaderboard.rank_title.062"
+    },
+    {
+      "rank": 63,
+      "title_key": "rivals.leaderboard.rank_title.063"
+    },
+    {
+      "rank": 64,
+      "title_key": "rivals.leaderboard.rank_title.064"
+    },
+    {
+      "rank": 65,
+      "title_key": "rivals.leaderboard.rank_title.065"
+    },
+    {
+      "rank": 66,
+      "title_key": "rivals.leaderboard.rank_title.066"
+    },
+    {
+      "rank": 67,
+      "title_key": "rivals.leaderboard.rank_title.067"
+    },
+    {
+      "rank": 68,
+      "title_key": "rivals.leaderboard.rank_title.068"
+    },
+    {
+      "rank": 69,
+      "title_key": "rivals.leaderboard.rank_title.069"
+    },
+    {
+      "rank": 70,
+      "title_key": "rivals.leaderboard.rank_title.070"
+    },
+    {
+      "rank": 71,
+      "title_key": "rivals.leaderboard.rank_title.071"
+    },
+    {
+      "rank": 72,
+      "title_key": "rivals.leaderboard.rank_title.072"
+    },
+    {
+      "rank": 73,
+      "title_key": "rivals.leaderboard.rank_title.073"
+    },
+    {
+      "rank": 74,
+      "title_key": "rivals.leaderboard.rank_title.074"
+    },
+    {
+      "rank": 75,
+      "title_key": "rivals.leaderboard.rank_title.075"
+    },
+    {
+      "rank": 76,
+      "title_key": "rivals.leaderboard.rank_title.076"
+    },
+    {
+      "rank": 77,
+      "title_key": "rivals.leaderboard.rank_title.077"
+    },
+    {
+      "rank": 78,
+      "title_key": "rivals.leaderboard.rank_title.078"
+    },
+    {
+      "rank": 79,
+      "title_key": "rivals.leaderboard.rank_title.079"
+    },
+    {
+      "rank": 80,
+      "title_key": "rivals.leaderboard.rank_title.080"
+    },
+    {
+      "rank": 81,
+      "title_key": "rivals.leaderboard.rank_title.081"
+    },
+    {
+      "rank": 82,
+      "title_key": "rivals.leaderboard.rank_title.082"
+    },
+    {
+      "rank": 83,
+      "title_key": "rivals.leaderboard.rank_title.083"
+    },
+    {
+      "rank": 84,
+      "title_key": "rivals.leaderboard.rank_title.084"
+    },
+    {
+      "rank": 85,
+      "title_key": "rivals.leaderboard.rank_title.085"
+    },
+    {
+      "rank": 86,
+      "title_key": "rivals.leaderboard.rank_title.086"
+    },
+    {
+      "rank": 87,
+      "title_key": "rivals.leaderboard.rank_title.087"
+    },
+    {
+      "rank": 88,
+      "title_key": "rivals.leaderboard.rank_title.088"
+    },
+    {
+      "rank": 89,
+      "title_key": "rivals.leaderboard.rank_title.089"
+    },
+    {
+      "rank": 90,
+      "title_key": "rivals.leaderboard.rank_title.090"
+    },
+    {
+      "rank": 91,
+      "title_key": "rivals.leaderboard.rank_title.091"
+    },
+    {
+      "rank": 92,
+      "title_key": "rivals.leaderboard.rank_title.092"
+    },
+    {
+      "rank": 93,
+      "title_key": "rivals.leaderboard.rank_title.093"
+    },
+    {
+      "rank": 94,
+      "title_key": "rivals.leaderboard.rank_title.094"
+    },
+    {
+      "rank": 95,
+      "title_key": "rivals.leaderboard.rank_title.095"
+    },
+    {
+      "rank": 96,
+      "title_key": "rivals.leaderboard.rank_title.096"
+    },
+    {
+      "rank": 97,
+      "title_key": "rivals.leaderboard.rank_title.097"
+    },
+    {
+      "rank": 98,
+      "title_key": "rivals.leaderboard.rank_title.098"
+    },
+    {
+      "rank": 99,
+      "title_key": "rivals.leaderboard.rank_title.099"
+    },
+    {
+      "rank": 100,
+      "title_key": "rivals.leaderboard.rank_title.100"
+    }
+  ],
+  "social": {
+    "taunt_cooldown_seconds": 3,
+    "taunt_max_per_player_per_match": 12,
+    "taunt_visible_history_limit": 6,
+    "phase1_taunts_default_unlocked": true,
+    "animated_emotes_enabled": true
+  },
+  "platform_games": {
+    "achievements": [
+      {
+        "id": 1,
+        "slug": "curtain_up",
+        "points": 15,
+        "icon": "curtain_up",
+        "target": 1,
+        "first_hour": true,
+        "name_key": "rivals.achievement.curtain_up.name",
+        "description_key": "rivals.achievement.curtain_up.description",
+        "earned_key": "rivals.achievement.curtain_up.earned"
+      },
+      {
+        "id": 2,
+        "slug": "opening_act",
+        "points": 15,
+        "icon": "opening_act",
+        "target": 1,
+        "first_hour": true,
+        "name_key": "rivals.achievement.opening_act.name",
+        "description_key": "rivals.achievement.opening_act.description",
+        "earned_key": "rivals.achievement.opening_act.earned"
+      },
+      {
+        "id": 3,
+        "slug": "first_rival",
+        "points": 15,
+        "icon": "first_rival",
+        "target": 1,
+        "first_hour": true,
+        "name_key": "rivals.achievement.first_rival.name",
+        "description_key": "rivals.achievement.first_rival.description",
+        "earned_key": "rivals.achievement.first_rival.earned"
+      },
+      {
+        "id": 4,
+        "slug": "treasure_hunter",
+        "points": 15,
+        "icon": "treasure_hunter",
+        "target": 1,
+        "first_hour": true,
+        "name_key": "rivals.achievement.treasure_hunter.name",
+        "description_key": "rivals.achievement.treasure_hunter.description",
+        "earned_key": "rivals.achievement.treasure_hunter.earned"
+      },
+      {
+        "id": 5,
+        "slug": "power_up",
+        "points": 15,
+        "icon": "power_up",
+        "target": 1,
+        "first_hour": true,
+        "name_key": "rivals.achievement.power_up.name",
+        "description_key": "rivals.achievement.power_up.description",
+        "earned_key": "rivals.achievement.power_up.earned"
+      },
+      {
+        "id": 6,
+        "slug": "daily_gift",
+        "points": 15,
+        "icon": "daily_gift",
+        "target": 1,
+        "first_hour": true,
+        "name_key": "rivals.achievement.daily_gift.name",
+        "description_key": "rivals.achievement.daily_gift.description",
+        "earned_key": "rivals.achievement.daily_gift.earned"
+      },
+      {
+        "id": 7,
+        "slug": "first_victory",
+        "points": 40,
+        "icon": "first_victory",
+        "target": 1,
+        "first_hour": false,
+        "name_key": "rivals.achievement.first_victory.name",
+        "description_key": "rivals.achievement.first_victory.description",
+        "earned_key": "rivals.achievement.first_victory.earned"
+      },
+      {
+        "id": 8,
+        "slug": "on_the_road",
+        "points": 40,
+        "icon": "on_the_road",
+        "target": 1,
+        "first_hour": false,
+        "name_key": "rivals.achievement.on_the_road.name",
+        "description_key": "rivals.achievement.on_the_road.description",
+        "earned_key": "rivals.achievement.on_the_road.earned"
+      },
+      {
+        "id": 9,
+        "slug": "full_day",
+        "points": 45,
+        "icon": "full_day",
+        "target": 4,
+        "first_hour": false,
+        "name_key": "rivals.achievement.full_day.name",
+        "description_key": "rivals.achievement.full_day.description",
+        "earned_key": "rivals.achievement.full_day.earned"
+      },
+      {
+        "id": 10,
+        "slug": "new_arena",
+        "points": 45,
+        "icon": "new_arena",
+        "target": 300,
+        "first_hour": false,
+        "name_key": "rivals.achievement.new_arena.name",
+        "description_key": "rivals.achievement.new_arena.description",
+        "earned_key": "rivals.achievement.new_arena.earned"
+      },
+      {
+        "id": 11,
+        "slug": "challenge_accepted",
+        "points": 45,
+        "icon": "challenge_accepted",
+        "target": 1,
+        "first_hour": false,
+        "name_key": "rivals.achievement.challenge_accepted.name",
+        "description_key": "rivals.achievement.challenge_accepted.description",
+        "earned_key": "rivals.achievement.challenge_accepted.earned"
+      },
+      {
+        "id": 12,
+        "slug": "housewarming",
+        "points": 45,
+        "icon": "housewarming",
+        "target": 1,
+        "first_hour": false,
+        "name_key": "rivals.achievement.housewarming.name",
+        "description_key": "rivals.achievement.housewarming.description",
+        "earned_key": "rivals.achievement.housewarming.earned"
+      },
+      {
+        "id": 13,
+        "slug": "clean_sweep",
+        "points": 60,
+        "icon": "clean_sweep",
+        "target": 1,
+        "first_hour": false,
+        "name_key": "rivals.achievement.clean_sweep.name",
+        "description_key": "rivals.achievement.clean_sweep.description",
+        "earned_key": "rivals.achievement.clean_sweep.earned"
+      },
+      {
+        "id": 14,
+        "slug": "overtime_hero",
+        "points": 60,
+        "icon": "overtime_hero",
+        "target": 1,
+        "first_hour": false,
+        "name_key": "rivals.achievement.overtime_hero.name",
+        "description_key": "rivals.achievement.overtime_hero.description",
+        "earned_key": "rivals.achievement.overtime_hero.earned"
+      },
+      {
+        "id": 15,
+        "slug": "on_a_roll",
+        "points": 80,
+        "icon": "on_a_roll",
+        "target": 5,
+        "first_hour": false,
+        "name_key": "rivals.achievement.on_a_roll.name",
+        "description_key": "rivals.achievement.on_a_roll.description",
+        "earned_key": "rivals.achievement.on_a_roll.earned"
+      },
+      {
+        "id": 16,
+        "slug": "collector",
+        "points": 80,
+        "icon": "collector",
+        "target": 50,
+        "first_hour": false,
+        "name_key": "rivals.achievement.collector.name",
+        "description_key": "rivals.achievement.collector.description",
+        "earned_key": "rivals.achievement.collector.earned"
+      },
+      {
+        "id": 17,
+        "slug": "boss_breaker",
+        "points": 80,
+        "icon": "boss_breaker",
+        "target": 1,
+        "first_hour": false,
+        "name_key": "rivals.achievement.boss_breaker.name",
+        "description_key": "rivals.achievement.boss_breaker.description",
+        "earned_key": "rivals.achievement.boss_breaker.earned"
+      },
+      {
+        "id": 18,
+        "slug": "main_event",
+        "points": 90,
+        "icon": "main_event",
+        "target": 6500,
+        "first_hour": false,
+        "name_key": "rivals.achievement.main_event.name",
+        "description_key": "rivals.achievement.main_event.description",
+        "earned_key": "rivals.achievement.main_event.earned"
+      },
+      {
+        "id": 19,
+        "slug": "full_cast",
+        "points": 100,
+        "icon": "full_cast",
+        "target": 52,
+        "first_hour": false,
+        "name_key": "rivals.achievement.full_cast.name",
+        "description_key": "rivals.achievement.full_cast.description",
+        "earned_key": "rivals.achievement.full_cast.earned"
+      },
+      {
+        "id": 20,
+        "slug": "top_of_the_bill",
+        "points": 100,
+        "icon": "top_of_the_bill",
+        "target": 14000,
+        "first_hour": false,
+        "name_key": "rivals.achievement.top_of_the_bill.name",
+        "description_key": "rivals.achievement.top_of_the_bill.description",
+        "earned_key": "rivals.achievement.top_of_the_bill.earned"
+      }
+    ],
+    "reward_products": [
+      {
+        "product_id": "play_reward_captain_capy",
+        "kind": "avatar",
+        "avatar_id": 1000000,
+        "name_key": "rivals.platform.reward.captain_capy.name",
+        "repeatable": false
+      },
+      {
+        "product_id": "play_reward_lucky_whistle",
+        "kind": "emote",
+        "emote_id": 155,
+        "name_key": "rivals.platform.reward.lucky_whistle.name",
+        "repeatable": false
+      },
+      {
+        "product_id": "play_reward_spotlight_chest",
+        "kind": "chest",
+        "chest_key": "spotlight_chest",
+        "name_key": "rivals.platform.reward.spotlight_chest.name",
+        "repeatable": true
+      }
+    ]
+  }
+}
