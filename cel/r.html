@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Phone check: results</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; background: #101016; color: #f2f2f6; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 900px; margin: 0 auto; padding: calc(16px + env(safe-area-inset-top)) 14px 24px; }
+  h1 { font-size: 21px; margin: 4px 0 10px; } h2 { font-size: 16px; margin: 18px 0 6px; }
+  p { margin: 6px 0; color: #d4d4de; } .muted { color: #9a9aab; font-size: 13px; }
+  table { border-collapse: collapse; font-size: 13px; width: 100%; } th, td { text-align: left; padding: 4px 5px; border-bottom: 1px solid #2a2a36; white-space: nowrap; }
+  th { color: #9a9aab; font-weight: 500; } .wrap { overflow-x: auto; }
+  textarea { width: 100%; box-sizing: border-box; min-height: 70px; border-radius: 10px; border: 1px solid #3a3a4a; background: #0b0b10; color: #f2f2f6; font: 12px ui-monospace, Menlo, monospace; padding: 8px; }
+  button { min-height: 40px; padding: 0 16px; border: 0; border-radius: 10px; background: #ff8a3d; color: #111; font: 600 15px system-ui, sans-serif; }
+  pre { white-space: pre-wrap; word-break: break-all; font: 12px ui-monospace, Menlo, monospace; color: #c8c8d4; }
+</style>
+</head>
+<body>
+<main id="app"><h1>Phone check: results</h1><p class="muted">Reading the link...</p></main>
+<script>
+/* Reads a phone check's results link (index.html's short results: "1" + deflate-raw + base64url of the JSON, or "0" +
+   base64url of the plain JSON where the phone's browser could not compress) and shows it as tables. Nothing is sent
+   anywhere: the results are in the link's # part, which the browser never sends to a server. */
+(function () {
+  "use strict";
+  const app = document.getElementById("app");
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  /* "webkit 17.4 safari 17.4 0" -> "Safari (WebKit 17.4), iOS 17.4" */
+  const engineWords = s => {
+    const [e, v, app, ios, frozen] = String(s || "").split(" ");
+    const E = { webkit: "WebKit", blink: "Blink", gecko: "Gecko" }[e] || e, A = { safari: "Safari", chrome: "Chrome", firefox: "Firefox", edge: "Edge", samsung: "Samsung Internet", webview: "an app's web view" }[app] || app;
+    return `${A} (${E}${v ? " " + v : ""})${ios ? ", iOS " + ios + (frozen === "1" ? " as the app reports it (frozen since iOS 26: 18.6 means 18.6 or later)" : "") : ""}`;
+  };
+  const unb64 = s => { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
+  async function unpack(code) {
+    code = String(code || "").trim().replace(/^.*#/, "");
+    if (!code) throw new Error("no results in the link");
+    const bytes = unb64(code.slice(1));
+    if (code[0] === "0") return JSON.parse(new TextDecoder().decode(bytes));
+    if (code[0] !== "1") throw new Error("not a results link");
+    if (typeof DecompressionStream !== "function") throw new Error("this browser cannot read the link: open it in Chrome or Safari 16.4 or later");
+    const text = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+    return JSON.parse(text);
+  }
+  const WHERE = { "telegram-iphone": "Telegram on iPhone", "telegram-android": "Telegram on Android", "iphone-safari": "Safari on iPhone", "iphone-other": "another browser on iPhone",
+    "android-chrome": "Chrome on Android", "android-samsung": "Samsung Internet", "telegram-other": "Telegram", "other": "other browser" };
+  const STEP = { A1: "Busy, today's board", A2: "Busy, today's board (again)", B1: "Busy, new board", B2: "Busy, new board (again)", C1: "Busy, new board + picture store",
+    C2: "Busy, new board + picture store (again)", WC: "Worst case, new board + store", WB: "Worst case, new board", WA: "Worst case, today's board", KC: "A few big acts, new board + picture store", KG: "A few big acts, new board + store, tides, floor and effects in the scene", N: "Page, board not drawn",
+    RM: "Reduce Motion, new board + store", G1: "Busy, new board + store, tides in the scene", G2: "Busy, new board + store, tides in the scene (again)", Y1: "Knockouts + confetti ON", Y2: "Knockouts + confetti ON (again)", X1: "Knockouts + confetti OFF", L1: "Knockouts lighter ('light')", L2: "Knockouts lighter ('light', again)", F1: "Knockouts as a flash ('flash')", F2: "Knockouts as a flash ('flash', again)", X2: "Knockouts + confetti OFF (again)", L: "Graphics reset, new board + store", TA: "Touch, today's board", TC: "Touch, new board + store", S: "Sharpness check", "30": "30-minute run" };
+  const REND = { g2: "WebGL 2", g1: "WebGL 1", gp: "WebGPU", c: "Canvas (today)" };
+  function render(o) {
+    const d = o.d || {};
+    const runs = (o.R || []).map(r => r[1] === "err" ? `<tr><td>${esc(r[0])}</td><td>${esc(STEP[r[0]] || "")}</td><td colspan="12">failed: ${esc(r[2])}</td></tr>`
+      : r[1] === "-" ? `<tr><td>${esc(r[0])}</td><td>${esc(STEP[r[0]] || "")}</td><td colspan="12">not run</td></tr>`
+      : `<tr><td>${esc(r[0])}</td><td>${esc(STEP[r[0]] || "")}</td><td>${esc(REND[r[1]] || r[1])}${r[2] ? " (" + esc(r[2]) + ")" : ""}</td>${r.slice(3, 16).map(v => `<td>${v == null ? "" : esc(v)}</td>`).join("")}<td>${esc(r[17] || "")}${r[18] ? " / " + esc(r[18]) + " missing" : ""}</td></tr>`).join("");
+    const band = (name, b) => b ? `<tr><td>${name}</td><td>${esc(b[0])}</td><td>${esc(b[1])}</td><td>${esc(b[2])}</td><td>${esc(b[3])}</td></tr>` : "";
+    app.innerHTML = `<h1>Phone check: results</h1>
+      <p><b>${esc(WHERE[o.w] || o.w)}</b>, ${esc(d.r || "unknown GPU")}, ${d.dpr}x, screen ${esc((d.s || []).join("x"))}, page ${esc((d.p || []).join("x"))}, ${d.c || "?"} cores${d.dm ? ", memory about " + esc(d.dm) + " GB (the browser's rounded figure)" : ""}, WebGL ${d.gl || "none"}, largest texture ${d.mt || "?"}, ASTC ${d.a ? "yes" : "no"}, ETC2 ${d.e ? "yes" : "no"}${d.tg ? ", Telegram " + esc(d.tg) + " " + esc(d.tc || "") : ""}${d.rm ? ", Reduce Motion on in the system" : ""}.${o.E ? " Browser: " + esc(engineWords(o.E)) + "." : ""}${o.EX ? " Steps on another browser: " + Object.entries(o.EX).map(([k, v]) => esc(k) + " " + esc(engineWords(v))).join(", ") + "." : ""}</p>
+      <p class="muted">Export ${esc(o.x)}. Cache keeps to itself (only-if-cached): <b>${esc(o.co || "not checked")}</b>.${o.sw ? " Test matches could not run: " + esc(o.sw) + "." : ""}${o.ei != null ? " Engine start " + esc(o.ei) + " ms." : ""}${o.sg ? " Shaders before the match: " + esc(o.sg[0]) + " made in " + esc(o.sg[1]) + " ms (longest " + esc(o.sg[2]) + ")." : ""}</p>
+      ${runs ? `<h2>Matches</h2><div class="wrap"><table><tr><th></th><th>Step</th><th>Drawn with</th><th>fps</th><th>p95 ms</th><th>p99 ms</th><th>longest ms</th><th>frames over 50 ms</th><th>game's fps</th><th>texture MB (renderer)</th><th>pictures MB</th><th>peak MB</th><th>evicted</th><th>over budget MB</th><th>stand-ins MB</th><th>page misses</th><th>errors</th></tr>${runs}</table></div>` : ""}
+      ${o.H ? `<h2>Pictures the board held (the match's peak) and the frame rate</h2><div class="wrap"><table><tr><th></th><th>held after warming, MB</th><th>held at the end, MB</th><th>graphics memory, MB</th><th>its peak, MB</th><th>warming: fps</th><th>warming: slowest second</th><th>measured: fps</th><th>measured: slowest second</th><th>opening: longest frame ms</th><th>opening: frames over 50 ms</th><th>pictures let go</th><th>over budget, MB</th></tr>${Object.entries(o.H).map(([k, v]) => `<tr><td>${esc(k)}</td>${v.map(x => `<td>${x == null ? "" : esc(x)}</td>`).join("")}</tr>`).join("")}</table></div><p class="muted">Held = what the match held at most since the board went up (decoded frame copies, sheets, scenery and canvases), as the match's frame report sends it. A slowest second is the fewest frames drawn in one whole second. The opening runs from before the match opens to the end of the warm pass (a board of a few big acts has no warm pass).</p>` : ""}
+      ${o.TD ? `<h2>Liquid Tides, floor and effects: by the page (C) against in the scene (G)</h2><div class="wrap"><table><tr><th></th><th>tides in the scene</th><th>floor and effects under, in the scene</th><th>effects over, in the scene</th><th>deck path</th><th>deck copies</th><th>median ms</th><th>p95 ms</th><th>longest ms</th><th>over 33 ms</th><th>over 50 ms</th><th>page work after a frame, ms</th><th>frame lag ms</th><th>game: busy %</th><th>drawing %</th></tr>${Object.entries(o.TD).map(([k, v]) => `<tr><td>${esc(k)}</td>${[v[0], v[10], v[11]].map(y => `<td>${y == null ? "?" : y ? "yes" : "no"}</td>`).join("")}<td>${v[12] == null ? "" : v[12] === "" ? "off (this browser keeps today's layers)" : esc(v[12])}</td><td>${v[13] == null ? "" : esc(v[13])}</td>${v.slice(1, 10).map(x => `<td>${x == null ? "" : esc(x)}</td>`).join("")}</tr>`).join("")}</table></div>` : ""}
+      ${o.C ? `<h2>Knockouts and win confetti, with against without</h2><div class="wrap"><table><tr><th></th><th>switch</th><th>KOs played</th><th>confetti played</th><th>KO windows: frames over 33 ms</th><th>over 50 ms</th><th>longest ms</th><th>fps</th><th>Ovation window: over 33 ms</th><th>over 50 ms</th><th>longest ms</th><th>fps</th><th>between: over 33 ms</th><th>longest ms</th><th>fps</th><th>texture MB</th></tr>${Object.entries(o.C).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v[0] ? "on" : "off"}</td>${v.slice(1).map(x => `<td>${x == null ? "" : esc(x)}</td>`).join("")}</tr>`).join("")}</table></div><p class="muted">Each run: five knockouts by your Shove (window: 1.5 s from each) and one Ovation of yours (window: 0.4 to 5.2 s after it), on the busy match.</p>` : ""}
+      ${o.X ? `<h2>Graphics reset</h2><p>Back in ${esc(o.X[0])} ms, first frame after ${esc(o.X[1])} ms, pictures ${esc(o.X[2])} before and ${esc(o.X[3])} after, drawn with ${esc(REND[o.X[4]] || o.X[4])}${o.X[5] ? ", FELL BACK to today's board" : ""}.${[["after the loss", o.X[6]], ["after the context came back", o.X[7]]].map(([w, g]) => g ? ` In the 2 s ${w}: longest gap between frames ${esc(g[0])} ms, ${esc(g[1])} frames, first frame after ${esc(g[2])} ms.` : "").join("")}</p>` : ""}
+      ${o.T ? `<h2>Touch to screen (Event Timing)</h2><p>${Object.entries(o.T).map(([k, v]) => `${esc(STEP[k] || k)}: median ${esc(v[0])} ms, p95 ${esc(v[1])} ms over ${esc(v[2])} touches`).join("<br>")}</p>` : ""}
+      ${o.S ? `<h2>Sharpness check (blind; for plan D17's fallback only)</h2><p>${Object.entries(o.S).map(([k, v]) => `Board at ${k}% against full: picked full ${v.full}, can't tell ${v.same}, picked ${k}% ${v.lower}`).join("<br>")}</p>` : ""}
+      ${o.rz ? `<h2>How the browser shrinks pictures (plan D9)</h2>${o.rz.err ? `<p>${esc(o.rz.err)}</p>` : `<table><tr><th>Band</th><th>Nearest filter</th><th>its mean diff</th><th>renderer's mean diff</th><th>renderer's largest</th></tr>${band("shrinking", o.rz.s)}${band("same size", o.rz.o)}${band("enlarging", o.rz.g)}</table><p class="muted">'high' differs from 'low': ${o.rz.h ? "yes" : "no"}.</p>`}` : ""}
+      ${o.Lg ? `<h2>30-minute run</h2><div class="wrap"><table><tr><th>match</th><th>fps</th><th>p95 ms</th><th>longest ms</th><th>texture MB</th><th>JS heap MB</th><th>battery %</th></tr>${o.Lg.m.map(m => `<tr>${m.map(v => `<td>${v == null ? "" : esc(v)}</td>`).join("")}</tr>`).join("")}</table></div><p class="muted">Battery ${esc(o.Lg.b[0])}% to ${esc(o.Lg.b[1])}%; screen kept on by the page: ${o.Lg.wl ? "yes" : "no"}.</p>` : ""}
+      <h2>Raw</h2><pre>${esc(JSON.stringify(o))}</pre>
+      <h2>Another link</h2><textarea id="in" placeholder="Paste a results link here"></textarea><p><button id="read">Read it</button></p>`;
+    document.getElementById("read").onclick = () => go(document.getElementById("in").value);
+  }
+  async function go(code) {
+    try { render(await unpack(code)); }
+    catch (e) {
+      app.innerHTML = `<h1>Phone check: results</h1><p>${esc(e.message || e)}</p><textarea id="in" placeholder="Paste a results link here"></textarea><p><button id="read">Read it</button></p>`;
+      document.getElementById("read").onclick = () => go(document.getElementById("in").value);
+    }
+  }
+  go(location.hash);
+})();
+</script>
+</body>
+</html>
