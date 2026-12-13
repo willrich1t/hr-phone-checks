@@ -73,6 +73,18 @@
     });
     keepAwake();
     const visNow = () => ({ hidden: vis.hidden, ms: Math.round(vis.ms + (vis.since != null ? performance.now() - vis.since : 0)), wake: vis.wake });
+    /* The game asks the browser's "Leave site?" when a page the player has touched unloads during a match (rivals.js
+       LeaveGuard, on a web page). Between two steps the round leaves on purpose, so it says so the game's way
+       (HypeRivalsLeaveGuard.intend), and a listener registered before the game's own stops the question if anything
+       still asks it (13 Dec: the Xiaomi's "Leave site?" after a step; the A50's stall was most likely the same
+       question answered Cancel). */
+    let leaving = false;
+    addEventListener("beforeunload", e => { if (leaving) e.stopImmediatePropagation(); });
+    const leaveTo = (url, assign) => {
+        leaving = true;
+        try { if (window.HypeRivalsLeaveGuard && typeof window.HypeRivalsLeaveGuard.intend === "function") window.HypeRivalsLeaveGuard.intend("phone-round"); } catch (_) { }
+        if (assign) location.assign(url); else location.replace(url);
+    };
     window.__lab = { cfg, T0, done: false, result: null, log: [] };
     /* A run the browser started again (it restarts a page whose graphics or memory gave out, Safari after "A problem
        repeatedly occurred") is not played twice: it is written down as such, and the round goes on. */
@@ -737,11 +749,11 @@
         writeRound(r);
         badge("");
         if (cfg.ret) {
-            setTimeout(() => location.replace(cfg.ret), 300);
+            setTimeout(() => leaveTo(cfg.ret), 300);
             /* if this page is still here 10 s on, a button to tap (the A50's stall, 13 Dec) */
             setTimeout(() => {
                 const el = overlay(`<div style="font-weight:600;margin-bottom:6px">This test match is done</div><div style="margin-bottom:10px;color:#ccd">Tap Next to go on to the next step.</div><button style="width:100%;min-height:48px;border-radius:12px;border:0;background:#ff8a3d;color:#000;font:600 17px system-ui">Next</button>`);
-                const b = el && el.querySelector("button"); if (b) b.onclick = () => location.assign(cfg.ret);
+                const b = el && el.querySelector("button"); if (b) b.onclick = () => leaveTo(cfg.ret, true);
             }, 10000);
         }
     }
