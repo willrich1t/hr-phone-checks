@@ -6,10 +6,10 @@
    browser's cache keys on it). A file the export does not hold answers 404 and is reported to the page, which counts
    it in its result. A write the game makes to its server (a fault report, a beacon) answers 204: there is no server.
    A path on the map's hold list is never answered (a provoked step: the game waits on it for the whole match).
-   Export 20261214-1106. */
+   Export 20261214-1252. */
 "use strict";
 const SCOPE = new URL("./", self.location).pathname;
-const EXPORT = "20261214-1106";
+const EXPORT = "20261214-1252";
 let MAP = null, loading = null;
 const load = () => MAP ? Promise.resolve(MAP) : loading || (loading = fetch(SCOPE + "site-manifest.json?" + EXPORT, { cache: "no-cache" })
     .then(r => r.json()).then(m => (MAP = m)).catch(e => { loading = null; throw e; }));
