@@ -9,6 +9,9 @@ Small pages that time how a phone draws a card game's match board, run in the ph
   ways the browser leaves exactly as they are. The lines at the top print what script can read about the filter.
 - `dark/2/`: the second colour test for the same browser: text in six ways, coloured rims, pictures and icons,
   each row beside a canvas reference, so a screenshot shows which ways keep text, rims and pictures exact.
+- `dark/3/`: the third colour test: letters drawn as colour glyphs (Nunito and Baloo 2 with a one-colour palette),
+  text shadows, glows, a picture with see-through edges and icons, each beside a canvas reference. The fonts are the
+  SIL Open Font License copies the game ships, with their licence notices beside them.
 
 PixiJS 8.23.0 (MIT licence) is bundled in `lib/pixi.min.js` with its licence notice. The pictures under `assets/` are
 the game's own art, all rights reserved; they are here only so the check can draw them.

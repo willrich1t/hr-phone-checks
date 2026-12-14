@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#131a44">
+<title>Hype Rivals: dark mode test 5</title>
+<!-- Test 4 (../2/) showed that a browser's forced darkening recolours text however it is filled, but leaves emoji
+     (colour glyphs) alone. This card draws the game's own two fonts as colour glyphs (each letter one layer in
+     palette entry 0, the colour picked by font-palette), and tries text shadows, glows and icons through the ways
+     tests 3 and 4 found exact. Column 1 is a canvas reference in every row. Fonts: Nunito and Baloo 2, SIL Open Font
+     Licence 1.1 (OFL-*.txt beside this page); the *-k files are modified copies (a colour table added). -->
+<style>
+  @font-face{font-family:"Nunito";font-weight:200 1000;src:url("nunito-latin.woff2") format("woff2")}
+  @font-face{font-family:"Baloo 2";font-weight:400 800;src:url("baloo2-latin.woff2") format("woff2")}
+  @font-face{font-family:"NunitoK";font-weight:200 1000;src:url("nunito-latin-k.woff2") format("woff2")}
+  @font-face{font-family:"BalooK";font-weight:400 800;src:url("baloo2-latin-k.woff2") format("woff2")}
+  html,body{margin:0;background:#0d0b2a;color:#d8d8ea;font:10px/1.15 system-ui,-apple-system,Roboto,sans-serif}
+  body{padding:4px 6px 40px}
+  h1{font-size:11px;margin:0 0 3px;font-weight:700}
+  #who{font:700 11px/1.2 system-ui,sans-serif;padding:3px 6px;margin:0 0 3px}
+  #who.yes{background:#0a7a33;color:#fff} #who.no{background:#a01818;color:#fff}
+  #read{font:9.5px/1.25 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;margin:0 0 4px;color:#e8e8f4}
+  .r{display:grid;grid-template-columns:96px repeat(6,1fr);column-gap:3px;align-items:center;height:22px;margin-bottom:2px}
+  .r.tall{height:30px}
+  .l{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#d0d0e4}
+  .l b{display:inline-block;width:20px;color:#fff}
+  .c{position:relative;height:100%;overflow:hidden}
+  .c>*{position:absolute;inset:0;width:100%;height:100%;display:block;box-sizing:border-box;border:0;margin:0;padding:0}
+  .tx{display:flex!important;align-items:center;justify-content:center;font:800 15px/1 "Nunito",sans-serif;white-space:nowrap}
+  .tx.b{font-family:"Baloo 2",sans-serif}
+  .tx.k{font-family:"NunitoK",sans-serif}
+  .tx.kb{font-family:"BalooK",sans-serif}
+  .sep{margin:4px 0 2px;color:#9a9ab8;font-size:9px}
+</style>
+<style id="pals"></style>
+</head>
+<body>
+<h1>Hype Rivals: dark mode test 5 (text as colour glyphs, shadows, glows, icons)</h1>
+<div id="who" class="no">checking browser...</div>
+<div id="read">reading...</div>
+<div id="rows"></div>
+<svg width="0" height="0" style="position:absolute;left:-9px;top:-9px" aria-hidden="true"><defs id="fdefs">
+  <symbol id="s-star" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.5l2.9 6.2 6.6.8-4.9 4.6 1.3 6.6L12 17.4l-5.9 3.3 1.3-6.6L2.5 9.5l6.6-.8z"/></symbol>
+  <symbol id="s-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.5l5 5 10-11"/></symbol>
+</defs></svg>
+<script>
+'use strict';
+(function(){
+const rows=document.getElementById('rows'),defs=document.getElementById('fdefs'),pals=document.getElementById('pals');
+const SVGNS='http://www.w3.org/2000/svg';
+const t0=performance.now();
+const out=[];function say(s){out.push(s);document.getElementById('read').textContent=out.join('\n');}
+function row(id,label,tall){const r=document.createElement('div');r.className='r'+(tall?' tall':'');const l=document.createElement('div');l.className='l';l.innerHTML='<b>'+id+'</b>'+label;r.appendChild(l);rows.appendChild(r);return r;}
+function cell(r){const c=document.createElement('div');c.className='c';r.appendChild(c);return c;}
+function sep(t){const d=document.createElement('div');d.className='sep';d.textContent=t;rows.appendChild(d);}
+function rgba01(h){const m=/^rgba\((\d+),(\d+),(\d+),([\d.]+)\)$/.exec(h);if(m)return [m[1]/255,m[2]/255,m[3]/255,+m[4]];return [1,3,5].map(i=>parseInt(h.substr(i,2),16)/255).concat([1]);}
+function filt(id,inner,pad){const f=document.createElementNS(SVGNS,'filter');f.setAttribute('id',id);const p=pad||10;f.setAttribute('x',-p+'%');f.setAttribute('y',-p*3+'%');f.setAttribute('width',100+2*p+'%');f.setAttribute('height',100+6*p+'%');
+  f.setAttribute('color-interpolation-filters','sRGB');f.innerHTML=inner;defs.appendChild(f);}
+function inkFilter(id,col){const [r,g,b,a]=rgba01(col);filt(id,'<feColorMatrix type="matrix" values="0 0 0 0 '+r+' 0 0 0 0 '+g+' 0 0 0 0 '+b+' 0 0 0 '+a+' 0"/>');}
+/* a canvas the size of its cell at the screen's density, handed to draw(ctx, w, h) once laid out */
+function refCanvas(c,draw){const cv=document.createElement('canvas');c.appendChild(cv);
+  const go=()=>{const w=c.clientWidth,h=c.clientHeight,d=devicePixelRatio||1;cv.width=Math.round(w*d);cv.height=Math.round(h*d);const x=cv.getContext('2d');x.scale(d,d);draw(x,w,h);};
+  document.fonts.load(FONT).then(()=>document.fonts.ready).then(()=>requestAnimationFrame(go));}
+let palN=0;const palCss=[];
+function palette(col){const n='--k'+(palN++);palCss.push('@font-palette-values '+n+'{font-family:"NunitoK","BalooK";override-colors:0 '+col+'}');return n;}
+const FONT='800 15px "Nunito"';
+/* ---------- text: inks on grounds ---------- */
+sep('Text: 1 canvas (ref), 2 plain, 3 colour glyphs Nunito, 4 colour glyphs Baloo, 5 palette by var(), 6 colour glyphs on paint() ground');
+function textRow(id,label,ink,gnd){
+  const pal=palette(ink);const r=row(id,label);
+  for(let i=0;i<6;i++){const c=cell(r);
+    if(i===0){refCanvas(c,(x,w,h)=>{x.fillStyle=gnd;x.fillRect(0,0,w,h);x.fillStyle=ink;x.font=FONT;x.textAlign='center';x.textBaseline='middle';x.fillText('Ag8',w/2,h/2+1);});continue;}
+    const t=document.createElement('div');t.className='tx';t.textContent='Ag8';
+    if(i===5)t.style.cssText='--rr-c:'+gnd+';background-image:paint(rr-c)';else t.style.background=gnd;
+    if(i===1)t.style.color=ink;
+    if(i===2){t.classList.add('k');t.style.fontPalette=pal;t.style.color='#f0f';}
+    if(i===3){t.classList.add('kb');t.style.fontPalette=pal;t.style.color='#f0f';}
+    if(i===4){t.classList.add('k');t.style.setProperty('--p',pal);t.style.fontPalette='var(--p)';t.style.color='#f0f';}
+    if(i===5){t.classList.add('k');t.style.fontPalette=pal;t.style.color='#f0f';}
+    c.appendChild(t);}
+}
+textRow('K1','dark on gold','#1A1446','#F5C84C');
+textRow('K2','gold','#F5C84C','#140D30');
+textRow('K3','cyan','#7FD0FF','#140D30');
+textRow('K4','green','#57E389','#140D30');
+textRow('K5','dim ink .7','rgba(234,240,255,0.7)','#140D30');
+textRow('K6','purple','#B463E0','#140D30');
+textRow('K7','pale gold','#F5DE94','#2A2470');
+/* ---------- text shadows ---------- */
+sep('Text shadows: 1 canvas (ref), 2 text-shadow, 3 CSS drop-shadow, 4 SVG filter shadow, 5 text stroke, 6 colour glyphs + text-shadow');
+const WHITE=palette('#FFFFFF');
+function shadowRow(id,label,gnd,shadows,stroke){
+  /* shadows: [[x,y,blur,colour],...] as text-shadow lists them (first on top) */
+  const ts=shadows.map(s=>s[0]+'px '+s[1]+'px '+s[2]+'px '+s[3]).join(',');
+  const k=id.toLowerCase();
+  let fx='',merge='';
+  shadows.slice().reverse().forEach((s,j)=>{const [r,g,b,a]=rgba01(s[3]);
+    fx+='<feGaussianBlur in="SourceAlpha" stdDeviation="'+(s[2]/2)+'" result="b'+j+'"/><feOffset in="b'+j+'" dx="'+s[0]+'" dy="'+s[1]+'" result="o'+j+'"/>'+
+      '<feFlood flood-color="rgb('+Math.round(r*255)+','+Math.round(g*255)+','+Math.round(b*255)+')" flood-opacity="'+a+'"/><feComposite in2="o'+j+'" operator="in" result="s'+j+'"/>';
+    merge+='<feMergeNode in="s'+j+'"/>';});
+  filt('ts-'+k,fx+'<feMerge>'+merge+'<feMergeNode in="SourceGraphic"/></feMerge>',30);
+  const r=row(id,label);
+  for(let i=0;i<6;i++){const c=cell(r);
+    if(i===0){refCanvas(c,(x,w,h)=>{x.fillStyle=gnd;x.fillRect(0,0,w,h);x.font=FONT;x.textAlign='center';x.textBaseline='middle';
+      shadows.slice().reverse().forEach(s=>{x.save();x.shadowColor=s[3];x.shadowBlur=s[2]*(devicePixelRatio||1);x.shadowOffsetX=s[0]*(devicePixelRatio||1);x.shadowOffsetY=s[1]*(devicePixelRatio||1);x.fillStyle='#fff';x.fillText('Ag8',w/2,h/2+1);x.restore();});
+      x.fillStyle='#fff';x.fillText('Ag8',w/2,h/2+1);});continue;}
+    const g=document.createElement('div');g.style.background=gnd;c.appendChild(g);
+    const t=document.createElement('div');t.className='tx';t.textContent='Ag8';t.style.color='#fff';
+    if(i===1)t.style.textShadow=ts;
+    if(i===2)t.style.filter=shadows.slice().reverse().map(s=>'drop-shadow('+s[0]+'px '+s[1]+'px '+s[2]+'px '+s[3]+')').join(' ');
+    if(i===3)t.style.filter='url(#ts-'+k+')';
+    if(i===4){if(stroke){t.style.webkitTextStroke=stroke;t.style.paintOrder='stroke fill';}else t.textContent='-';}
+    if(i===5){t.classList.add('k');t.style.fontPalette=WHITE;t.style.color='#f0f';t.style.textShadow=ts;}
+    c.appendChild(t);}
+}
+shadowRow('S1','dark drop','#6a5ab0',[[0,2,2,'rgba(0,0,0,0.9)']]);
+shadowRow('S2','gold glow','#140D30',[[0,0,6,'rgba(255,190,60,0.95)']]);
+shadowRow('S3','outline 1px','#8a7ad0',[[1,0,0,'#120820'],[-1,0,0,'#120820'],[0,1,0,'#120820'],[0,-1,0,'#120820'],[1,1,0,'#120820'],[-1,1,0,'#120820'],[1,-1,0,'#120820'],[-1,-1,0,'#120820']],'2px #120820');
+/* ---------- glows (box shadows) ---------- */
+sep('Glows: 1 canvas (ref), 2 box-shadow, 3 paint() through border-image, 4 CSS drop-shadow, 5 paint() far-offset way');
+/* The paint below is the one the game would use for a box shadow: blur 0 is drawn as a shape (exact at any scale); a
+   blurred shadow casts from the box itself in place (a canvas shadow is in device pixels, so the ratio comes in). */
+const SHADOW_CODE=function(x,w,h,o,list,inset,radius,k,far){
+  x.save();x.translate(o,o);
+  const rr=(px,py,pw,ph,r)=>{if(x.roundRect)x.roundRect(px,py,pw,ph,Math.max(0,r));else x.rect(px,py,pw,ph);};
+  for(const s of list.slice().reverse()){
+    const [dx,dy,blur,spread,col]=s;
+    x.save();x.beginPath();
+    if(inset){rr(0,0,w,h,radius);x.clip();}
+    else{x.rect(-o,-o,w+2*o,h+2*o);rr(0,0,w,h,radius);x.clip('evenodd');}
+    x.beginPath();x.fillStyle=col;
+    if(!blur){
+      if(inset){x.rect(-o-1,-o-1,w+2*o+2,h+2*o+2);rr(dx+spread,dy+spread,w-2*spread,h-2*spread,radius-spread);x.fill('evenodd');}
+      else{rr(dx-spread,dy-spread,w+2*spread,h+2*spread,radius+spread);x.fill();}
+    }else{
+      const f=far||0;
+      x.shadowColor=col;x.shadowBlur=blur*k;x.shadowOffsetX=(dx+f)*k;x.shadowOffsetY=dy*k;x.fillStyle='#000';
+      if(inset){x.rect(-f-o-60,-o-60,w+2*o+120,h+2*o+120);rr(-f+spread,spread,w-2*spread,h-2*spread,radius-spread);x.fill('evenodd');}
+      else{rr(-f-spread,-spread,w+2*spread,h+2*spread,radius+spread);x.fill();}
+    }
+    x.restore();
+  }
+  x.restore();
+};
+function glowRow(id,label,gnd,boxCol,list,inset,cols){
+  const css=list.map(s=>(inset?'inset ':'')+s[0]+'px '+s[1]+'px '+s[2]+'px '+s[3]+'px '+s[4]).join(',');
+  const r=row(id,label,true);const pad=7,rad=4;
+  for(let i=0;i<6;i++){const c=cell(r);
+    const g=document.createElement('div');g.style.background=gnd;c.appendChild(g);
+    if(i===0){refCanvas(c,(x,w,h)=>{x.fillStyle=gnd;x.fillRect(0,0,w,h);const bw=w-2*pad,bh=h-2*pad,d=devicePixelRatio||1;
+      if(!inset)SHADOW_CODE(x,bw,bh,pad,list,false,rad,d,4000);
+      x.fillStyle=boxCol;x.beginPath();x.roundRect(pad,pad,bw,bh,rad);x.fill();
+      if(inset)SHADOW_CODE(x,bw,bh,pad,list,true,rad,d,4000);});continue;}
+    if(!cols.includes(i+1))continue;
+    const b=document.createElement('div');b.style.cssText='inset:'+pad+'px;width:auto;height:auto;border-radius:'+rad+'px;background:'+boxCol;
+    if(i===1)b.style.boxShadow=css;
+    if(i===2||i===4){b.style.setProperty('--rr-sh',JSON.stringify(list));b.style.setProperty('--rr-in',inset?'1':'0');b.style.setProperty('--rr-o',pad+'px');
+      b.style.setProperty('--rr-far',i===4?'4000':'0');b.style.borderImage='paint(rr-sh) 0 fill / 0 / '+(inset?0:pad)+'px';b.style.setProperty('--rr-r',rad+'px');}
+    if(i===3)b.style.filter=list.map(s=>'drop-shadow('+s[0]+'px '+s[1]+'px '+s[2]+'px '+s[4]+')').join(' ');
+    c.appendChild(b);}
+}
+glowRow('G1','gold glow','#140D30','#2A2470',[[0,0,8,0,'#F5C84C']],false,[2,3,4,5]);
+glowRow('G2','white bevel','#140D30','#6a44d8',[[0,2,0,0,'rgba(255,255,255,0.6)'],[0,0,0,1,'rgba(255,255,255,0.2)']],true,[2,3]);
+glowRow('G3','gold ring 2px','#140D30','#2A2470',[[0,0,0,2,'#F5DE94']],false,[2,3]);
+glowRow('G4','dark drop','#8a7ad0','#F5C84C',[[0,3,5,0,'rgba(0,0,0,0.9)']],false,[2,3,4]);
+/* ---------- a picture with transparent edges, as a CSS background ---------- */
+sep('Picture with see-through edges: 1 canvas (ref), 2 css bg, 3 css bg + brightness 2, 4 css bg twice + plus-lighter, 5 same over paint() ground, 6 <img> + brightness 1/.7');
+(function(){const r=row('PA','performer strip',true);const SRC='../../assets/rocket-rabbit.webp';const im0=new Image();im0.src=SRC;
+  for(let i=0;i<6;i++){const c=cell(r);
+    if(i===0){im0.decode().then(()=>refCanvas(c,(x,w,h)=>{x.fillStyle='#140D30';x.fillRect(0,0,w,h);const k=h/im0.height;x.drawImage(im0,0,0,im0.width*k,h);}));continue;}
+    const g=document.createElement('div');g.style.background='#140D30';if(i!==4)c.appendChild(g);
+    const d=document.createElement(i===5?'img':'div');
+    if(i===5){d.alt='';d.src=SRC;d.style.cssText='object-fit:cover;object-position:0 0;filter:brightness(1.428571)';}
+    else if(i===1||i===2)d.style.cssText='background:url('+SRC+') 0 0/auto 100% no-repeat'+(i===2?';filter:brightness(2)':'');
+    else if(i===3)d.style.cssText='background-image:url('+SRC+'),url('+SRC+');background-size:auto 100%;background-position:0 0;background-repeat:no-repeat;background-blend-mode:plus-lighter,normal';
+    else if(i===4)d.style.cssText='--rr-c:#140D30;background-image:url('+SRC+'),url('+SRC+'),paint(rr-c);background-size:auto 100%,auto 100%,auto;background-position:0 0;background-repeat:no-repeat,no-repeat,repeat;background-blend-mode:plus-lighter,normal,normal';
+    c.appendChild(d);}})();
+/* ---------- icons ---------- */
+sep('Icons: 1 canvas (ref), 2 star currentColor, 3 star + colour filter, 4 tick + colour filter, 5 raster icon plain, 6 raster icon + brightness 2');
+inkFilter('ic-gold','#F5C84C');
+(function(){const r=row('IC','gold icons',true);
+  const STAR='M12 2.5l2.9 6.2 6.6.8-4.9 4.6 1.3 6.6L12 17.4l-5.9 3.3 1.3-6.6L2.5 9.5l6.6-.8z';
+  for(let i=0;i<6;i++){const c=cell(r);
+    const g=document.createElement('div');g.style.background='#140D30';c.appendChild(g);
+    if(i===0){refCanvas(c,(x,w,h)=>{x.fillStyle='#140D30';x.fillRect(0,0,w,h);const s=h/24;x.save();x.translate(w/2-h-2,0);x.scale(s,s);x.fillStyle='#F5C84C';x.fill(new Path2D(STAR));x.restore();
+      x.save();x.translate(w/2+2,0);x.scale(s,s);x.strokeStyle='#F5C84C';x.lineWidth=3.2;x.lineCap='round';x.lineJoin='round';x.stroke(new Path2D('M4.5 12.5l5 5 10-11'));x.restore();});continue;}
+    const box=document.createElement('div');box.style.cssText='display:flex;align-items:center;justify-content:center;gap:4px;color:#F5C84C';
+    if(i>=1&&i<=3){box.innerHTML='<svg width="30" height="30" style="'+(i>=2?'filter:url(#ic-gold)':'')+'"><use href="#s-star"/></svg><svg width="30" height="30" style="'+(i>=2?'filter:url(#ic-gold)':'')+'"><use href="#s-check"/></svg>';}
+    if(i===4||i===5){box.innerHTML='<svg width="30" height="30" style="background:url(../../assets/c01-rocket-rabbit.webp) 50% 30%/cover'+(i===5?';filter:brightness(2)':'')+'"></svg>';}
+    c.appendChild(box);}})();
+pals.textContent=palCss.join('\n');
+/* ---------- reads ---------- */
+const ua=navigator.userAgent;const sm=ua.match(/SamsungBrowser\/([\d.]+)/);const who=document.getElementById('who');
+if(sm){who.className='yes';who.textContent='Samsung Internet '+sm[1]+' (right browser)';}else{who.className='no';who.textContent='NOT Samsung Internet: open this link in Samsung Internet';}
+say('UA '+(sm?'Samsung '+sm[1]:'-')+' | '+innerWidth+'x'+innerHeight+' @'+devicePixelRatio+' | vv '+(window.visualViewport?visualViewport.width.toFixed(0)+'x'+visualViewport.height.toFixed(0)+' s'+visualViewport.scale.toFixed(3):'-'));
+function readSvg(fill){return new Promise(res=>{const t=performance.now();const im=new Image();im.onload=()=>{try{const cv=document.createElement('canvas');cv.width=2;cv.height=2;const x=cv.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,2,2);
+  const d=x.getImageData(1,1,1,1).data;res(d[0]+','+d[1]+','+d[2]+' in '+(performance.now()-t).toFixed(1)+'ms');}catch(e){res(e.name);}};im.onerror=()=>res('err');
+  im.src='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"><rect width="2" height="2" fill="'+fill+'"/></svg>');});}
+readSvg('#F5C84C').then(v=>{say('probe 1: gold reads '+v+' (want 245,200,76), at '+(performance.now()-t0).toFixed(0)+'ms');
+  return readSvg('#FFFFFF');}).then(v=>say('probe 2: white reads '+v));
+document.fonts.ready.then(()=>say('fonts '+[...document.fonts].filter(f=>f.status==='loaded').length+' loaded at '+(performance.now()-t0).toFixed(0)+'ms'));
+/* a paint worklet's canvas shadows are in device pixels and its devicePixelRatio reads 1, so the page hands it the ratio */
+document.documentElement.style.setProperty('--rr-kdpr',String(devicePixelRatio||1));
+const WK="const pick=(p,n)=>String(p.get(n)).trim();"+
+ "registerPaint('rr-c',class{static get inputProperties(){return['--rr-c']}paint(x,s,p){x.fillStyle=pick(p,'--rr-c');x.fillRect(0,0,s.width,s.height)}});"+
+ "const SHADOW_CODE="+SHADOW_CODE.toString()+";"+
+ "registerPaint('rr-sh',class{static get inputProperties(){return['--rr-sh','--rr-in','--rr-o','--rr-r','--rr-kdpr','--rr-far']}paint(x,s,p){const inset=pick(p,'--rr-in')==='1';const o=inset?0:parseFloat(pick(p,'--rr-o'))||0;"+
+ "const list=JSON.parse(pick(p,'--rr-sh')).map(q=>[q[0],q[1],q[2],q[3],q[4]]);SHADOW_CODE(x,s.width-2*o,s.height-2*o,o,list,inset,parseFloat(pick(p,'--rr-r'))||0,parseFloat(pick(p,'--rr-kdpr'))||1,parseFloat(pick(p,'--rr-far'))||0)}});";
+try{const u=URL.createObjectURL(new Blob([WK],{type:'text/javascript'}));CSS.paintWorklet.addModule(u).then(()=>say('worklet loaded')).catch(e=>say('worklet failed '+e.name));}catch(e){say('worklet '+e.name);}
+})();
+</script>
+</body>
+</html>
