@@ -1,0 +1,1211 @@
+{
+  "$schema": "richdog://hype-rivals/card-art-variants.hype.v2.schema.json",
+  "schemaVersion": "rivals.card-art-variants.hype.v2",
+  "gameplayVersion": "hype.v2",
+  "bindings": {
+    "artOrderSha256": "984bc30dc2fff52ba4174a7a73dd62db5929a43ce4a697b015ff830c26ae2233"
+  },
+  "pipeline": {
+    "renderer": "derived_static_webp",
+    "encoder": "cwebp",
+    "sourceWidthPx": 512,
+    "sourceHeightPx": 512,
+    "quality": 82,
+    "method": 6,
+    "metadata": "none",
+    "multithreaded": false,
+    "alpha": "none"
+  },
+  "tiers": [
+    {
+      "widthPx": 192,
+      "heightPx": 192,
+      "maxEncodedBytes": 32768
+    },
+    {
+      "widthPx": 384,
+      "heightPx": 384,
+      "maxEncodedBytes": 65536
+    }
+  ],
+  "cards": [
+    {
+      "specNumber": 1,
+      "cardId": "rocket_rabbit",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c01.rocket_rabbit.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c01-rocket-rabbit.webp",
+          "sha256": "72852496b487318cd353fb59be44353bf495c8e3132ccd9da1f9a5f6faef45c2",
+          "encodedBytes": 7220
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c01.rocket_rabbit.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c01-rocket-rabbit.webp",
+          "sha256": "a0b0c8a58695896f749823446c3cadfe026ccf8a8589c288922ee129bae7e716",
+          "encodedBytes": 18682
+        }
+      ]
+    },
+    {
+      "specNumber": 2,
+      "cardId": "bruno_the_bear",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c02.bruno_the_bear.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c02-bruno-the-bear.webp",
+          "sha256": "dd2f2c123a25fd1d7039ccc40c1f5219c1aae9709bc5e6e345f4be10af7cab05",
+          "encodedBytes": 6478
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c02.bruno_the_bear.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c02-bruno-the-bear.webp",
+          "sha256": "953b84a7e4a4d424b7713144b3b26ac378049568f4a6547d4c11598c69dd32aa",
+          "encodedBytes": 17102
+        }
+      ]
+    },
+    {
+      "specNumber": 3,
+      "cardId": "beach_ball_crew",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c03.beach_ball_crew.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c03-beach-ball-crew.webp",
+          "sha256": "d1ce416a0f6fda97736dd06c7227e9397b78e59700b6e7572405046e7b823575",
+          "encodedBytes": 8778
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c03.beach_ball_crew.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c03-beach-ball-crew.webp",
+          "sha256": "effa0db29a4784f8f6aca09bfd8ecc427597cc22dbe0d144dca69a9265c4b441",
+          "encodedBytes": 21344
+        }
+      ]
+    },
+    {
+      "specNumber": 4,
+      "cardId": "piano_llama",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c04.piano_llama.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c04-piano-llama.webp",
+          "sha256": "15c9b17a2f61970562fc34585c55701aae27741253881e1c126b0b7b48c12461",
+          "encodedBytes": 7338
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c04.piano_llama.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c04-piano-llama.webp",
+          "sha256": "027dfc0555dd40f433efd472f944fcd8a1549274d978558df2e52e20a12bb576",
+          "encodedBytes": 19072
+        }
+      ]
+    },
+    {
+      "specNumber": 5,
+      "cardId": "sir_slothington",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c05.sir_slothington.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c05-sir-slothington.webp",
+          "sha256": "74f25302affb10fc222ffb2ec67940fb262112b3d4e41387c355b0a29d691bec",
+          "encodedBytes": 7064
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c05.sir_slothington.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c05-sir-slothington.webp",
+          "sha256": "acbb25ffda0f6fc78b80cd48ff2c0bc936d5e6b4799eb0bca473187ce08f26ea",
+          "encodedBytes": 19632
+        }
+      ]
+    },
+    {
+      "specNumber": 6,
+      "cardId": "balloon_vendor",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c06.balloon_vendor.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c06-balloon-vendor.webp",
+          "sha256": "95c8abc5463dc07d3838ed284187fcf825c7d4829cc6aa83a369aa7dc140936b",
+          "encodedBytes": 7590
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c06.balloon_vendor.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c06-balloon-vendor.webp",
+          "sha256": "37f84c492144a627cd6a3ec3e26ef70e5a9bb24ab99ee74316d09c8c533f54dc",
+          "encodedBytes": 18928
+        }
+      ]
+    },
+    {
+      "specNumber": 7,
+      "cardId": "water_balloon",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c07.water_balloon.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c07-water-balloon.webp",
+          "sha256": "9aa884a081cd93317074bbcb567da2fadd5a243ac42dd2d51920588da1405c9d",
+          "encodedBytes": 8640
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c07.water_balloon.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c07-water-balloon.webp",
+          "sha256": "3c136e5410ade2911d62076d825104382c6bacd049517856bd7dbd52eef315cb",
+          "encodedBytes": 24198
+        }
+      ]
+    },
+    {
+      "specNumber": 8,
+      "cardId": "popcorn_blast",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c08.popcorn_blast.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c08-popcorn-blast.webp",
+          "sha256": "9562d4e3d3ddd5e30b54e02de3d0c759538850d47046bf42cbadaff388b5c596",
+          "encodedBytes": 7972
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c08.popcorn_blast.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c08-popcorn-blast.webp",
+          "sha256": "872bd51ba56c93a075d2b8f6a5f6a95dbca6503d4fe1614cd1fb8df2380219ae",
+          "encodedBytes": 19298
+        }
+      ]
+    },
+    {
+      "specNumber": 9,
+      "cardId": "squeaky_mouse",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c09.squeaky_mouse.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c09-squeaky-mouse.webp",
+          "sha256": "86c0ab0e40206d95da12fc64071241efd5d466ea8c7cd68461964e1775db85eb",
+          "encodedBytes": 7694
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c09.squeaky_mouse.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c09-squeaky-mouse.webp",
+          "sha256": "263d2704216f4893b217a169538cb3fb21359e192b0cf35cb2b75fffdb3c348d",
+          "encodedBytes": 19932
+        }
+      ]
+    },
+    {
+      "specNumber": 10,
+      "cardId": "startle_horn",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c10.startle_horn.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c10-startle-horn.webp",
+          "sha256": "81e1a5d85d82995abe829a81820346259d76bf4ef486d4c56e0a4246ee996a93",
+          "encodedBytes": 6166
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c10.startle_horn.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c10-startle-horn.webp",
+          "sha256": "3bd4ac9c9641b1b39eea2cef487690f28ada485c7eec3da15be036f8f7c44b62",
+          "encodedBytes": 14722
+        }
+      ]
+    },
+    {
+      "specNumber": 11,
+      "cardId": "pretzel_pigeons",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c11.pretzel_pigeons.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c11-pretzel-pigeons.webp",
+          "sha256": "7b07fdfe538da03e39c0f842995930e0326637ceb983d4beac71852d812fecc6",
+          "encodedBytes": 7638
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c11.pretzel_pigeons.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c11-pretzel-pigeons.webp",
+          "sha256": "1bca0d069e6619e8a71083f1e22bc85975578415b6d6f2359e4b844c703b6de2",
+          "encodedBytes": 19998
+        }
+      ]
+    },
+    {
+      "specNumber": 12,
+      "cardId": "ferret_duo",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c12.ferret_duo.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c12-ferret-duo.webp",
+          "sha256": "705942082e53f560064d3841bf5283e64698c7fde684d45f3ab11337b19a8283",
+          "encodedBytes": 7612
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c12.ferret_duo.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c12-ferret-duo.webp",
+          "sha256": "7760121b19b0d0701290c9147a0dd805759884c879ccf7abf287e9b59d186cd9",
+          "encodedBytes": 19922
+        }
+      ]
+    },
+    {
+      "specNumber": 13,
+      "cardId": "confetti_kid",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c13.confetti_kid.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c13-confetti-kid.webp",
+          "sha256": "a4dd1c0b9838215df1231480749fcfc277b07a414ddd4c1ee691561f9d4e93c6",
+          "encodedBytes": 7912
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c13.confetti_kid.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c13-confetti-kid.webp",
+          "sha256": "ae64b1bb108ee093baec157245edf03d612bbf1436f65e52e31f9c051dceba2e",
+          "encodedBytes": 19748
+        }
+      ]
+    },
+    {
+      "specNumber": 14,
+      "cardId": "spotlight_flick",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c14.spotlight_flick.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c14-spotlight-flick.webp",
+          "sha256": "da766615ae280b8586608b06b96d97a733b286c16c38925dd4e8ef62237b7a41",
+          "encodedBytes": 5548
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c14.spotlight_flick.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c14-spotlight-flick.webp",
+          "sha256": "4e6a1b12eb1eff913a99e9a0c5da90a2b964b29b5e03c7353ccb0fc12ba169c8",
+          "encodedBytes": 13660
+        }
+      ]
+    },
+    {
+      "specNumber": 15,
+      "cardId": "mailman_sprint",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c15.mailman_sprint.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c15-mailman-sprint.webp",
+          "sha256": "75dd5b8b2ef1714e20766523f0c60bd1b07543f4874e4d4f9b73e609f344a655",
+          "encodedBytes": 8676
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c15.mailman_sprint.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c15-mailman-sprint.webp",
+          "sha256": "fdb14c7509971c82197f9ae6ffb443a853391d5b553ec10eb3fa4bb3b2412389",
+          "encodedBytes": 21356
+        }
+      ]
+    },
+    {
+      "specNumber": 16,
+      "cardId": "shove",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c16.shove.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c16-shove.webp",
+          "sha256": "83940a30005782872944e3b30320b927216bd8bf3bab329d890f2ff37b2ff782",
+          "encodedBytes": 7790
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c16.shove.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c16-shove.webp",
+          "sha256": "929f1a7c75bb890dfbe0474c38c2d6f4f441de2af644563c4d48834408b5a549",
+          "encodedBytes": 19160
+        }
+      ]
+    },
+    {
+      "specNumber": 17,
+      "cardId": "snowball_toss",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c17.snowball_toss.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c17-snowball-toss.webp",
+          "sha256": "1c8c76aeca93e6c661d368785e4078742d6cdea86555f6569fa1333c982a2a2e",
+          "encodedBytes": 6484
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c17.snowball_toss.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c17-snowball-toss.webp",
+          "sha256": "ced1d91a67cdce976f8e29e3166cf9a65cabf27b9b43d91c43867a887e07704d",
+          "encodedBytes": 16754
+        }
+      ]
+    },
+    {
+      "specNumber": 18,
+      "cardId": "drumline_ducks",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c18.drumline_ducks.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c18-drumline-ducks.webp",
+          "sha256": "29aef2f53c327597ff5bd0f577419a8ba2037f34e7a14349a5f37a404f2ac3ca",
+          "encodedBytes": 10086
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c18.drumline_ducks.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c18-drumline-ducks.webp",
+          "sha256": "8da7d7ddc5e5ee4ce54ba8473000ea97b356dccd7e0f1196bd6cd1a1355ade94",
+          "encodedBytes": 25782
+        }
+      ]
+    },
+    {
+      "specNumber": 19,
+      "cardId": "encore_flowers",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c19.encore_flowers.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c19-encore-flowers.webp",
+          "sha256": "56257abf2f1b9d48e4f14508e2725c04dc174ee923782b1db6786a6049e71e4d",
+          "encodedBytes": 9364
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c19.encore_flowers.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c19-encore-flowers.webp",
+          "sha256": "eab13d968721b90cf3092dc94e77bdfa23fdcc423f4417196d32904af219e9fc",
+          "encodedBytes": 25674
+        }
+      ]
+    },
+    {
+      "specNumber": 20,
+      "cardId": "cannonball_coyote",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c20.cannonball_coyote.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c20-cannonball-coyote.webp",
+          "sha256": "1b846dd4f2d8585ee1c828bbfe23bfd4f58145afbd657ac192d19b7dfd262529",
+          "encodedBytes": 6810
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c20.cannonball_coyote.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c20-cannonball-coyote.webp",
+          "sha256": "b7dce299af560767f0f2a3723fa85417341cd30bc9b7e33e1585f925ba48e7c2",
+          "encodedBytes": 17678
+        }
+      ]
+    },
+    {
+      "specNumber": 21,
+      "cardId": "strongman_otter",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c21.strongman_otter.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c21-strongman-otter.webp",
+          "sha256": "8fa6bddcaf6b692dc8d8d358b0ce396b157f95ccc1352f679d05d8c9901dfc2f",
+          "encodedBytes": 10158
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c21.strongman_otter.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c21-strongman-otter.webp",
+          "sha256": "a1c0581292c7a9e5f650261833d90ac63f39f10688f95e4091b8a664330a7ef9",
+          "encodedBytes": 26494
+        }
+      ]
+    },
+    {
+      "specNumber": 22,
+      "cardId": "big_splash",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c22.big_splash.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c22-big-splash.webp",
+          "sha256": "799fee859d25e7758905333a4696835bf0428ceb285cd5836f3ec64d27f9152e",
+          "encodedBytes": 8168
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c22.big_splash.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c22-big-splash.webp",
+          "sha256": "0521b0d629d4c65c4a0abe3644a7c94b6fb411198837ff66654cf3a59688b1a3",
+          "encodedBytes": 21632
+        }
+      ]
+    },
+    {
+      "specNumber": 23,
+      "cardId": "drumroll_dog",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c23.drumroll_dog.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c23-drumroll-dog.webp",
+          "sha256": "ae4c94890f3ddbf55de7a272319808f2830c1b6c78ad01b076ef53851f857a08",
+          "encodedBytes": 9540
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c23.drumroll_dog.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c23-drumroll-dog.webp",
+          "sha256": "4fca8adcd4fac5277514c4675b34dc803e11a351cfe30e11090ac419ebae04d6",
+          "encodedBytes": 24682
+        }
+      ]
+    },
+    {
+      "specNumber": 24,
+      "cardId": "freeze_pop",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c24.freeze_pop.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c24-freeze-pop.webp",
+          "sha256": "0b50353cc250699e13665e7dcf9d272059ec7718f0605b373b2b0bc70519a854",
+          "encodedBytes": 10696
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c24.freeze_pop.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c24-freeze-pop.webp",
+          "sha256": "0306a10a2b854da92e639dd0ef73bfaed4ec3ff8323cb815e1f8ca5f891d7c72",
+          "encodedBytes": 30618
+        }
+      ]
+    },
+    {
+      "specNumber": 25,
+      "cardId": "hype_hamster",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c25.hype_hamster.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c25-hype-hamster.webp",
+          "sha256": "4e6a4f1181221f9c506b591551b85b58d370e30eacb8840c32ebbee369809460",
+          "encodedBytes": 10228
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c25.hype_hamster.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c25-hype-hamster.webp",
+          "sha256": "6a7b6aaedfc34fe7e9dd1b8af08b0eed56b1f85903062d68977e8cc905fed5cb",
+          "encodedBytes": 27242
+        }
+      ]
+    },
+    {
+      "specNumber": 26,
+      "cardId": "firefly_swarm",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c26.firefly_swarm.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c26-firefly-swarm.webp",
+          "sha256": "750b484c55a001b38ee98e7470318c88855ea1e2b1570d327c281cb98e31d434",
+          "encodedBytes": 8742
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c26.firefly_swarm.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c26-firefly-swarm.webp",
+          "sha256": "a0489a392f05133bea542e8257dd590b282df52edbe6e850c85b6acdc69f4ab8",
+          "encodedBytes": 21830
+        }
+      ]
+    },
+    {
+      "specNumber": 27,
+      "cardId": "amp_up",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c27.amp_up.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c27-amp-up.webp",
+          "sha256": "07a57d138dc9f50e9453ec67a10b102f89d8dd0069c10e71c13467879bfa09ef",
+          "encodedBytes": 8478
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c27.amp_up.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c27-amp-up.webp",
+          "sha256": "ac6eb7f1d0ee433e1982a0eb2e77faf80a13ae433017ac37b746b511b7722630",
+          "encodedBytes": 25276
+        }
+      ]
+    },
+    {
+      "specNumber": 28,
+      "cardId": "shadow_raccoon",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c28.shadow_raccoon.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c28-shadow-raccoon.webp",
+          "sha256": "168d2c7f4b7f10846a70423b55dfdb2a8c94b9124461188d4c0d234532a6e23d",
+          "encodedBytes": 9128
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c28.shadow_raccoon.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c28-shadow-raccoon.webp",
+          "sha256": "9dfaca79adb871bc97859c3839ebbed6fd7a24125acd964ce797d89438dfdb25",
+          "encodedBytes": 24534
+        }
+      ]
+    },
+    {
+      "specNumber": 29,
+      "cardId": "slippery_seal",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c29.slippery_seal.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c29-slippery-seal.webp",
+          "sha256": "9e1c342de34bd296d5ebef32d724f7dbbc204dd61fcf369f59f4fa28d3c7a83f",
+          "encodedBytes": 8800
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c29.slippery_seal.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c29-slippery-seal.webp",
+          "sha256": "50d6e92bfa0fcd383248af66d21cf30076746e14bd814fd6a1fe39ae680badc4",
+          "encodedBytes": 24510
+        }
+      ]
+    },
+    {
+      "specNumber": 30,
+      "cardId": "lifeguard_capybara",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c30.lifeguard_capybara.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c30-lifeguard-capybara.webp",
+          "sha256": "ca743b5a1a8828b9c5548267946e9d6c56bb7d76815cb309f1ac5129171ec625",
+          "encodedBytes": 7842
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c30.lifeguard_capybara.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c30-lifeguard-capybara.webp",
+          "sha256": "da5e23174ce3caf04c812e02b1bc809370bc731bdf6a8e5df0d6f2d0f4569a1b",
+          "encodedBytes": 21344
+        }
+      ]
+    },
+    {
+      "specNumber": 31,
+      "cardId": "bounce_house",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c31.bounce_house.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c31-bounce-house.webp",
+          "sha256": "511467379b0a92c765409f144a4b828531899f6ae9891fbf6941588cb3633e61",
+          "encodedBytes": 9112
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c31.bounce_house.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c31-bounce-house.webp",
+          "sha256": "624323181a9e903e8579e96f84e0443e459f5a1bdcaaf05e314e4e3fb63e7824",
+          "encodedBytes": 22728
+        }
+      ]
+    },
+    {
+      "specNumber": 32,
+      "cardId": "stink_cloud",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c32.stink_cloud.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c32-stink-cloud.webp",
+          "sha256": "eab38cbbfac39b24bd093b8671eab5e8970eea3d2b500b4439265b441b80c5f7",
+          "encodedBytes": 7904
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c32.stink_cloud.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c32-stink-cloud.webp",
+          "sha256": "91af7822ec2ad0b216d63f2efc15d6824a48f283c02f6fe7fd86337fc561534c",
+          "encodedBytes": 21422
+        }
+      ]
+    },
+    {
+      "specNumber": 33,
+      "cardId": "peacock_prince",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c33.peacock_prince.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c33-peacock-prince.webp",
+          "sha256": "33fef105ced4d9f345ab4056aae5612d6b184c90bc3ddd6eeef79de6ac795810",
+          "encodedBytes": 13880
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c33.peacock_prince.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c33-peacock-prince.webp",
+          "sha256": "592e6be608b829000a3dbffc32b8676d73c220a2a237030ab71e0ada8c3a755f",
+          "encodedBytes": 39882
+        }
+      ]
+    },
+    {
+      "specNumber": 34,
+      "cardId": "snack_cart",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c34.snack_cart.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c34-snack-cart.webp",
+          "sha256": "a56050dd1947d413aec70b0378fa4e1591f049376184f8497a0dad879759e924",
+          "encodedBytes": 7618
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c34.snack_cart.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c34-snack-cart.webp",
+          "sha256": "ad86b4aaa87c2864e5c0959be6ec8f55d280e24a2eeb3d3bb88dea7f821a5e08",
+          "encodedBytes": 20592
+        }
+      ]
+    },
+    {
+      "specNumber": 35,
+      "cardId": "bulldozer_beetle",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c35.bulldozer_beetle.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c35-bulldozer-beetle.webp",
+          "sha256": "beaea7fed64a57d65c5a21d34934d84cb915609b44f71dfcfbb6c80f82240f5f",
+          "encodedBytes": 7736
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c35.bulldozer_beetle.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c35-bulldozer-beetle.webp",
+          "sha256": "d43fb67a5c389cdbf05078dbadbf80b5c4d84d03510ba75f2136e07be970e672",
+          "encodedBytes": 21152
+        }
+      ]
+    },
+    {
+      "specNumber": 36,
+      "cardId": "snow_cone_yeti",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c36.snow_cone_yeti.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c36-snow-cone-yeti.webp",
+          "sha256": "215782a913689816cfab1427a34a49d7db76476646d81f305a710e0e90f14020",
+          "encodedBytes": 8878
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c36.snow_cone_yeti.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c36-snow-cone-yeti.webp",
+          "sha256": "b1828216abdb2a7fe73c800a1ca6b64099411a21983f5683b39a6430ba5d5aeb",
+          "encodedBytes": 23332
+        }
+      ]
+    },
+    {
+      "specNumber": 37,
+      "cardId": "magnet_beam",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c37.magnet_beam.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c37-magnet-beam.webp",
+          "sha256": "257ef8d2fde68cd4011d65eb52523e08ac7b60ed1ba3b841a2153da6a02a2499",
+          "encodedBytes": 9090
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c37.magnet_beam.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c37-magnet-beam.webp",
+          "sha256": "19b874c0c65d7ddac94cf262f8d0d9b24dcf9c43e171fdb569c0634de7d2f261",
+          "encodedBytes": 24224
+        }
+      ]
+    },
+    {
+      "specNumber": 38,
+      "cardId": "disco_panda",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c38.disco_panda.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c38-disco-panda.webp",
+          "sha256": "109c116d22aa20ce2c2177f2b174765df678d2285bd79244064e9f8d56cbc983",
+          "encodedBytes": 8970
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c38.disco_panda.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c38-disco-panda.webp",
+          "sha256": "e961788f6889092c311a16f2cc3cb7bd81c1ee67733fadde98b92c4e9b5a9b00",
+          "encodedBytes": 23784
+        }
+      ]
+    },
+    {
+      "specNumber": 39,
+      "cardId": "phoenix_chick",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c39.phoenix_chick.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c39-phoenix-chick.webp",
+          "sha256": "7213f36570aafe7981e083a79202426fe672a46f7606bba462a2727194c144a3",
+          "encodedBytes": 10718
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c39.phoenix_chick.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c39-phoenix-chick.webp",
+          "sha256": "a8b83c69cfd8f7ec4fcde461d42777e95658de8ee2596a20f5d4adf3e662e183",
+          "encodedBytes": 32328
+        }
+      ]
+    },
+    {
+      "specNumber": 40,
+      "cardId": "ninja_lemur",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c40.ninja_lemur.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c40-ninja-lemur.webp",
+          "sha256": "aa909c9a88268cb7a3690a832c990d34244cb0d2ef88b6b2b3bbe67a247b155c",
+          "encodedBytes": 10538
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c40.ninja_lemur.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c40-ninja-lemur.webp",
+          "sha256": "30e40b4a1b6273b3c545ff97be7a22ecbbed55a9ac0dc83bbd306c2aff235c99",
+          "encodedBytes": 29566
+        }
+      ]
+    },
+    {
+      "specNumber": 41,
+      "cardId": "parade_float",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c41.parade_float.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c41-parade-float.webp",
+          "sha256": "eeafe020e651d80fdf12bdb28d5a13d1b0e867620b99467c5806afe24513b114",
+          "encodedBytes": 9420
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c41.parade_float.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c41-parade-float.webp",
+          "sha256": "3c85f4278127064691b98e0393d6840aaa871dbf18de845aace4cbb630956e79",
+          "encodedBytes": 25618
+        }
+      ]
+    },
+    {
+      "specNumber": 42,
+      "cardId": "rollercoaster_rex",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c42.rollercoaster_rex.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c42-rollercoaster-rex.webp",
+          "sha256": "be9a9a6698257f5aa4c0cc646344ddb4af46c03252168a2f7a7013cb5a48fde5",
+          "encodedBytes": 10392
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c42.rollercoaster_rex.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c42-rollercoaster-rex.webp",
+          "sha256": "a92644a294ffd4436eeab3d6c14eb361feefeab62ae4058cb46ea92743591b43",
+          "encodedBytes": 29722
+        }
+      ]
+    },
+    {
+      "specNumber": 43,
+      "cardId": "fireworks_tower",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c43.fireworks_tower.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c43-fireworks-tower.webp",
+          "sha256": "08dcfd0ae41d8bf572927c5ae97a95e2fb96903160449600194b475b6d13d72a",
+          "encodedBytes": 11002
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c43.fireworks_tower.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c43-fireworks-tower.webp",
+          "sha256": "37e11b3b64bdccd157feef4df4a1c181d21249e448c03f37513031b6d329d269",
+          "encodedBytes": 31600
+        }
+      ]
+    },
+    {
+      "specNumber": 44,
+      "cardId": "inferno_tortoise",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c44.inferno_tortoise.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c44-inferno-tortoise.webp",
+          "sha256": "59f2553ea3d3680b9f15f89a95997d486be86112f128c9061b6743b14e34c29c",
+          "encodedBytes": 9482
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c44.inferno_tortoise.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c44-inferno-tortoise.webp",
+          "sha256": "80bde4f9b7493c1babd0981c0b479b8d836e7a97cda834ccc12834c0dbd82ec4",
+          "encodedBytes": 29590
+        }
+      ]
+    },
+    {
+      "specNumber": 45,
+      "cardId": "blizzard",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c45.blizzard.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c45-blizzard.webp",
+          "sha256": "bb57b0c7aafdc7212e72007866d0222ef06291b76090621acd5ec6cab9f5104b",
+          "encodedBytes": 10290
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c45.blizzard.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c45-blizzard.webp",
+          "sha256": "6e04271325ff98e446a4d12f0b455ee95e98c0bd1f4dea829af754a088def4a5",
+          "encodedBytes": 30984
+        }
+      ]
+    },
+    {
+      "specNumber": 46,
+      "cardId": "marching_mammoth",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c46.marching_mammoth.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c46-marching-mammoth.webp",
+          "sha256": "a2d5e353f8523f7090310606589ac3e84ec8a2a557307215f09f7ace9ff3419d",
+          "encodedBytes": 9392
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c46.marching_mammoth.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c46-marching-mammoth.webp",
+          "sha256": "81f8e9492423e074226ad881e3d1100ece12bf9971df68fb3b1a32701417a85a",
+          "encodedBytes": 28524
+        }
+      ]
+    },
+    {
+      "specNumber": 47,
+      "cardId": "ghost_conductor",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c47.ghost_conductor.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c47-ghost-conductor.webp",
+          "sha256": "45f4588159824bc4377e7a447317efd5dccf6c13a20279081dc04c93ce850dd4",
+          "encodedBytes": 8800
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c47.ghost_conductor.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c47-ghost-conductor.webp",
+          "sha256": "ea6f11260cc738afe3202700f8132c7749e9d2fad6c483fea77bfe4ea0cba1e8",
+          "encodedBytes": 24580
+        }
+      ]
+    },
+    {
+      "specNumber": 48,
+      "cardId": "carousel",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c48.carousel.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c48-carousel.webp",
+          "sha256": "f9b91d7884e717069c35815b04889dab012bf79e9c86c0d0bf9f79634f0a4986",
+          "encodedBytes": 11480
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c48.carousel.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c48-carousel.webp",
+          "sha256": "d2f756d63df80a77e4c557be5d6575c088cd868bcdb3b60b980429258d06c13e",
+          "encodedBytes": 33296
+        }
+      ]
+    },
+    {
+      "specNumber": 49,
+      "cardId": "hype_train",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c49.hype_train.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c49-hype-train.webp",
+          "sha256": "446f31ce77e761513a36a231a22628673809c12edf8a89d7430ef88722e2cf1d",
+          "encodedBytes": 8826
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c49.hype_train.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c49-hype-train.webp",
+          "sha256": "09215674f4a9c850ef4d08c25bbd5dc9a2ddaf4e860cc1ced4759b778f49d4be",
+          "encodedBytes": 25904
+        }
+      ]
+    },
+    {
+      "specNumber": 50,
+      "cardId": "hype_dragon",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c50.hype_dragon.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c50-hype-dragon.webp",
+          "sha256": "b0515f5c3b3dbaefa54595a7d142b38568644c9b290f6f1d9805f1f7f7b2b078",
+          "encodedBytes": 11896
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c50.hype_dragon.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c50-hype-dragon.webp",
+          "sha256": "163c2c471b1297785f8d78a083e37178f792d1921789b31947da49753dedf2c7",
+          "encodedBytes": 35028
+        }
+      ]
+    },
+    {
+      "specNumber": 51,
+      "cardId": "grand_parade",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c51.grand_parade.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c51-grand-parade.webp",
+          "sha256": "48bc8cb604802ebd273ee2ad7126d483597614d055d06d620ac057150dea6e43",
+          "encodedBytes": 9240
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c51.grand_parade.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c51-grand-parade.webp",
+          "sha256": "7186f33bd41045d9d980e6ff4763b35132bbbe4ff3748e614e6be9efcc3d3412",
+          "encodedBytes": 25656
+        }
+      ]
+    },
+    {
+      "specNumber": 52,
+      "cardId": "kraken_tank",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c52.kraken_tank.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/c52-kraken-tank.webp",
+          "sha256": "985081c97828bf35debc61e7f5e55464ba4b5e75730fd77759d8233d0e575983",
+          "encodedBytes": 9334
+        },
+        {
+          "widthPx": 384,
+          "heightPx": 384,
+          "assetId": "card.c52.kraken_tank.t384",
+          "relativePath": "img/rivals/v2/thumbs/384/c52-kraken-tank.webp",
+          "sha256": "3b25fe649998eb34f815ea87b309869b20a3109866d3a70b12407413a9b76a0b",
+          "encodedBytes": 26470
+        }
+      ]
+    }
+  ],
+  "units": [
+    {
+      "unitId": "bouncer",
+      "parentSpecNumber": 31,
+      "parentCardId": "bounce_house",
+      "sourcePngSha256": "2a9371990793ee0cc0c501ef636c1e72dff0dfea830d89c54f2fc9338e445cbf",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c31.bouncer.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/unit-bouncer.webp",
+          "sha256": "dc41854e3f6f17412f3a378a22e7e1cb4cfd55a634d007f5fb0ae85d97ba39c9",
+          "encodedBytes": 8670
+        }
+      ]
+    },
+    {
+      "unitId": "marcher",
+      "parentSpecNumber": 41,
+      "parentCardId": "parade_float",
+      "sourcePngSha256": "374f78a8f12c6406c6497da662e2e1e6fbae3214732d0baeb6ab3b04ecb9d924",
+      "variants": [
+        {
+          "widthPx": 192,
+          "heightPx": 192,
+          "assetId": "card.c41.marcher.t192",
+          "relativePath": "img/rivals/v2/thumbs/192/unit-marcher.webp",
+          "sha256": "26d8090cc5ef338d8d8d2ec53b2c446f13156a2b95aa0bf5f0effd7ad63cd273",
+          "encodedBytes": 10056
+        }
+      ]
+    }
+  ]
+}
