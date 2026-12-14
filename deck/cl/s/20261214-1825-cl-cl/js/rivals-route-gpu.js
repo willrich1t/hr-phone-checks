@@ -1,0 +1,11142 @@
+/* ============================================================================
+   HYPE RIVALS: the match renderer, a module of rivals.js (match renderer wave, Painter v1, 2026-12-11).
+   The match board drawn as ONE WebGL scene with PixiJS 8.23.0 instead of about a dozen stacked Canvas 2D layers
+   (owner, 11 Dec 2026; plan docs/specs/2026-12-11-match-renderer/README.md, decisions D1 to D14; the contract this
+   file keeps is docs/specs/2026-12-11-match-renderer/painter-v1.md).
+
+   What is here:
+   - MatchRenderer: which renderer a match gets (D11), as a pure function of the server's switch, what the device can
+     do and a lab override, with the reason code the frame report carries.
+   - Stage: the page's one WebGL canvas and context (D1, D8), its one frame loop (D7: capped at 60, a render only in a
+     frame where something changed, paused while hidden or with nothing on screen) and context loss (D12).
+   - The two Surfaces behind one contract (D3). The board modules keep their logic and their drawing code and ask a
+     Surface for each visible canvas's context: the Canvas Surface answers the canvas's own 2D context (today's board,
+     byte for byte), the GPU Surface answers a Painter. A Painter has the Canvas 2D calls the modules use, records
+     them as a display list per layer and draws the list as batched textured triangles in the scene (D4, D5, D6).
+   The engine itself, PixiJS trimmed to what this file uses and built with no eval, is a file of its own
+   (js/vendor/pixi-8.23.0.min.js, tools/match-renderer/engine), fetched only when a match is given the GPU Surface.
+
+   Painter v1 draws images (every drawImage form, any affine transform, globalAlpha, the bounded composite operations,
+   clips made of rectangles) and solid rectangles. Everything else a 2D context can do is named here too and is
+   "unsupported": it throws in the fixtures (strict) and, at runtime, is skipped and counted for the frame report,
+   never an error log and never a throw (richdog-runtime-forgiving-tests-strict). The ports add the rest.
+
+   Edit it as part of rivals.js: any edit of this file moves its marker, RIVALS_ROUTE_GPU_Vn, here and in
+   ROUTE_MODULES, so a copy of one deploy never runs beside rivals.js from another.
+   ========================================================================== */
+(function(){
+'use strict';
+const modules=globalThis.__HYPE_RIVALS_ROUTE_MODULES__||(globalThis.__HYPE_RIVALS_ROUTE_MODULES__={});
+modules.gpu=function install(app){
+
+/* ---- THE ENGINE ----
+   js/vendor/pixi-8.23.0.min.js publishes HypeRivalsPixi. It is fetched once a page, the first time a match is given
+   the GPU Surface, from the game's own origin (a native shell's documents are its own, so the API origin its bridge
+   names, as the preloader does). A file that does not say this version is not this engine. */
+const ENGINE_VERSION='8.23.0';
+const ENGINE_PATH='/js/vendor/pixi-8.23.0.min.js?v=1';
+const ENGINE_TIMEOUT_MS=20000;
+const ENGINE_RETRY_MS=1500;
+function assetOrigin(){
+  try{
+    const bridge=globalThis.HypeRivalsNativeBridge,kind=String(bridge?.kind||'');
+    if(kind==='ios'||kind==='android'){const o=String(bridge?.apiOrigin||'').trim();if(o)return o.endsWith('/')?o.slice(0,-1):o;}
+  }catch(_){}
+  return String(globalThis.location?.origin||'');
+}
+function engine(){const P=globalThis.HypeRivalsPixi;return P&&P.VERSION===ENGINE_VERSION?P:null;}
+let engineLoad=null;
+/* THE ENGINE WAITS FOR THE OPENING (Integration, 12 Dec 2026, plan section 8's third lever; Foundation's lab rows,
+   lever3-engine-hold-2026-12-12 in the project's files): on slow 4G a first match asked before the stage was up had
+   the engine's bytes on the wire beside its opening's sheets, and at 3x with a 4 s search your hand's performer came
+   0.8 to 1 s later than today's (5.2 against 4.4 s from Play with the engine held). Where the stage's start is given
+   options.hold (rivals.js matchRendererHold: a match's search, then its board's opening) and the link is slow, the
+   engine's download waits for the promise it answers, kept the moment the opening's last file lands. Slow: the page's
+   own downloads of game art measured (linkRate, the picture store's) and the engine's ENGINE_WIRE_BYTES taking more
+   than ENGINE_HOLD_MS at that rate; a link not measured yet, or a faster one, is never held. A download already on its
+   way is never held, and nothing is once the stage is up (it needs no engine). The rate is the store's (linkRate: the
+   page's game art) where it has one; before any art of LINK_MIN_BYTES has come (a cold page's first match: on slow 4G
+   at 3x the lobby's first such file lands 2 to 5 s after Play), the page's own scripts and styles, measured the same
+   way (pageLinkRate). In the lab slow 4G reads about 50 bytes a ms (the engine in 1.5 s) and fast 4G about 360 (0.2 s),
+   so half a second sits well clear of both. The hold is given what decided it ({rate, from}) for the suites and the labs. The suites set the
+   rate (__HR_TEST_LINK_RATE__, bytes a ms) where the test hooks are on; a player's page never reads it. */
+const ENGINE_WIRE_BYTES=75000,ENGINE_HOLD_MS=500;
+function pageLinkRate(){
+  const s=[];
+  try{
+    const origin=String(globalThis.location?.origin||'');
+    for(const e of globalThis.performance.getEntriesByType('resource')){
+      if(!e||typeof e.name!=='string'||!origin||e.name.slice(0,origin.length)!==origin)continue;
+      if(!/^\/(?:js|css)\//.test(e.name.slice(origin.length)))continue;
+      const b=e.encodedBodySize,t0=e.responseStart,t1=e.responseEnd;
+      if(!(e.transferSize>0)||!(b>=LINK_MIN_BYTES)||!(t0>0)||!(t1>t0))continue;
+      s.push([t0,t1,b]);
+    }
+  }catch(_){return 0;}
+  s.sort((a,b)=>a[0]-b[0]);
+  let bytes=0,ms=0,end=-Infinity;
+  for(const [a,b,n] of s){bytes+=n;if(a>=end){ms+=b-a;end=b;}else if(b>end){ms+=b-end;end=b;}}
+  return ms>=LINK_MIN_MS?bytes/ms:0;
+}
+function engineLink(){
+  let r=0,from='none';
+  try{
+    const t=globalThis.__HYPE_RIVALS_TEST_HOOKS__===true?Number(globalThis.__HR_TEST_LINK_RATE__):NaN;
+    if(t>0){r=t;from='test';}
+    else{linkWatch();r=linkRate();if(r>0)from='art';else{r=pageLinkRate();if(r>0)from='page';}}
+  }catch(_){r=0;}
+  if(!(r>0)||!Number.isFinite(r)){r=0;from='none';}
+  return {rate:Math.round(r*10)/10,from,slow:r>0&&ENGINE_WIRE_BYTES/r>ENGINE_HOLD_MS};
+}
+function engineHold(hold){
+  if(typeof hold!=='function')return null;
+  const link=engineLink();
+  if(!link.slow)return null;
+  let p=null;try{p=hold({rate:link.rate,from:link.from});}catch(_){p=null;}
+  return p&&typeof p.then==='function'?Promise.resolve(p).then(()=>{},()=>{}):null;
+}
+/* step: where the stage starts in steps (Stage.start), a function answering a promise of the next idle period the
+   engine may run in. The file is then downloaded first (a preload) and run only in that period, so its evaluation, one
+   long task, never lands while a board is being made; without it the file runs as it arrives. hold: THE ENGINE WAITS
+   FOR THE OPENING (a stepped start only). */
+function loadEngine(step,hold){
+  const ready=engine();
+  if(ready)return Promise.resolve(ready);
+  if(engineLoad)return engineLoad;
+  const src=assetOrigin()+ENGINE_PATH,head=document.head||document.documentElement;
+  const fail=code=>{const e=new Error(code);e.code=code;return e;};
+  /* the bytes, at low priority (asked on Home's idle or at Play, beside whatever that screen still downloads) */
+  const fetched=()=>new Promise((resolve,reject)=>{
+    const l=document.createElement('link');
+    let done=false;
+    const timer=setTimeout(()=>end('engine_timeout'),ENGINE_TIMEOUT_MS);
+    const end=error=>{if(done)return;done=true;clearTimeout(timer);l.onload=l.onerror=null;try{l.remove();}catch(_){}if(error)reject(fail(error));else resolve();};
+    l.onload=()=>end(null);l.onerror=()=>end('engine_load');
+    l.rel='preload';l.as='script';try{l.fetchPriority='low';}catch(_){}l.href=src;
+    head.appendChild(l);
+  });
+  const run=()=>new Promise((resolve,reject)=>{
+    const s=document.createElement('script');
+    let done=false,timer=0;
+    const finish=error=>{
+      if(done)return;done=true;clearTimeout(timer);s.onload=s.onerror=null;
+      const P=engine();
+      if(P){resolve(P);return;}
+      try{s.remove();}catch(_){}
+      reject(fail(error||'engine_generation'));
+    };
+    timer=setTimeout(()=>finish('engine_timeout'),ENGINE_TIMEOUT_MS);
+    s.onload=()=>finish(null);s.onerror=()=>finish('engine_load');
+    s.async=true;try{s.fetchPriority='low';}catch(_){}s.src=src;
+    head.appendChild(s);
+  });
+  const once=typeof step==='function'?()=>{const h=engineHold(hold);return (h?h.then(fetched):fetched()).then(step).then(run);}:run;
+  /* not tried again: a file of another generation, or a stage that found it needs no engine (engine_unneeded) */
+  engineLoad=once().catch(error=>error?.code==='engine_generation'||error?.code==='engine_unneeded'?Promise.reject(error)
+    :new Promise(resolve=>setTimeout(resolve,ENGINE_RETRY_MS)).then(once));
+  engineLoad.catch(()=>{engineLoad=null;});
+  return engineLoad;
+}
+/* The next idle period a step of the stage's start may run in (the first-match journey, Integration 11 Dec): an idle
+   callback (in a browser without one, just after a frame is painted), passed over while busy() says a board is up or
+   being made. A page that never idles still starts: an idle callback is run at the latest after STEP_WAIT_MS, unless
+   busy. While busy it looks again after STEP_BUSY_MS (a timer), not in every idle period or frame of a match, so it is
+   no second loop beside the board's (Integration, 11 Dec). */
+const STEP_WAIT_MS=2000,STEP_BUSY_MS=500;
+/* PIXIJS'S OWN TEST CONTEXT (D8: one WebGL context a page; the card replay thread, 12 Dec 2026). PixiJS 8.23.0 asks the
+   device's limits on a 'webgl' context of its own, made on a canvas of no size off the page (getTestContext, kept in
+   the engine): getMaxTexturesPerBatch loses it after use, but getMaxFragmentPrecision, run from the first GlProgram,
+   makes it again and never lets it go, though its answer is cached and the context is never read again. So a page
+   held two live contexts for its life, which every phone counts and charges (WebKit and Android cap them). While the
+   stage's engine makes its renderer and its programs, each WebGL context made on a canvas off the page with no size
+   is noted (testContextsBegin), and lost once they are built (testContextsEnd); PixiJS makes a new one if it ever
+   asks again. The wrapper is the prototype's only for that stretch, and stays a plain pass-through if something
+   wrapped it after. */
+let TEST_CTX=null;
+function testContextsBegin(){
+  if(TEST_CTX||typeof HTMLCanvasElement==='undefined')return;
+  const proto=HTMLCanvasElement.prototype,real=proto.getContext,seen=[];
+  const st={real,seen,on:true,ours:null};
+  st.ours=function(type,...rest){
+    const ctx=real.call(this,type,...rest);
+    try{if(st.on&&ctx&&/webgl/i.test(String(type))&&!this.isConnected&&!(this.width>0)&&!(this.height>0))seen.push(ctx);}catch(_){}
+    return ctx;
+  };
+  try{proto.getContext=st.ours;TEST_CTX=st;}catch(_){}
+}
+function testContextsEnd(){
+  const st=TEST_CTX;if(!st)return 0;
+  TEST_CTX=null;st.on=false;
+  try{if(HTMLCanvasElement.prototype.getContext===st.ours)HTMLCanvasElement.prototype.getContext=st.real;}catch(_){}
+  let n=0;
+  for(const ctx of st.seen){try{if(!ctx.isContextLost()){ctx.getExtension('WEBGL_lose_context')?.loseContext();n++;}}catch(_){}}
+  st.seen.length=0;
+  return n;
+}
+function idleStep(busy,waitMs=STEP_WAIT_MS){
+  return new Promise(resolve=>{
+    const go=()=>{let b=false;try{b=typeof busy==='function'&&busy()===true;}catch(_){b=false;}if(b)setTimeout(ask,STEP_BUSY_MS);else resolve();};
+    const ask=()=>{
+      try{if(typeof requestIdleCallback==='function'){requestIdleCallback(go,{timeout:waitMs});return;}}catch(_){}
+      requestAnimationFrame(()=>setTimeout(go,0));
+    };
+    ask();
+  });
+}
+
+/* ---- WHICH RENDERER (D11) ----
+   The server's switch is one object on the boot payload, always there, scalars only (an array in configuration merges
+   by index, memory park-board-all-surfaces-config-rollback): match_renderer = {surface:'canvas'|'gpu',
+   why:'off'|'kill'|'test'|'share', webgpu:'<families>', canvas:'<families>'}, the lists comma-separated GPU families
+   as window.HypeRivalsGpu.family names them. The answer is {rend, why}: rend webgl2|webgl1|webgpu|canvas and why
+   off|kill|test|share|family|nogl|software|engine|late|lost|override, both carried into the frame report (late: the
+   match started while the page's stage was still starting, rivals.js's matchSurfaceFor). The server says only off,
+   kill, test or share; any other word, or no switch, is off.
+   Order: a lab override first (a canvas one always; a GPU one only on a loopback host, the lab's, or where the server's
+   switch already gives the GPU Surface, so no player opens the GPU path while the switch is off and no tester outlives
+   a kill: overrideFor); then the server's canvas (off or kill); then a GPU family the server sends to the
+   Canvas Surface; then a family on the WebGPU list where WebGPU exists and this build has a WebGPU renderer (none yet,
+   so never today); then WebGL 2, then WebGL 1, each created with failIfMajorPerformanceCaveat so a phone with no
+   usable GPU gets the Canvas Surface and never a software WebGL ('software', or 'nogl' with no WebGL at all). */
+const REND=Object.freeze(['webgl2','webgl1','webgpu','canvas']);
+const WHY=Object.freeze(['off','kill','test','share','family','nogl','software','engine','late','lost','override']);
+const SERVER_WHY=Object.freeze(['off','kill','test','share']);
+const OVERRIDES=Object.freeze(['canvas','gpu','webgl2','webgl1','webgpu']);
+function familyListed(list,family){
+  const f=String(family||'').trim().toLowerCase();
+  if(!f)return false;
+  for(const entry of String(list||'').split(','))if(entry.trim().toLowerCase()===f)return true;
+  return false;
+}
+/* The server's switch, read strictly. Today's canvases keep the server's kill, and its share for the accounts outside a
+   share (the split's control half, which the readout must tell from the switch being off); anything else is off. */
+function serverPlan(server){
+  const s=server&&typeof server==='object'?server:null;
+  const why=s&&SERVER_WHY.includes(s.why)?s.why:'off';
+  return {gpu:s?.surface==='gpu'&&why!=='kill'&&why!=='off',why:s?.surface==='gpu'?why:(why==='kill'||why==='share'?why:'off'),
+    webgpu:String(s?.webgpu||''),canvas:String(s?.canvas||''),scale:String(s?.scale||''),lighter:String(s?.lighter||''),
+    /* THE CELEBRATIONS' switch: '1' with the GPU Surface (the server sends it only so) */
+    celebrate:s?.surface==='gpu'&&why!=='kill'&&why!=='off'&&s?.celebrate==='1'};
+}
+/* D17 (owner, 11 Dec): the full look at the screen's full density is every phone's, and resolution and quality steps
+   are kept only as a fallback the server's switch names for GPU families that cannot hold a stable 30. Never stepped
+   by frame rate, never changed inside a match. scale: '<family>=<0.5 to 1>,...', the stage's backing store against
+   the screen's density (1 unless the family is listed; a value outside is clamped, an entry that is not a family and a
+   number is ignored). lighter: the families whose board takes the lighter step ('lighter', else ''). */
+const SCALE_MIN=0.5;
+function scaleFor(list,family){
+  const f=String(family||'').trim().toLowerCase();
+  if(!f)return 1;
+  for(const entry of String(list||'').split(',')){
+    const at=entry.indexOf('=');
+    if(at<0||entry.slice(0,at).trim().toLowerCase()!==f)continue;
+    const text=entry.slice(at+1).trim();
+    if(!/^(\d+(\.\d*)?|\.\d+)$/.test(text))continue;
+    return Math.min(1,Math.max(SCALE_MIN,Number(text)));
+  }
+  return 1;
+}
+function stepFor(list,family){return familyListed(list,family)?'lighter':'';}
+/* The override that holds: a canvas one always; a GPU one only on a loopback host (local; the page's own host when
+   not given) or where the server's switch already gives the GPU Surface. Off and kill win everywhere else.
+   A LOOPBACK HOST IS A LAB'S OR A SUITE'S ONLY OVER http: OR https: (the final review, 13 Dec 2026). The iPhone
+   app's own page is capacitor://localhost, every player's (native/hype-rivals/capacitor.config.ts; its view
+   controller pins that host), so by the host alone each of them stood on a lab's page: a GPU override there would
+   have held with the switch off and under the kill switch, the lab's scale too, and the test globals this module
+   reads on a loopback host only would have been read there. So the page's own host is loopback only on a page
+   served over http: or https:. scheme: the page's own when the host is; a host given with none is judged by its
+   name alone (the suites' table of hosts). rivals.js matchRendererLoopback and the park module's loopbackPage say
+   the same. */
+function loopbackScheme(scheme){
+  const s=String(scheme===undefined?globalThis.location?.protocol||'':scheme).toLowerCase();
+  return s==='http:'||s==='https:';
+}
+function loopbackHost(host,scheme){
+  if((host===undefined||scheme!==undefined)&&!loopbackScheme(scheme))return false;
+  const h=String(host===undefined?globalThis.location?.hostname||'':host).toLowerCase();
+  return h==='localhost'||h.endsWith('.localhost')||/^127\.\d+\.\d+\.\d+$/.test(h)||h==='::1'||h==='[::1]';
+}
+function overrideFor(server,override,local){
+  const o=OVERRIDES.includes(override)?override:null;
+  if(!o||o==='canvas')return o;
+  return (local===undefined?loopbackHost():local===true)||serverPlan(server).gpu?o:null;
+}
+/* Decided without asking the device anything: the answer, or null when the device must be asked. */
+function decide(server,override,local){
+  const o=overrideFor(server,override,local);
+  if(o==='canvas')return {rend:'canvas',why:'override',scale:1,step:''};
+  if(o)return null;
+  const plan=serverPlan(server);
+  if(!plan.gpu)return {rend:'canvas',why:plan.why,scale:1,step:''};
+  return null;
+}
+/* The whole decision over what the device answered: caps = {webgl2, webgl1 (each true only for a context made with
+   failIfMajorPerformanceCaveat, or without it under an override), software (a context exists only without the
+   caveat), family, webgpu (navigator.gpu and a WebGPU renderer in this build)}. {rend, why, scale, step}: D17's two
+   only where the switch gives the GPU Surface, the scale only for a GPU renderer. */
+function choose(server,caps,override,local){
+  const early=decide(server,override,local);
+  if(early)return early;
+  const answer=pickRenderer(server,caps,override,local),plan=serverPlan(server),family=caps?.family;
+  return {rend:answer.rend,why:answer.why,scale:plan.gpu&&answer.rend!=='canvas'?scaleFor(plan.scale,family):1,
+    step:plan.gpu?stepFor(plan.lighter,family):''};
+}
+function pickRenderer(server,caps,override,local){
+  const c=caps||{},o=overrideFor(server,override,local);
+  if(o){
+    if(o==='webgpu'&&c.webgpu)return {rend:'webgpu',why:'override'};
+    if(o!=='webgl1'&&c.webgl2)return {rend:'webgl2',why:'override'};
+    if(c.webgl1)return {rend:'webgl1',why:'override'};
+    return {rend:'canvas',why:'nogl'};
+  }
+  const plan=serverPlan(server);
+  if(familyListed(plan.canvas,c.family))return {rend:'canvas',why:'family'};
+  if(c.webgpu&&familyListed(plan.webgpu,c.family))return {rend:'webgpu',why:plan.why};
+  if(c.webgl2)return {rend:'webgl2',why:plan.why};
+  if(c.webgl1)return {rend:'webgl1',why:plan.why};
+  return {rend:'canvas',why:c.software?'software':'nogl'};
+}
+/* The lab's override: ?renderer=<canvas|gpu|webgl2|webgl1|webgpu> on the page, or hr_renderer in localStorage. A GPU
+   one holds only where overrideFor lets it. */
+function labOverride(){
+  try{const v=new URLSearchParams(globalThis.location?.search||'').get('renderer');if(OVERRIDES.includes(v))return v;}catch(_){}
+  try{const v=globalThis.localStorage?.getItem('hr_renderer');if(OVERRIDES.includes(v))return v;}catch(_){}
+  return null;
+}
+/* The lab's scale for D17's phone round (100, 95, 90, 85, 75 compared blind): ?renderer_scale=<0.5 to 1> on the page
+   or hr_renderer_scale in localStorage, on a loopback host only (local; the page's own host when not given). */
+function labScale(local){
+  if(!(local===undefined?loopbackHost():local===true))return null;
+  let v=null;
+  try{v=new URLSearchParams(globalThis.location?.search||'').get('renderer_scale');}catch(_){}
+  if(v===null)try{v=globalThis.localStorage?.getItem('hr_renderer_scale');}catch(_){}
+  const text=String(v===null?'':v).trim();
+  if(!/^(\d+(\.\d*)?|\.\d+)$/.test(text))return null;
+  return Math.min(1,Math.max(SCALE_MIN,Number(text)));
+}
+function rendererString(gl){
+  try{const ext=gl.getExtension('WEBGL_debug_renderer_info');return String(gl.getParameter(ext?ext.UNMASKED_RENDERER_WEBGL:gl.RENDERER)||'');}
+  catch(_){return '';}
+}
+/* GPU family names are the capability report's (window.HypeRivalsGpu.family), so the server's lists and the frame
+   report speak one language; without it every GPU is 'other', which no list names. */
+function familyOf(renderer){
+  try{const f=globalThis.HypeRivalsGpu?.family;if(typeof f==='function'){const v=f(renderer);if(typeof v==='string'&&v)return v;}}catch(_){}
+  return 'other';
+}
+const MatchRenderer=Object.freeze({REND,WHY,OVERRIDES,decide,choose,overrideFor,loopbackHost,familyListed,scaleFor,stepFor,
+  labOverride,labScale,familyOf,prefetch,fits,hold});
+
+/* ---- COLOURS ----
+   A CSS colour as the 2D context would read it, premultiplied into four bytes (r, g, b, a in that order in memory).
+   The browser parses it (a scratch context's fillStyle normalises any CSS colour to #rrggbb or rgba(...)), once per
+   distinct string. A string the context refuses leaves the style as it was, as on a canvas. */
+let SCRATCH_X=null;
+function scratch(){
+  if(!SCRATCH_X){const c=document.createElement('canvas');c.width=c.height=1;SCRATCH_X=c.getContext('2d');}
+  return SCRATCH_X;
+}
+const COLOURS=new Map();
+const COLOUR_CACHE_MAX=1024;
+/* The colour the page shows behind the stage canvas, where no layer draws: today's canvases are transparent and show
+   it there, and the stage's canvas is opaque (D1), so it clears to it. The background colours from the root up, nearest
+   first, laid over each other until one is opaque, over the browser's white (a background image is not read: the
+   game's screens put an opaque colour behind the board). Placement fault, 11 Dec: the stage cleared black in the one
+   row of device pixels above the ground, where today's board shows the screen's colour. */
+function backdropOf(root){
+  let r=0,g=0,b=0,a=0;
+  try{
+    for(let e=root;e&&e.nodeType===1&&a<0.998;e=e.parentElement){
+      const c=parseColour(getComputedStyle(e).backgroundColor);
+      if(!c||!(c.a>0))continue;
+      const k=(1-a)*Math.min(1,c.a);r+=k*c.r;g+=k*c.g;b+=k*c.b;a+=k;
+    }
+  }catch(_){}
+  const k=1-a;
+  return (Math.round(r+k*255)<<16)|(Math.round(g+k*255)<<8)|Math.round(b+k*255);
+}
+function parseColour(value){
+  const key=String(value);
+  let hit=COLOURS.get(key);
+  if(hit)return hit;
+  const x=scratch();
+  x.fillStyle='#000001';x.fillStyle=key;
+  const norm=x.fillStyle;
+  if(norm==='#000001'&&key.trim().toLowerCase()!=='#000001'){
+    x.fillStyle='#000002';x.fillStyle=key;
+    if(x.fillStyle==='#000002')return null;
+  }
+  let r=0,g=0,b=0,a=1;
+  if(norm[0]==='#'){r=parseInt(norm.slice(1,3),16);g=parseInt(norm.slice(3,5),16);b=parseInt(norm.slice(5,7),16);}
+  else{const m=/rgba?\(([^)]*)\)/.exec(norm);if(m){const p=m[1].split(',').map(Number);r=p[0]|0;g=p[1]|0;b=p[2]|0;a=p.length>3?+p[3]:1;}}
+  /* the browser holds such a colour's alpha as a byte (0.0802 is 20 of 255) and serialises it rounded to two or three
+     decimals (0.08): premultiplying by the decimals puts a channel up to half a level off in every draw, which a
+     dozen translucent 'lighter' draws on one pixel add up (6 levels on the green of the flowers' rays) */
+  a=Math.round(a*255)/255;
+  hit={norm,r,g,b,a};
+  if(COLOURS.size>=COLOUR_CACHE_MAX)COLOURS.delete(COLOURS.keys().next().value);
+  COLOURS.set(key,hit);
+  return hit;
+}
+/* premultiplied bytes as one little-endian uint32: r | g<<8 | b<<16 | a<<24 */
+function packPremultiplied(c,alpha){
+  const A=Math.max(0,Math.min(1,c.a*alpha));
+  const r=Math.round(c.r*A),g=Math.round(c.g*A),b=Math.round(c.b*A),a=Math.round(255*A);
+  return (r|(g<<8)|(b<<16)|(a<<24))>>>0;
+}
+function packAlpha(alpha){const a=Math.round(255*Math.max(0,Math.min(1,alpha)));return (a|(a<<8)|(a<<16)|(a<<24))>>>0;}
+
+/* ---- OFF-SCREEN CANVASES (D4) ----
+   A canvas the GPU Surface makes (Surface.offscreen) carries a version that every drawing call on its 2D context, and
+   every resize, moves; its texture is uploaded again only when the version it was uploaded at is not the current one.
+   A canvas made any other way has no version: strict, drawing it on a layer is unsupported (the ports make their
+   canvases through the Surface); at runtime it is uploaded again once in every frame that draws it. */
+const OFFSCREEN_VERSION=new WeakMap();
+const MUTATORS=['clearRect','fillRect','strokeRect','fill','stroke','drawImage','putImageData','fillText','strokeText','reset','drawFocusIfNeeded'];
+/* A PICTURE PAINTED AGAIN BEFORE IT WAS SHOWN (part b's over step, 12 Dec 2026). A 2D canvas copies a picture's
+   pixels at the drawImage; a layer keeps the picture and the scene uploads it when the layer is next built, at the
+   version it has by then, one texture a canvas. So a Surface canvas painted again while a layer's list still draws
+   its earlier pixels would show the later ones there: in the same frame (a scratch canvas used twice), or in a list
+   that stays on screen while another draws the canvas anew. The net, for a layer that asks for it (its context's
+   `keep`: the effects' canvases, whose engine draws many small scratch pictures a frame): each Surface canvas such a
+   layer draws remembers the lists that draw its pixels of the moment (noteDrawn, at the draw), and the first change
+   to it after that (bumpVersion, before the change is made, a new size too) hands those lists a copy of the pixels
+   they drew (keepDrawn; stats.kept counts the copies). The effects engine's scratch canvases go by the frame so
+   that it never happens (rivals-route-fx.js viaCpu), and the suites hold the count at 0 where they play the effects.
+   No other layer asks: the board's own layers paint a kept picture again and record their list again in the same
+   task (the baked stills, the crew links' sheet), where a copy would be the picture's whole size spent on nothing
+   (a baked still at 2x: 5 MB), and a kept picture let go is one no list draws any more. */
+function bumpVersion(canvas){
+  const v=OFFSCREEN_VERSION.get(canvas)||0,r=canvas.__hrDrawn;
+  if(r)keepDrawn(canvas,r,v);
+  OFFSCREEN_VERSION.set(canvas,v+1);
+}
+function drawnLive(r,v){const L=r.L;return r.v===v&&L.list===r.list&&L.n>0&&!L.surface.disposed;}
+function noteDrawn(canvas,L){
+  const v=OFFSCREEN_VERSION.get(canvas);
+  if(v===undefined)return;
+  let r=canvas.__hrDrawn;
+  if(r&&r.L===L){
+    if(r.list===L.list&&r.v===v)return;
+    /* (this layer's own record, of a list or of pixels that are gone: it is the new one; the others' behind it are
+       kept only while they still draw these pixels) */
+    r.list=L.list;r.v=v;
+    for(let p=r;p.next;){if(drawnLive(p.next,v))p=p.next;else p.next=p.next.next;}
+    return;
+  }
+  let keep=null;
+  for(;r;r=r.next)if(r.L!==L&&drawnLive(r,v))keep={L:r.L,list:r.list,v,next:keep};
+  canvas.__hrDrawn={L,list:L.list,v,next:keep};
+}
+function keepDrawn(canvas,r,v){
+  canvas.__hrDrawn=null;
+  let copy=null;
+  for(;r;r=r.next){
+    if(!drawnLive(r,v))continue;
+    const L=r.L;
+    if(!copy){
+      try{
+        copy=versionedCanvas(canvas.width,canvas.height);
+        copy.getContext('2d',IN_MEMORY.has(canvas)?{willReadFrequently:true}:undefined).drawImage(canvas,0,0);
+      }catch(error){L.stage._fault(error);return;}
+      L.stage.stats.kept++;
+    }
+    for(let i=0;i<L.n;i++)if(L.srcs[i]===canvas)L.srcs[i]=copy;
+    L.changed=true;L.stage.invalidate();
+  }
+}
+function versionedCanvas(w,h){
+  const c=document.createElement('canvas');
+  c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));
+  OFFSCREEN_VERSION.set(c,1);
+  /* (the lists that draw its pixels of the moment: noteDrawn) */
+  c.__hrDrawn=null;
+  const proto=HTMLCanvasElement.prototype,wd=Object.getOwnPropertyDescriptor(proto,'width'),hd=Object.getOwnPropertyDescriptor(proto,'height');
+  /* (the version moves before the size is set, while the canvas still holds what a list may draw: bumpVersion) */
+  Object.defineProperty(c,'width',{configurable:true,get(){return wd.get.call(this);},set(v){bumpVersion(this);wd.set.call(this,v);}});
+  Object.defineProperty(c,'height',{configurable:true,get(){return hd.get.call(this);},set(v){bumpVersion(this);hd.set.call(this,v);}});
+  const getContext=proto.getContext;
+  let asked=false;
+  c.getContext=function(type,attrs){
+    /* asked for first with willReadFrequently, the browser keeps its pixels in memory (the smaller copy, below) */
+    if(!asked){asked=true;if(type==='2d'&&attrs&&attrs.willReadFrequently===true)IN_MEMORY.add(c);}
+    const ctx=getContext.call(this,type,attrs);
+    if(ctx&&type==='2d'&&!ctx.__hrVersioned){
+      ctx.__hrVersioned=true;
+      for(const name of MUTATORS){
+        const fn=ctx[name];
+        if(typeof fn!=='function')continue;
+        ctx[name]=function(){bumpVersion(c);return fn.apply(this,arguments);};
+      }
+    }
+    return ctx;
+  };
+  return c;
+}
+
+/* ---- THE CANVAS SURFACE ----
+   Today's board, byte for byte: the module's own canvas answers its own 2D context. */
+const CanvasSurface=Object.freeze({
+  kind:'canvas',
+  context(canvas,attrs){return canvas.getContext('2d',attrs);},
+  offscreen(w,h){const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c;},
+  band(){return null;},
+  /* (no deck: today's canvases stand where they stand) */
+  deckPath(){return '';},
+  deck(){return '';},
+  deckInfo(){return null;},
+  /* no picture store on today's canvases: the module keeps its own decoded pictures, as it does today */
+  sheet(){return null;},
+  /* (nor a measured link: a module reading it on today's canvases does as it did before one was measured) */
+  linkRate(){return 0;},
+  /* (nor files kept for a board: nothing of the store is drawn here) */
+  keep(){},
+  /* (nor D10's frame copies: the module draws its own pictures) */
+  frameCopies(){return null;},
+  frameCopy(){return null;},
+  /* a module animates its own canvases on today's board, so there is nothing more to move */
+  animate(){return null;},
+  release(){},
+  /* (nor pictures held by parts: a 2D canvas draws from the module's own picture) */
+  byParts(){},
+  dispose(){},
+  can(){return true;},
+});
+
+/* ---- THE PAINTER (D4) ----
+   One per visible canvas of a module under the GPU Surface. The module's canvas element stays in the page as it was
+   (its place, its size by style, its visibility and stacking are what the scene reads), but it never gets a context
+   of its own: its width and height become the layer's, and getContext('2d') answers this Painter.
+   A layer is redrawn whole (D4): a clearRect that covers the whole canvas, or a resize, starts a new display list,
+   and every call after it appends to the list. A list that nothing appended to since the last render is drawn again
+   as it was, so a layer that did not change costs no recording (D6). A clear of part of a layer is unsupported. */
+const OP_STRIDE=25;
+/* one op: 0 kind, 1 source index, 2-7 transform a b c d e f, 8-11 dest x y w h, 12-15 source x y w h, 16 alpha,
+   17 colour (packed premultiplied), 18 composite, 19 flags (bit 0 smoothing, bits 1-2 smoothing quality; from bit 3 up,
+   a picture draw's history, Levels.drawn), 20 clip
+   index (into clips, -1 none), 21-24 bounds x0 y0 x1 y1 in layer pixels */
+const K_IMAGE=1,K_FILL=2,K_SHAPE=3,K_TEXT=4;
+/* What the vector side keeps of an op beside the 25 numbers above (xo, XS numbers an op): 0 its path's first point
+   in the layer's points, 1 how many, 2 its first subpath, 3 how many, 4 the fill rule, 5 1 for a stroke, 6 line width,
+   7 cap, 8 join, 9 miter limit, 10 its first dash, 11 how many, 12 the dash offset, 13 1 when the escape hatch draws
+   it, 14 1 when its paint is a gradient the scene draws. For such ops 2-7 is the transform of the draw call. */
+const XS=18;
+/* the grid a canvas of the escape hatch starts on, in layer pixels (see Layer._hatch) */
+const HATCH_GRID=16;
+/* The programs a batch can ask for: a draw opts into a variant, and the plain picture path pays for none of them. */
+const V_PLAIN=0,V_MASK=1,V_SOLID=2,V_GRAD=3,V_EDGESUM=4,V_NOCLIP=5;
+/* Composite operations. The bounded ones (the first six) draw only where their source is, so a quad carries them
+   with a blend state. The unbounded ones (source-in, source-out, destination-in, destination-atop, copy) change the
+   whole layer inside the clip and the blend modes beyond Porter-Duff (multiply, screen, saturation...) have no blend
+   state: a layer that uses one is drawn whole by the browser's own 2D context (Layer.exotic). */
+const ALL_COMPOSITES=new Set(['source-over','lighter','destination-out','source-atop','destination-over','xor','source-in','source-out',
+  'destination-in','destination-atop','copy','multiply','screen','overlay','darken','lighten','color-dodge','color-burn','hard-light',
+  'soft-light','difference','exclusion','hue','saturation','color','luminosity']);
+const COMPOSITE_NAMES=[...ALL_COMPOSITES];
+const COMPOSITES=Object.freeze(Object.fromEntries(COMPOSITE_NAMES.map((name,i)=>[name,i])));
+const BLEND_MODES=['normal','add','erase','hr-source-atop','hr-destination-over','hr-xor'];
+const BLENDED=BLEND_MODES.length;
+/* (destination-out: the one of them that can only take away) */
+const COMP_OUT=COMPOSITES['destination-out'];
+const COMP_LIGHTER=COMPOSITES['lighter'];
+/* What this Painter draws, for GpuSurface.can(name): the names its unsupported count uses (stroke, fillText,
+   fill(path), clip(path), clearRect(part)...) and the composite operations it carries. A board module asks before it
+   moves a layer into the scene, so a layer whose calls the Painter cannot draw stays on today's canvases and the
+   stacking holds. A port that teaches the Painter a kind adds its name here in the same change. Painter v2 draws
+   paths, strokes, dashes, clips of any shape, gradients, text, shadows, filters, patterns and every composite
+   operation (the last five through the browser's own 2D context, see PAINTER v2: VECTORS); what it still cannot is
+   read pixels back (getImageData), put them (putImageData), hit-test a path, or use a Path2D it never saw made. */
+const PAINTER_DRAWS=new Set(['drawImage','fillRect','fill(rect)','clip(rect)','clearRect(all)','clearRect(part)','fill','fill(path)',
+  'fill(Path2D)','stroke','strokeRect','clip','clip(path)','clip(rects)','clip(Path2D)','setLineDash','gradient','pattern','fillText',
+  'strokeText','measureText','shadow','filter',...COMPOSITE_NAMES]);
+const QUALITY=Object.freeze({low:0,medium:1,high:2});
+const QUALITY_NAMES=['low','medium','high'];
+const CLIP_MAX=16;
+
+const BLACK=Object.freeze({norm:'#000000',r:0,g:0,b:0,a:1});
+function newState(){
+  return {a:1,b:0,c:0,d:1,e:0,f:0,alpha:1,op:'source-over',smooth:true,quality:'low',
+    fill:'#000000',fillC:BLACK,fillG:null,stroke:'#000000',strokeC:BLACK,strokeG:null,lineWidth:1,lineCap:'butt',lineJoin:'miter',miterLimit:10,dash:[],dashOffset:0,
+    shadowBlur:0,shadowColor:'rgba(0, 0, 0, 0)',shadowOffsetX:0,shadowOffsetY:0,font:'10px sans-serif',textAlign:'start',
+    textBaseline:'alphabetic',direction:'inherit',filter:'none',clip:null};
+}
+/* Every field of a state (newState's), one by one. A dash list is never changed in place (setLineDash makes a new one
+   and getLineDash answers a copy), so a saved state shares it. */
+function copyState(to,from){
+  to.a=from.a;to.b=from.b;to.c=from.c;to.d=from.d;to.e=from.e;to.f=from.f;to.alpha=from.alpha;to.op=from.op;to.smooth=from.smooth;
+  to.quality=from.quality;to.fill=from.fill;to.fillC=from.fillC;to.fillG=from.fillG;to.stroke=from.stroke;to.strokeC=from.strokeC;
+  to.strokeG=from.strokeG;to.lineWidth=from.lineWidth;to.lineCap=from.lineCap;to.lineJoin=from.lineJoin;to.miterLimit=from.miterLimit;
+  to.dash=from.dash;to.dashOffset=from.dashOffset;to.shadowBlur=from.shadowBlur;to.shadowColor=from.shadowColor;
+  to.shadowOffsetX=from.shadowOffsetX;to.shadowOffsetY=from.shadowOffsetY;to.font=from.font;to.textAlign=from.textAlign;
+  to.textBaseline=from.textBaseline;to.direction=from.direction;to.filter=from.filter;to.clip=from.clip;
+  return to;
+}
+/* what a clearRect of part of a layer is drawn with: everything out, inside the clip of the moment */
+const CLEAR_ST={alpha:1,op:'destination-out',smooth:true,quality:'low',clip:null};
+const IDENTITY=Object.freeze({a:1,b:0,c:0,d:1,e:0,f:0});
+const HATCH_M={a:1,b:0,c:0,d:1,e:0,f:0};
+
+/* Sutherland-Hodgman against one edge of a convex polygon. Vertices are runs of S numbers in a Float64Array, x and y
+   first; the rest (picture and edge coordinates) are interpolated with them. */
+function clipEdge(src,n,dst,ax,ay,bx,by,S){
+  let m=0;
+  const ex=bx-ax,ey=by-ay;
+  for(let i=0;i<n;i++){
+    const j=(i+1)%n,pi=i*S,pj=j*S;
+    const si=ex*(src[pi+1]-ay)-ey*(src[pi]-ax),sj=ex*(src[pj+1]-ay)-ey*(src[pj]-ax);
+    const inI=si>=0,inJ=sj>=0;
+    if(inI){for(let q=0;q<S;q++)dst[m*S+q]=src[pi+q];m++;}
+    if(inI!==inJ){
+      const t=si/(si-sj);
+      for(let q=0;q<S;q++)dst[m*S+q]=src[pi+q]+(src[pj+q]-src[pi+q])*t;
+      m++;
+    }
+  }
+  return m;
+}
+/* A clip polygon is convex, its vertices clockwise in screen terms (y down), so the inside of edge a->b is where the
+   cross product is non-negative. A polygon given the other way round is reversed when it is made. */
+function makeClip(points){
+  let n=points.length>>1;
+  let area=0;
+  for(let i=0;i<n;i++){const j=(i+1)%n;area+=points[2*i]*points[2*j+1]-points[2*j]*points[2*i+1];}
+  const poly=new Float64Array(2*n);
+  if(area<0){for(let i=0;i<n;i++){poly[2*i]=points[2*(n-1-i)];poly[2*i+1]=points[2*(n-1-i)+1];}}
+  else poly.set(points.slice(0,2*n));
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+  for(let i=0;i<n;i++){const x=poly[2*i],y=poly[2*i+1];if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}
+  const axis=n===4&&((poly[1]===poly[3]&&poly[2]===poly[4]&&poly[5]===poly[7]&&poly[6]===poly[0])
+    ||(poly[0]===poly[2]&&poly[3]===poly[5]&&poly[4]===poly[6]&&poly[7]===poly[1]));
+  return {poly,n,x0,y0,x1,y1,axis,frame:n===4?clipFrame(poly):null};
+}
+/* The frame of a parallelogram clip: its corner O, the inward unit normals of its two pairs of edges, its width and
+   height across them and their slopes. Null for any other polygon (its edges are cut exactly, not softened). */
+function clipFrame(p){
+  const Ax=p[2]-p[0],Ay=p[3]-p[1],Bx=p[6]-p[0],By=p[7]-p[1];
+  const Cx=p[4]-p[6],Cy=p[5]-p[7],Dx=p[4]-p[2],Dy=p[5]-p[3];
+  const la=Math.hypot(Ax,Ay),lb=Math.hypot(Bx,By);
+  if(!(la>0&&lb>0))return null;
+  if(Math.abs(Ax-Cx)>1e-6*la||Math.abs(Ay-Cy)>1e-6*la||Math.abs(Bx-Dx)>1e-6*lb||Math.abs(By-Dy)>1e-6*lb)return null;
+  /* n_s is across the edges along B (through O and through O + A), n_t across the edges along A */
+  let nsx=-By/lb,nsy=Bx/lb;if(nsx*Ax+nsy*Ay<0){nsx=-nsx;nsy=-nsy;}
+  let ntx=-Ay/la,nty=Ax/la;if(ntx*Bx+nty*By<0){ntx=-ntx;nty=-nty;}
+  const w=nsx*Ax+nsy*Ay,h=ntx*Bx+nty*By;
+  if(!(w>0&&h>0))return null;
+  return {ox:p[0],oy:p[1],nsx,nsy,ntx,nty,w,h,slopes:packSlopes(Bx,By,Ax,Ay)};
+}
+const CLIP_A=new Float64Array(4*(CLIP_MAX+8)),CLIP_B=new Float64Array(4*(CLIP_MAX+8));
+function intersectClips(outer,inner){
+  if(!outer)return inner;
+  if(outer.axis&&inner.axis){
+    const x0=Math.max(outer.x0,inner.x0),y0=Math.max(outer.y0,inner.y0),x1=Math.min(outer.x1,inner.x1),y1=Math.min(outer.y1,inner.y1);
+    return makeClip(x1>x0&&y1>y0?[x0,y0,x1,y0,x1,y1,x0,y1]:[0,0,0,0,0,0]);
+  }
+  let src=CLIP_A,dst=CLIP_B,n=inner.n;
+  for(let i=0;i<n;i++){src[4*i]=inner.poly[2*i];src[4*i+1]=inner.poly[2*i+1];}
+  for(let k=0;k<outer.n&&n>0;k++){
+    const j=(k+1)%outer.n;
+    n=clipEdge(src,n,dst,outer.poly[2*k],outer.poly[2*k+1],outer.poly[2*j],outer.poly[2*j+1],4);
+    const t=src;src=dst;dst=t;
+  }
+  const pts=[];for(let i=0;i<Math.min(n,CLIP_MAX);i++)pts.push(src[4*i],src[4*i+1]);
+  return makeClip(pts.length>=6?pts:[0,0,0,0,0,0]);
+}
+
+/* Does this browser's own drawImage filter across the edge of a source rectangle into the rest of the picture (as the
+   canvas specification asks, and Chromium does), or keep to the rectangle? Asked once a page, of a 2 by 1 picture
+   whose left half is drawn four times wider: the last pixel of a filtering that crosses the edge is part white. The
+   read waits for everything queued for the GPU (a canvas on the CPU would answer for the CPU's drawing, not the
+   board's, D16), so a stepped start asks it in an idle period of its own before any board. */
+let SOURCE_BLEEDS=null;
+function sourceBleeds(){
+  if(SOURCE_BLEEDS!==null)return SOURCE_BLEEDS;
+  SOURCE_BLEEDS=true;
+  try{
+    const src=document.createElement('canvas');src.width=2;src.height=1;
+    const s=src.getContext('2d');s.fillStyle='#000';s.fillRect(0,0,1,1);s.fillStyle='#fff';s.fillRect(1,0,1,1);
+    const dst=document.createElement('canvas');dst.width=4;dst.height=1;
+    const d=dst.getContext('2d');d.imageSmoothingEnabled=true;d.drawImage(src,0,0,1,1,0,0,4,1);
+    SOURCE_BLEEDS=d.getImageData(3,0,1,1).data[0]>16;
+  }catch(_){}
+  return SOURCE_BLEEDS;
+}
+/* The answer kept for this device (its browser's version and its GPU), so a page load after the first asks no read at
+   all: Measurement's trace (11 Dec) found the read one idle task of a second on Home in the cloud lab, which pays there
+   for every queued draw of the page; a phone drains as it goes, but a sync a page load is still one too many. What is
+   kept is the answer and a 32-bit hash of what it was asked of (the user agent and the GPU's name), never the names
+   themselves, so no GPU's full name is kept on the device either (the privacy page says the report sends its family
+   only). A new browser version or another GPU asks again. */
+const BLEEDS_KEY='hr_canvas_bleeds';
+function askedOf(text){
+  let h=0x811c9dc5;
+  for(let i=0;i<text.length;i++){h^=text.charCodeAt(i);h=Math.imul(h,0x01000193);}
+  return (h>>>0).toString(16).padStart(8,'0');
+}
+function deviceBleeds(gl){
+  if(SOURCE_BLEEDS!==null)return SOURCE_BLEEDS;
+  const of=askedOf(String(globalThis.navigator?.userAgent||'')+'|'+rendererString(gl));
+  try{const kept=JSON.parse(globalThis.localStorage?.getItem(BLEEDS_KEY)||'null');
+    if(kept&&kept.of===of&&typeof kept.bleeds==='boolean'){SOURCE_BLEEDS=kept.bleeds;return SOURCE_BLEEDS;}}catch(_){}
+  const bleeds=sourceBleeds();
+  try{globalThis.localStorage?.setItem(BLEEDS_KEY,JSON.stringify({of,bleeds}));}catch(_){}
+  return bleeds;
+}
+/* THE GPU'S CORNER GRID, MEASURED (13 Dec 2026; A DRAW CUT AS THE GPU READS IT WHOLE needs it). A GPU puts a
+   triangle's corners on a grid of its own before it fills it, and what a context says of that grid (SUBPIXEL_BITS)
+   is a least, not the grid: the cloud's WebKit says a sixteenth of a pixel and reads a corner moved a thousandth
+   of one otherwise, and the cloud's Chromium says a sixteenth and has one, a tie put on the even side. So the grid
+   is measured, once a device, on the stage's own context before the engine has it (D8: no second context): one
+   draw of GRID_N quads a way into a target of its own and one read. A quad's near edge is a part of a pixel
+   further in than the last one's (a 2048th, from GRID_LEAD of them before a whole pixel), and it carries a number
+   that runs from 0 at that edge to 1 at its far one; a pixel inside shows that number's fine part (times 256,
+   the whole part left out), which moves 2.5 levels of 255 for each 2048th the GPU moves the edge and stays where
+   the GPU does not. gridRead reads where it moved: nearly everywhere (a 512th or finer, or no grid at all for
+   what a vertex carries) is GRID_FINE, and a draw is then cut where it lies; only at the middles between the
+   points of a sixteenth, a 32nd, a 64th, a 128th or a 256th (a middle itself may fall either way) is that grid,
+   both ways across and down alike; anything else (a GPU that rounds down, one whose answers waver, a fragment
+   program without full precision) is 0, and the cells rule is then off on that device (Stage._packWant). The
+   answer is kept as deviceBleeds keeps its own: with a 32-bit hash of the browser's version and the GPU's name, so
+   a later page asks nothing. A context lost while asked keeps nothing, and that page lays its layers whole. */
+const GRID_KEY='hr_gpu_grid',GRID_ASK=1,GRID_FINE=4096,GRID_N=145,GRID_LEAD=6,GRID_W=256,GRID_H=128;
+let GPU_GRID=null;
+/* (a number put on a grid of G parts of a pixel as the lab's GPU puts it: to the nearest, a tie to the even) */
+function gridPut(x,G){const t=x*G,r=Math.round(t);return (r-t===0.5&&(r&1)===1?r-1:r)/G;}
+/* (where sample j of a way is read in the target: 0 across, in cells 16 wide and 4 high, five to a row; 1 down, in
+   cells 4 wide and 16 high, 29 to a row, right of the others) */
+function gridAt(way,j){return way===0?4*Math.floor(j/5)*GRID_W+16*(j%5)+2:(16*Math.floor(j/29)+2)*GRID_W+96+4*(j%29);}
+function gridRead(px){
+  const N=GRID_N,S=new Uint8Array(N+1);
+  let grid=-1;
+  for(let way=0;way<2;way++){
+    let prev=0,steps=0,last=0,most=0;
+    for(let j=0;j<N;j++){
+      const a=4*gridAt(way,j);
+      if(px[a+3]!==255)return 0;
+      const r=px[a],d=Math.abs(r-prev),step=j>0&&Math.min(d,255-d)>=2;
+      S[j]=step?1:0;prev=r;
+      if(step){steps++;if(j-last>most)most=j-last;last=j;}
+    }
+    if(N-1-last>most)most=N-1-last;
+    let g=0;
+    if(steps>0&&most<=5)g=GRID_FINE;
+    else for(let c=16;c<=256&&g===0;c*=2){
+      const half=1024/c,period=2*half;
+      let ties=0,fits=true;
+      for(let t=GRID_LEAD+half-period*Math.floor((GRID_LEAD+half)/period);t<N-1&&fits;t+=period){
+        if(t<1)continue;
+        if(S[t]+S[t+1]!==1)fits=false;
+        ties++;
+      }
+      if(fits&&ties>0&&ties===steps)g=c;
+    }
+    if(g===0||grid>=0&&g!==grid)return 0;
+    grid=g;
+  }
+  return grid;
+}
+/* (the question itself, on a context nothing else is using: null where it could not be asked, a lost context) */
+function gridAsk(gl){
+  const W=GRID_W,H=GRID_H,N=GRID_N;
+  let vs=null,fs=null,prog=null,buf=null,tex=null,fb=null,vao=null,px=null,grid=0,view=null,dither=false;
+  try{
+    view=gl.getParameter(gl.VIEWPORT);dither=gl.isEnabled(gl.DITHER);
+    const shader=(type,text)=>{const s=gl.createShader(type);gl.shaderSource(s,text);gl.compileShader(s);return s;};
+    vs=shader(gl.VERTEX_SHADER,'attribute vec3 p;varying highp float v;void main(){v=p.z;gl_Position=vec4(p.x/'+(W/2)+'.0-1.0,p.y/'+(H/2)+'.0-1.0,0.0,1.0);}');
+    fs=shader(gl.FRAGMENT_SHADER,'precision highp float;varying highp float v;void main(){gl_FragColor=vec4(fract(v*256.0),fract(v*16.0),v,1.0);}');
+    prog=gl.createProgram();gl.attachShader(prog,vs);gl.attachShader(prog,fs);gl.bindAttribLocation(prog,0,'p');gl.linkProgram(prog);
+    if(gl.getProgramParameter(prog,gl.LINK_STATUS)){
+      const V=new Float32Array(2*N*18);
+      let n=0;
+      const put=(x,y,v)=>{V[n++]=x;V[n++]=y;V[n++]=v;};
+      for(let way=0;way<2;way++)for(let j=0;j<N;j++){
+        const d=1+(j-GRID_LEAD)/2048;
+        if(way===0){
+          const x0=16*(j%5),y0=4*Math.floor(j/5),L=x0+d,R=x0+12,B=y0+2;
+          put(L,y0,0);put(R,y0,1);put(R,B,1);put(L,y0,0);put(R,B,1);put(L,B,0);
+        }else{
+          const x0=96+4*(j%29),y0=16*Math.floor(j/29),T=y0+d,R=x0+2,B=y0+12;
+          put(x0,T,0);put(R,T,0);put(R,B,1);put(x0,T,0);put(R,B,1);put(x0,B,1);
+        }
+      }
+      tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,W,H,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+      fb=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,fb);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);
+      if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE){
+        if(typeof gl.createVertexArray==='function'){vao=gl.createVertexArray();gl.bindVertexArray(vao);}
+        gl.disable(gl.DITHER);
+        gl.viewport(0,0,W,H);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.useProgram(prog);
+        buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,V,gl.STATIC_DRAW);
+        gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
+        gl.drawArrays(gl.TRIANGLES,0,n/3);
+        px=new Uint8Array(4*W*H);
+        gl.readPixels(0,0,W,H,gl.RGBA,gl.UNSIGNED_BYTE,px);
+        grid=gridRead(px);
+      }
+    }
+  }catch(_){grid=0;}
+  /* the context as it was found: nothing bound, nothing of this left on it */
+  try{
+    gl.disableVertexAttribArray(0);
+    gl.bindBuffer(gl.ARRAY_BUFFER,null);gl.useProgram(null);
+    if(vao){gl.bindVertexArray(null);gl.deleteVertexArray(vao);}
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_2D,null);
+    if(dither)gl.enable(gl.DITHER);
+    if(view)gl.viewport(view[0],view[1],view[2],view[3]);
+    if(buf)gl.deleteBuffer(buf);if(fb)gl.deleteFramebuffer(fb);if(tex)gl.deleteTexture(tex);
+    if(prog)gl.deleteProgram(prog);if(vs)gl.deleteShader(vs);if(fs)gl.deleteShader(fs);
+  }catch(_){}
+  try{if(gl.isContextLost())return null;}catch(_){return null;}
+  return grid;
+}
+function gridOf(gl){return askedOf(String(globalThis.navigator?.userAgent||'')+'|'+rendererString(gl)+'|grid'+GRID_ASK);}
+/* (the answer this page or this device already has; -1 where neither has one) */
+function gridKept(gl){
+  if(GPU_GRID!==null)return GPU_GRID;
+  try{const kept=JSON.parse(globalThis.localStorage?.getItem(GRID_KEY)||'null');
+    if(kept&&kept.of===gridOf(gl)&&[0,16,32,64,128,256,GRID_FINE].includes(kept.grid)){GPU_GRID=kept.grid;return GPU_GRID;}}catch(_){}
+  return -1;
+}
+function deviceGrid(gl){
+  const kept=gridKept(gl);
+  if(kept>=0)return kept;
+  const grid=gridAsk(gl);
+  if(grid===null)return 0;
+  GPU_GRID=grid;
+  try{globalThis.localStorage?.setItem(GRID_KEY,JSON.stringify({of:gridOf(gl),grid}));}catch(_){}
+  return grid;
+}
+
+/* ---- PAINTER v2: VECTORS (the Effects port, plan 6.6) ----
+   Everything a 2D context draws that is not a picture or a solid rectangle: paths of any shape (lines, arcs, ellipses,
+   curves, arcTo, roundRect, Path2D), filled or stroked (joins, caps, dashes), in a colour or a gradient, under a clip
+   of any shape. How it is drawn:
+   - A path is recorded as its calls arrive, as points: flattened in layer pixels under the transform of each call,
+     which is what a canvas does.
+   - Its coverage (the share of each pixel the shape covers, exact area) is rasterised here in script into one alpha
+     picture, the coverage atlas, and the shape is one quad: paint (a colour, or a gradient's colours from a row of the
+     gradient atlas) times coverage. No canvas call is made and nothing is uploaded but the rows of the atlas that
+     changed, once a frame. A shape that stands still keeps its cell, so it is rasterised once.
+   - A clip that is not a rectangle is coverage too: multiplied into a shape's own cell, or a cell of its own that a
+     clipped picture reads through a second sampler (a program variant only such a draw pays for).
+   - Text, shadows, filters, patterns and the gradients this section does not evaluate go through the escape hatch:
+     that one draw is made by the browser's own 2D context into a small canvas and drawn as a picture (D4). A layer
+     that uses a composite no blend state can express (the unbounded ones, multiply, saturation and the like) is drawn
+     whole that way. */
+const TAU=Math.PI*2;
+/* how far a flattened curve may stray from the true one, in layer pixels (the rasteriser is exact for the polygon it
+   is given, so this is the whole error of a curved edge) */
+const PATH_TOL=0.02;
+const C_MOVE=1,C_LINE=2,C_QUAD=3,C_CUBIC=4,C_ARCTO=5,C_ELLIPSE=6,C_RECT=7,C_RRECT=8,C_CLOSE=9,C_PATH2D=10,C_MATRIX=11;
+const C_ARGS=Object.freeze([0,2,2,4,6,5,8,4,12,0,7,6]);
+const SHAPE_NONE=0,SHAPE_RECT=1,SHAPE_RRECT=2,SHAPE_OTHER=3;
+const RULE_NONZERO=0,RULE_EVENODD=1;
+function growF64(a,need){if(need<=a.length)return a;const b=new Float64Array(Math.max(need,a.length*2));b.set(a);return b;}
+function growI32(a,need){if(need<=a.length)return a;const b=new Int32Array(Math.max(need,a.length*2));b.set(a);return b;}
+function growU8(a,need){if(need<=a.length)return a;const b=new Uint8Array(Math.max(need,a.length*2));b.set(a);return b;}
+function finite4(a,b,c,d){return Number.isFinite(a)&&Number.isFinite(b)&&Number.isFinite(c)&&Number.isFinite(d);}
+/* the largest stretch of a transform (its larger singular value): how many layer pixels one unit can become */
+function maxScale(a,b,c,d){
+  const p=a*a+b*b+c*c+d*d,q=a*d-b*c;
+  return Math.sqrt(Math.max(0,(p+Math.sqrt(Math.max(0,p*p-4*q*q)))/2));
+}
+/* Blink's reading of an arc's two angles (what Chromium draws): the start in 0..2pi, the end moved with it; a sweep of
+   2pi or more the way asked is the whole circumference; otherwise the arc from start to end the way asked. */
+function arcSweep(a0,a1,ccw){
+  let s=a0%TAU;if(s<0)s+=TAU;
+  let e=a1+(s-a0);
+  if(!ccw&&e-s>=TAU)e=s+TAU;
+  else if(ccw&&s-e>=TAU)e=s-TAU;
+  else if(!ccw&&s>e)e=s+(TAU-(s-e)%TAU);
+  else if(ccw&&s<e)e=s-(TAU-(e-s)%TAU);
+  return e-s;
+}
+/* How many chords an arc of this sweep takes at a radius of r layer pixels. */
+function arcSteps(r,sweep){
+  if(!(r>PATH_TOL))return 1;
+  const half=Math.acos(Math.max(-1,1-PATH_TOL/r));
+  return Math.max(1,Math.min(512,Math.ceil(Math.abs(sweep)/(2*half))));
+}
+
+/* A path as a 2D context holds it. Every method takes the Painter's state for the transform of that call. */
+let PATH_GEN=0;
+class PathData{
+  constructor(){
+    this.pts=new Float64Array(512);this.np=0;
+    this.sub=new Int32Array(32);this.cl=new Uint8Array(32);this.ns=0;
+    this.open=false;this.shape=SHAPE_NONE;this.rc=null;this.rr=null;
+    this.x0=Infinity;this.y0=Infinity;this.x1=-Infinity;this.y1=-Infinity;
+    this.gen=++PATH_GEN;
+    /* where a layer's list already holds this very path (a fill and then a stroke of one path keep one copy) */
+    this.snapL=null;this.snapList=-1;this.snapGen=-1;this.snapNp=-1;this.snapAt=0;this.snapSub=0;
+  }
+  reset(){
+    this.np=0;this.ns=0;this.open=false;this.shape=SHAPE_NONE;this.rc=null;this.rr=null;
+    this.x0=this.y0=Infinity;this.x1=this.y1=-Infinity;this.gen=++PATH_GEN;
+  }
+  _p(X,Y){
+    if(2*this.np+2>this.pts.length)this.pts=growF64(this.pts,2*this.np+2);
+    this.pts[2*this.np]=X;this.pts[2*this.np+1]=Y;this.np++;
+    if(X<this.x0)this.x0=X;if(X>this.x1)this.x1=X;if(Y<this.y0)this.y0=Y;if(Y>this.y1)this.y1=Y;
+  }
+  _start(X,Y){
+    if(this.ns+1>this.sub.length){this.sub=growI32(this.sub,this.ns+1);this.cl=growU8(this.cl,this.ns+1);}
+    this.sub[this.ns]=this.np;this.cl[this.ns]=0;this.ns++;this._p(X,Y);this.open=true;
+  }
+  moveTo(s,x,y){
+    if(!(Number.isFinite(x)&&Number.isFinite(y)))return;
+    this.shape=SHAPE_OTHER;
+    this._start(s.a*x+s.c*y+s.e,s.b*x+s.d*y+s.f);
+  }
+  lineTo(s,x,y){
+    if(!(Number.isFinite(x)&&Number.isFinite(y)))return;
+    this.shape=SHAPE_OTHER;
+    const X=s.a*x+s.c*y+s.e,Y=s.b*x+s.d*y+s.f;
+    if(this.open)this._p(X,Y);else this._start(X,Y);
+  }
+  closePath(){
+    if(!this.open||this.ns===0)return;
+    this.shape=SHAPE_OTHER;
+    const i=this.sub[this.ns-1];
+    this.cl[this.ns-1]=1;
+    this._start(this.pts[2*i],this.pts[2*i+1]);
+  }
+  quadraticCurveTo(s,cx,cy,x,y){
+    if(!finite4(cx,cy,x,y))return;
+    this.shape=SHAPE_OTHER;
+    const X1=s.a*cx+s.c*cy+s.e,Y1=s.b*cx+s.d*cy+s.f,X2=s.a*x+s.c*y+s.e,Y2=s.b*x+s.d*y+s.f;
+    if(!this.open)this._start(X1,Y1);
+    const X0=this.pts[2*this.np-2],Y0=this.pts[2*this.np-1];
+    const dd=Math.hypot(X0-2*X1+X2,Y0-2*Y1+Y2),n=Math.max(1,Math.min(256,Math.ceil(Math.sqrt(dd/(4*PATH_TOL)))));
+    for(let i=1;i<n;i++){const t=i/n,u=1-t;this._p(u*u*X0+2*u*t*X1+t*t*X2,u*u*Y0+2*u*t*Y1+t*t*Y2);}
+    this._p(X2,Y2);
+  }
+  bezierCurveTo(s,ax,ay,bx,by,x,y){
+    if(!(finite4(ax,ay,bx,by)&&Number.isFinite(x)&&Number.isFinite(y)))return;
+    this.shape=SHAPE_OTHER;
+    const X1=s.a*ax+s.c*ay+s.e,Y1=s.b*ax+s.d*ay+s.f,X2=s.a*bx+s.c*by+s.e,Y2=s.b*bx+s.d*by+s.f,X3=s.a*x+s.c*y+s.e,Y3=s.b*x+s.d*y+s.f;
+    if(!this.open)this._start(X1,Y1);
+    const X0=this.pts[2*this.np-2],Y0=this.pts[2*this.np-1];
+    const dd=Math.max(Math.hypot(X0-2*X1+X2,Y0-2*Y1+Y2),Math.hypot(X1-2*X2+X3,Y1-2*Y2+Y3));
+    const n=Math.max(1,Math.min(256,Math.ceil(Math.sqrt(0.75*dd/PATH_TOL))));
+    for(let i=1;i<n;i++){
+      const t=i/n,u=1-t,w0=u*u*u,w1=3*u*u*t,w2=3*u*t*t,w3=t*t*t;
+      this._p(w0*X0+w1*X1+w2*X2+w3*X3,w0*Y0+w1*Y1+w2*Y2+w3*Y3);
+    }
+    this._p(X3,Y3);
+  }
+  /* The points of an arc of an ellipse (centre, radii, turned by rot, from a0 over sweep), after its first: under the
+     transform, as chords. The points between its ends stand a hair outside the curve, so the polygon covers the
+     same area as the true arc (chords alone would cut every edge pixel short).
+     Cheaper recording (12 Dec): the transform is folded into the ellipse's two axes once, and the points between the
+     ends turn the one before by the step (one cosine and sine a call, not one a point: an arc of a flower petal or a
+     ring is a few hundred points); they stay within 1e-11 of a layer pixel of each angle's own cosine and sine, under
+     the 1/256 of a pixel the cells' keys read. The last point is made as each point was before, so an arc ends exactly
+     where it did. */
+  _arc(s,x,y,rx,ry,rot,a0,sweep){
+    const cr=Math.cos(rot),sr=Math.sin(rot);
+    const n=arcSteps(Math.max(rx,ry)*maxScale(s.a,s.b,s.c,s.d),sweep),step=sweep/n;
+    const grow=n>1&&Math.abs(step)>1e-9?Math.sqrt(Math.abs(step)/Math.abs(Math.sin(step))):1;
+    if(n>1){
+      const OX=s.a*x+s.c*y+s.e,OY=s.b*x+s.d*y+s.f;
+      const XC=grow*rx*(s.a*cr+s.c*sr),XS=grow*ry*(s.c*cr-s.a*sr),YC=grow*rx*(s.b*cr+s.d*sr),YS=grow*ry*(s.d*cr-s.b*sr);
+      if(2*(this.np+n)>this.pts.length)this.pts=growF64(this.pts,2*(this.np+n));
+      const P=this.pts,cs=Math.cos(step),sn=Math.sin(step);
+      let k=2*this.np,x0=this.x0,y0=this.y0,x1=this.x1,y1=this.y1,c=Math.cos(a0),si=Math.sin(a0);
+      for(let i=1;i<n;i++){
+        const t=c*cs-si*sn;si=si*cs+c*sn;c=t;
+        const X=OX+XC*c+XS*si,Y=OY+YC*c+YS*si;
+        P[k++]=X;P[k++]=Y;
+        if(X<x0)x0=X;if(X>x1)x1=X;if(Y<y0)y0=Y;if(Y>y1)y1=Y;
+      }
+      this.np+=n-1;this.x0=x0;this.y0=y0;this.x1=x1;this.y1=y1;
+    }
+    const t=a0+step*n,ex=rx*Math.cos(t),ey=ry*Math.sin(t);
+    const ux=x+cr*ex-sr*ey,uy=y+sr*ex+cr*ey;
+    this._p(s.a*ux+s.c*uy+s.e,s.b*ux+s.d*uy+s.f);
+  }
+  ellipse(s,x,y,rx,ry,rot,a0,a1,ccw){
+    if(!(finite4(x,y,rx,ry)&&Number.isFinite(rot)&&Number.isFinite(a0)&&Number.isFinite(a1))||rx<0||ry<0)return;
+    this.shape=SHAPE_OTHER;
+    const cr=Math.cos(rot),sr=Math.sin(rot);
+    const ex=rx*Math.cos(a0),ey=ry*Math.sin(a0),ux=x+cr*ex-sr*ey,uy=y+sr*ex+cr*ey;
+    const X=s.a*ux+s.c*uy+s.e,Y=s.b*ux+s.d*uy+s.f;
+    const fresh=!this.open;
+    if(this.open)this._p(X,Y);else this._start(X,Y);
+    const sweep=arcSweep(a0,a1,!!ccw);
+    if(sweep===0)return;
+    this._arc(s,x,y,rx,ry,rot,a0,sweep);
+    /* a full turn that starts a subpath ends where it began: 2 says so to the stroker (see strokeOutline) */
+    if(fresh&&Math.abs(sweep)>=TAU-1e-9)this.cl[this.ns-1]=2;
+  }
+  arcTo(s,x1,y1,x2,y2,r){
+    if(!(finite4(x1,y1,x2,y2)&&Number.isFinite(r))||r<0)return;
+    this.shape=SHAPE_OTHER;
+    const X1=s.a*x1+s.c*y1+s.e,Y1=s.b*x1+s.d*y1+s.f;
+    if(!this.open){this._start(X1,Y1);return;}
+    /* the point the path is at, in the units of this call */
+    const det=s.a*s.d-s.b*s.c;
+    if(!(Math.abs(det)>1e-12)){this._p(X1,Y1);return;}
+    const LX=this.pts[2*this.np-2]-s.e,LY=this.pts[2*this.np-1]-s.f;
+    const x0=(s.d*LX-s.c*LY)/det,y0=(s.a*LY-s.b*LX)/det;
+    const ax=x0-x1,ay=y0-y1,bx=x2-x1,by=y2-y1,la=Math.hypot(ax,ay),lb=Math.hypot(bx,by);
+    if(!(la>0)||!(lb>0)||r===0){this._p(X1,Y1);return;}
+    const cosPhi=(ax*bx+ay*by)/(la*lb);
+    if(!(cosPhi>-1+1e-12)||!(cosPhi<1-1e-12)){this._p(X1,Y1);return;}
+    const tangent=r/Math.tan(Math.acos(cosPhi)/2);
+    const t0x=x1+ax/la*tangent,t0y=y1+ay/la*tangent,t1x=x1+bx/lb*tangent,t1y=y1+by/lb*tangent;
+    /* the centre: r from the first tangent point, on the side the second leg is on */
+    let ox=ay/la,oy=-ax/la;
+    if(ox*bx+oy*by<0){ox=-ox;oy=-oy;}
+    const cx=t0x+ox*r,cy=t0y+oy*r;
+    const sa=Math.atan2(t0y-cy,t0x-cx),ea=Math.atan2(t1y-cy,t1x-cx);
+    let sweep=ea-sa;
+    if(sweep>Math.PI)sweep-=TAU;else if(sweep<-Math.PI)sweep+=TAU;
+    this._p(s.a*t0x+s.c*t0y+s.e,s.b*t0x+s.d*t0y+s.f);
+    this._arc(s,cx,cy,r,r,0,sa,sweep);
+  }
+  rect(s,x,y,w,h){
+    if(!finite4(x,y,w,h))return;
+    const X0=s.a*x+s.c*y+s.e,Y0=s.b*x+s.d*y+s.f,X1=s.a*(x+w)+s.c*y+s.e,Y1=s.b*(x+w)+s.d*y+s.f;
+    const X2=s.a*(x+w)+s.c*(y+h)+s.e,Y2=s.b*(x+w)+s.d*(y+h)+s.f,X3=s.a*x+s.c*(y+h)+s.e,Y3=s.b*x+s.d*(y+h)+s.f;
+    if(this.shape===SHAPE_NONE){this.shape=SHAPE_RECT;this.rc=[X0,Y0,X1,Y1,X2,Y2,X3,Y3];}else this.shape=SHAPE_OTHER;
+    this._start(X0,Y0);this._p(X1,Y1);this._p(X2,Y2);this._p(X3,Y3);this.cl[this.ns-1]=1;
+    this._start(X0,Y0);
+  }
+  /* R: the eight radii cornerRadii answers (it is changed here) */
+  roundRect(s,x,y,w,h,R){
+    if(!finite4(x,y,w,h)||!R)return;
+    /* a negative width or height turns the rectangle over, and its corners with it */
+    if(w<0){x+=w;w=-w;let t=R[0];R[0]=R[2];R[2]=t;t=R[1];R[1]=R[3];R[3]=t;t=R[6];R[6]=R[4];R[4]=t;t=R[7];R[7]=R[5];R[5]=t;}
+    if(h<0){y+=h;h=-h;let t=R[0];R[0]=R[6];R[6]=t;t=R[1];R[1]=R[7];R[7]=t;t=R[2];R[2]=R[4];R[4]=t;t=R[3];R[3]=R[5];R[5]=t;}
+    /* radii that do not fit are scaled down together */
+    let f=1;
+    if(R[0]+R[2]>0&&w/(R[0]+R[2])<f)f=w/(R[0]+R[2]);
+    if(R[3]+R[5]>0&&h/(R[3]+R[5])<f)f=h/(R[3]+R[5]);
+    if(R[6]+R[4]>0&&w/(R[6]+R[4])<f)f=w/(R[6]+R[4]);
+    if(R[1]+R[7]>0&&h/(R[1]+R[7])<f)f=h/(R[1]+R[7]);
+    const tlx=R[0]*f,tly=R[1]*f,trx=R[2]*f,try_=R[3]*f,brx=R[4]*f,bry=R[5]*f,blx=R[6]*f,bly=R[7]*f;
+    if(this.shape===SHAPE_NONE){
+      const one=tlx===tly&&tlx===trx&&tlx===try_&&tlx===brx&&tlx===bry&&tlx===blx&&tlx===bly;
+      this.shape=SHAPE_RRECT;this.rr={x,y,w,h,r:one?tlx:-1,a:s.a,b:s.b,c:s.c,d:s.d,e:s.e,f:s.f};
+    }else this.shape=SHAPE_OTHER;
+    const a=s.a,b=s.b,c=s.c,d=s.d,e=s.e,g=s.f;
+    /* clockwise from the end of the upper left corner on the top edge (the spec's start), or from the lower end of the
+       left edge where this engine's canvas starts there (RRECT_FROM_LEFT); a dash is the only thing that shows it */
+    if(RRECT_FROM_LEFT){
+      this._start(a*x+c*(y+h-bly)+e,b*x+d*(y+h-bly)+g);
+      this._p(a*x+c*(y+tly)+e,b*x+d*(y+tly)+g);
+      if(tlx>0&&tly>0)this._arc(s,x+tlx,y+tly,tlx,tly,0,Math.PI,Math.PI/2);else this._p(a*(x+tlx)+c*y+e,b*(x+tlx)+d*y+g);
+    }else this._start(a*(x+tlx)+c*y+e,b*(x+tlx)+d*y+g);
+    this._p(a*(x+w-trx)+c*y+e,b*(x+w-trx)+d*y+g);
+    if(trx>0&&try_>0)this._arc(s,x+w-trx,y+try_,trx,try_,0,-Math.PI/2,Math.PI/2);else this._p(a*(x+w)+c*(y+try_)+e,b*(x+w)+d*(y+try_)+g);
+    this._p(a*(x+w)+c*(y+h-bry)+e,b*(x+w)+d*(y+h-bry)+g);
+    if(brx>0&&bry>0)this._arc(s,x+w-brx,y+h-bry,brx,bry,0,0,Math.PI/2);else this._p(a*(x+w-brx)+c*(y+h)+e,b*(x+w-brx)+d*(y+h)+g);
+    this._p(a*(x+blx)+c*(y+h)+e,b*(x+blx)+d*(y+h)+g);
+    if(blx>0&&bly>0)this._arc(s,x+blx,y+h-bly,blx,bly,0,Math.PI/2,Math.PI/2);else this._p(a*x+c*(y+h-bly)+e,b*x+d*(y+h-bly)+g);
+    if(!RRECT_FROM_LEFT){
+      this._p(a*x+c*(y+tly)+e,b*x+d*(y+tly)+g);
+      if(tlx>0&&tly>0)this._arc(s,x+tlx,y+tly,tlx,tly,0,Math.PI,Math.PI/2);else this._p(a*(x+tlx)+c*y+e,b*(x+tlx)+d*y+g);
+    }
+    this.cl[this.ns-1]=1;
+    this._start(a*x+c*y+e,b*x+d*y+g);
+  }
+  /* The calls noted beside a Path2D (PATH2D), made under one transform (the fill's, the stroke's or the clip's). */
+  play(s,log){
+    const v=log.v;
+    for(let i=0;i<log.n;){
+      const code=v[i];
+      switch(code){
+        case C_MOVE:this.moveTo(s,v[i+1],v[i+2]);break;
+        case C_LINE:this.lineTo(s,v[i+1],v[i+2]);break;
+        case C_QUAD:this.quadraticCurveTo(s,v[i+1],v[i+2],v[i+3],v[i+4]);break;
+        case C_CUBIC:this.bezierCurveTo(s,v[i+1],v[i+2],v[i+3],v[i+4],v[i+5],v[i+6]);break;
+        case C_ARCTO:this.arcTo(s,v[i+1],v[i+2],v[i+3],v[i+4],v[i+5]);break;
+        case C_ELLIPSE:this.ellipse(s,v[i+1],v[i+2],v[i+3],v[i+4],v[i+5],v[i+6],v[i+7],v[i+8]===1);break;
+        case C_RECT:this.rect(s,v[i+1],v[i+2],v[i+3],v[i+4]);break;
+        case C_RRECT:{const R=RADII;for(let q=0;q<8;q++)R[q]=v[i+5+q];this.roundRect(s,v[i+1],v[i+2],v[i+3],v[i+4],R);break;}
+        case C_CLOSE:this.closePath();break;
+        case C_PATH2D:{
+          /* addPath: another seen path under a matrix of its own */
+          const m={a:s.a*v[i+2]+s.c*v[i+3],b:s.b*v[i+2]+s.d*v[i+3],c:s.a*v[i+4]+s.c*v[i+5],d:s.b*v[i+4]+s.d*v[i+5],
+            e:s.a*v[i+6]+s.c*v[i+7]+s.e,f:s.b*v[i+6]+s.d*v[i+7]+s.f};
+          this.play(m,log.subs[v[i+1]]);break;
+        }
+      }
+      i+=1+C_ARGS[code];
+    }
+    this.shape=SHAPE_OTHER;
+  }
+  /* The path as one rectangle and nothing else (its four corners in layer pixels), or null. */
+  oneRect(){return this.shape===SHAPE_RECT?this.rc:null;}
+  /* The path as one roundRect and nothing else: {x, y, w, h, r (one radius for every corner, -1 when they differ),
+     a..f (the transform it was added under)}, or null. */
+  oneRoundRect(){return this.shape===SHAPE_RRECT?this.rr:null;}
+}
+/* The four corner radii of a roundRect as eight numbers (top left x y, top right, bottom right, bottom left) in
+   RADII, from a number, a point, or a list of one to four of either; null for what a canvas refuses. */
+const RADII=new Float64Array(8);
+/* Where this engine's canvas starts the outline of a roundRect, which only a dashed stroke shows. Chromium starts where
+   the spec says, at the end of the upper left corner on the top edge; Playwright's WebKit 27.2 (WebKit on Skia) starts
+   at the lower end of the left edge and goes clockwise from there (the Effects thread's dash probe, 11 Dec 2026: every
+   dash of a roundRect 4.5 units later along its top; rect, arcTo and lines dash alike in both). What Safari on an
+   iPhone does is asked the same way, never assumed: a dash two units long at the start of an outline on a small
+   canvas of the page's own, once, at the first GPU Surface. Any other answer keeps the spec's start. */
+let RRECT_FROM_LEFT=false,RRECT_ASKED=false;
+function askRoundRectStart(){
+  if(RRECT_ASKED)return;RRECT_ASKED=true;
+  try{
+    if(typeof document==='undefined')return;
+    const cv=document.createElement('canvas');cv.width=40;cv.height=40;
+    const x=cv.getContext('2d',{willReadFrequently:true});
+    if(!x||typeof x.roundRect!=='function'||typeof x.setLineDash!=='function')return;
+    x.lineWidth=4;x.strokeStyle='#fff';x.lineCap='butt';x.setLineDash([2,400]);
+    x.beginPath();x.roundRect(4,4,32,32,8);x.stroke();
+    /* the spec's start (12, 4) dashes right to (14, 4); the left edge's lower end (4, 28) dashes up to (4, 26) */
+    const lit=(px,py)=>x.getImageData(px,py,1,1).data[3]>=128;
+    RRECT_FROM_LEFT=!lit(13,4)&&lit(4,27);
+    cv.width=0;cv.height=0;
+  }catch(_){RRECT_FROM_LEFT=false;}
+}
+function radius(v,at){
+  let x,y;
+  if(typeof v==='number'){x=y=v;}
+  else if(v&&typeof v==='object'){x=Number(v.x??0);y=Number(v.y??0);}
+  else return false;
+  if(!(Number.isFinite(x)&&Number.isFinite(y)&&x>=0&&y>=0))return false;
+  RADII[at]=x;RADII[at+1]=y;return true;
+}
+function cornerRadii(radii){
+  const R=RADII;
+  if(radii===undefined){R.fill(0);return R;}
+  if(!Array.isArray(radii)){if(!radius(radii,0))return null;R[2]=R[4]=R[6]=R[0];R[3]=R[5]=R[7]=R[1];return R;}
+  const n=radii.length;
+  if(n<1||n>4)return null;
+  if(n===1){if(!radius(radii[0],0))return null;R[2]=R[4]=R[6]=R[0];R[3]=R[5]=R[7]=R[1];return R;}
+  if(n===2){if(!(radius(radii[0],0)&&radius(radii[1],2)))return null;R[4]=R[0];R[5]=R[1];R[6]=R[2];R[7]=R[3];return R;}
+  if(n===3){if(!(radius(radii[0],0)&&radius(radii[1],2)&&radius(radii[2],4)))return null;R[6]=R[2];R[7]=R[3];return R;}
+  return radius(radii[0],0)&&radius(radii[1],2)&&radius(radii[2],4)&&radius(radii[3],6)?R:null;
+}
+
+/* ---- Path2D ----
+   A Path2D is the browser's own object and tells nobody what is in it. Once a GPU Surface exists on the page, the
+   calls made on a Path2D are noted beside it as they are made (the object itself is untouched and works on every real
+   context as before), so a Painter can fill or stroke it like a path of its own. A Path2D this did not see being
+   built (made before, or from SVG path data) has no notes: the escape hatch draws it, with the object itself. */
+const PATH2D=new WeakMap();
+let PATH2D_WATCHED=false;
+function watchPath2D(){
+  if(PATH2D_WATCHED)return;PATH2D_WATCHED=true;
+  const Native=globalThis.Path2D;
+  if(typeof Native!=='function')return;
+  const proto=Native.prototype;
+  const note=(name,code,n)=>{
+    const fn=proto[name];
+    if(typeof fn!=='function')return;
+    proto[name]=function(){
+      const log=PATH2D.get(this);
+      if(log){
+        if(log.n+1+n>log.v.length)log.v=growF64(log.v,log.n+1+n);
+        const v=log.v,k=log.n;v[k]=code;
+        if(code===C_ELLIPSE&&name==='arc'){v[k+1]=+arguments[0];v[k+2]=+arguments[1];v[k+3]=v[k+4]=+arguments[2];v[k+5]=0;v[k+6]=+arguments[3];v[k+7]=+arguments[4];v[k+8]=arguments[5]?1:0;}
+        else if(code===C_ELLIPSE){for(let i=0;i<7;i++)v[k+1+i]=+arguments[i];v[k+8]=arguments[7]?1:0;}
+        else if(code===C_RRECT){
+          const R=cornerRadii(arguments[4]);
+          if(!R){PATH2D.delete(this);return fn.apply(this,arguments);}
+          for(let i=0;i<4;i++)v[k+1+i]=+arguments[i];for(let i=0;i<8;i++)v[k+5+i]=R[i];
+        }
+        else for(let i=0;i<n;i++)v[k+1+i]=+arguments[i];
+        log.n=k+1+n;
+      }
+      return fn.apply(this,arguments);
+    };
+  };
+  note('moveTo',C_MOVE,2);note('lineTo',C_LINE,2);note('quadraticCurveTo',C_QUAD,4);note('bezierCurveTo',C_CUBIC,6);note('arcTo',C_ARCTO,5);
+  note('arc',C_ELLIPSE,8);note('ellipse',C_ELLIPSE,8);note('rect',C_RECT,4);note('roundRect',C_RRECT,12);note('closePath',C_CLOSE,0);
+  const addPath=proto.addPath;
+  if(typeof addPath==='function')proto.addPath=function(path,m){
+    const log=PATH2D.get(this),sub=PATH2D.get(path);
+    if(log){
+      if(!sub)PATH2D.delete(this);
+      else{
+        /* the other path as it is now: a copy of its notes */
+        const copy={v:sub.v.slice(0,sub.n),n:sub.n,subs:sub.subs.slice()};
+        if(log.n+8>log.v.length)log.v=growF64(log.v,log.n+8);
+        const v=log.v,k=log.n;v[k]=C_PATH2D;v[k+1]=log.subs.length;log.subs.push(copy);
+        v[k+2]=Number(m?.a??m?.m11??1);v[k+3]=Number(m?.b??m?.m12??0);v[k+4]=Number(m?.c??m?.m21??0);v[k+5]=Number(m?.d??m?.m22??1);
+        v[k+6]=Number(m?.e??m?.m41??0);v[k+7]=Number(m?.f??m?.m42??0);log.n=k+8;
+      }
+    }
+    return addPath.apply(this,arguments);
+  };
+  /* a path made empty is known from its first call on; one made from another seen path starts with its notes */
+  const Seen=function Path2D(from){
+    const p=from===undefined?new Native():new Native(from);
+    if(from===undefined)PATH2D.set(p,{v:new Float64Array(64),n:0,subs:[]});
+    else{const src=from&&typeof from==='object'?PATH2D.get(from):null;if(src)PATH2D.set(p,{v:src.v.slice(),n:src.n,subs:src.subs.slice()});}
+    return p;
+  };
+  Seen.prototype=proto;
+  try{Object.defineProperty(proto,'constructor',{value:Seen,configurable:true,writable:true});globalThis.Path2D=Seen;}catch(_){}
+}
+
+/* strokeRect as calls: one rectangle under one transform. The browser's own context is given strokeRect itself
+   (rect: true), which it does not draw quite as it strokes a path of one rectangle. */
+const RECT_CALLS={v:new Float64Array([C_MATRIX,1,0,0,1,0,0,C_RECT,0,0,0,0]),n:12,rect:true,snapL:null,snapList:-1,snapN:-1,snapAt:0};
+/* The calls that built a path, made again on a real context, each under the transform it was made under (M: where
+   the layer's pixels go on that context). The browser draws what its own calls built, and that is not always what
+   the same outline as a polygon gives: a full circle's edge and a circle's shadow are drawn by rules of their own.
+   It also keeps those rules only while the transform is left alone between the path's calls and the draw (a
+   transform set again, even to the same numbers, turns the circle into a plain outline), so the context is told a
+   transform only when it differs from the one it has: ta..tf on entry, and again when this returns. */
+function replayCalls(ctx,v,at,n,M,ta,tb,tc,td,te,tf){
+  let ca=ta,cb=tb,cc=tc,cd=td,ce=te,cf=tf;
+  ctx.beginPath();
+  for(let i=at,end=at+n;i<end;){
+    const code=v[i];
+    switch(code){
+      case C_MATRIX:{
+        const a=v[i+1],b=v[i+2],c=v[i+3],d=v[i+4],e=v[i+5],f=v[i+6];
+        const na=M.a*a+M.c*b,nb=M.b*a+M.d*b,nc=M.a*c+M.c*d,nd=M.b*c+M.d*d,ne=M.a*e+M.c*f+M.e,nf=M.b*e+M.d*f+M.f;
+        if(!(na===ca&&nb===cb&&nc===cc&&nd===cd&&ne===ce&&nf===cf)){ctx.setTransform(na,nb,nc,nd,ne,nf);ca=na;cb=nb;cc=nc;cd=nd;ce=ne;cf=nf;}
+        break;
+      }
+      case C_MOVE:ctx.moveTo(v[i+1],v[i+2]);break;
+      case C_LINE:ctx.lineTo(v[i+1],v[i+2]);break;
+      case C_QUAD:ctx.quadraticCurveTo(v[i+1],v[i+2],v[i+3],v[i+4]);break;
+      case C_CUBIC:ctx.bezierCurveTo(v[i+1],v[i+2],v[i+3],v[i+4],v[i+5],v[i+6]);break;
+      case C_ARCTO:ctx.arcTo(v[i+1],v[i+2],v[i+3],v[i+4],v[i+5]);break;
+      case C_ELLIPSE:
+        if(v[i+3]===v[i+4]&&v[i+5]===0)ctx.arc(v[i+1],v[i+2],v[i+3],v[i+6],v[i+7],v[i+8]===1);
+        else ctx.ellipse(v[i+1],v[i+2],v[i+3],v[i+4],v[i+5],v[i+6],v[i+7],v[i+8]===1);
+        break;
+      case C_RECT:ctx.rect(v[i+1],v[i+2],v[i+3],v[i+4]);break;
+      case C_RRECT:ctx.roundRect(v[i+1],v[i+2],v[i+3],v[i+4],[{x:v[i+5],y:v[i+6]},{x:v[i+7],y:v[i+8]},{x:v[i+9],y:v[i+10]},{x:v[i+11],y:v[i+12]}]);break;
+      case C_CLOSE:ctx.closePath();break;
+    }
+    i+=1+C_ARGS[code];
+  }
+  if(!(ca===ta&&cb===tb&&cc===tc&&cd===td&&ce===te&&cf===tf))ctx.setTransform(ta,tb,tc,td,te,tf);
+}
+
+/* ---- STROKES ----
+   The outline of a stroked path, as closed polygons the rasteriser fills (non-zero): what a pen of the line's width
+   covers, swept along each subpath in the units of the stroke call, with its joins and caps, then put through that
+   call's transform. The inside of a join meets where the two edges cross when both legs are long enough, and passes
+   through the corner itself otherwise, as Skia's stroker does. Nothing here is made per call: SK holds the outline. */
+const CAP_ROUND=1,CAP_SQUARE=2,JOIN_MITER=0,JOIN_ROUND=1;
+const CAPS=Object.freeze({butt:0,round:1,square:2}),JOINS=Object.freeze({miter:0,round:1,bevel:2});
+const CAP_NAMES=['butt','round','square'],JOIN_NAMES=['miter','round','bevel'];
+const SK={pts:new Float64Array(4096),np:0,sub:new Int32Array(256),ns:0,x0:0,y0:0,x1:0,y1:0,
+  a:1,b:0,c:0,d:1,e:0,f:0,h:1,scale:1,cap:0,join:0,miter:10};
+let SK_U=new Float64Array(2048),SK_N=new Float64Array(3072),SK_D=new Float64Array(2048);
+function skPut(x,y){
+  const o=SK;
+  if(2*o.np+2>o.pts.length)o.pts=growF64(o.pts,2*o.np+2);
+  o.pts[2*o.np]=o.a*x+o.c*y+o.e;o.pts[2*o.np+1]=o.b*x+o.d*y+o.f;o.np++;
+}
+function skBegin(){const o=SK;if(o.ns+1>o.sub.length)o.sub=growI32(o.sub,o.ns+1);o.sub[o.ns++]=o.np;}
+/* an arc of the pen about (cx, cy) from angle a0 over sweep, its two ends left to the caller */
+function skFan(cx,cy,a0,sweep){
+  const h=SK.h,n=arcSteps(h*SK.scale,sweep),step=sweep/n;
+  const g=n>1&&Math.abs(step)>1e-9?h*Math.sqrt(Math.abs(step)/Math.abs(Math.sin(step))):h;
+  for(let i=1;i<n;i++){const t=a0+step*i;skPut(cx+g*Math.cos(t),cy+g*Math.sin(t));}
+}
+/* the join at a vertex, on the side the outline is walking (sign 1: the side of the normals, walking forwards; -1: the
+   other side, walking back), from the normal of the leg it leaves (n0, length l0) to the normal of the leg it takes.
+   The vertex is point i of U, the legs are a and b of N (their normals and lengths, three numbers each): the join
+   reads its eight numbers by their places. Handed over one by one they were each made a heap number first, in the
+   caller, at every join (the Android worst case, 13 Dec 2026: one worst case match of the lab, 28 s of the page's
+   time, read 118 MB of them from skPen, 128 KB a frame in steady play, the largest single maker of garbage on the
+   board; 15 MB with this. The numbers and their arithmetic are the same). */
+function skJoin(U,i,N,a,b,sign){
+  const vx=U[2*i],vy=U[2*i+1],n0x=N[3*a],n0y=N[3*a+1],l0=N[3*a+2],n1x=N[3*b],n1y=N[3*b+1],l1=N[3*b+2];
+  const h=SK.h,cross=n0x*n1y-n0y*n1x,dot=n0x*n1x+n0y*n1y;
+  const ax=vx+sign*h*n0x,ay=vy+sign*h*n0y,bx=vx+sign*h*n1x,by=vy+sign*h*n1y;
+  if(Math.abs(cross)<1e-9&&dot>0){skPut(ax,ay);return;}
+  if(cross>0){
+    /* the inside of the turn */
+    const reach=h*cross/(1+dot);
+    if(1+dot>1e-9&&reach<=l0&&reach<=l1){const q=sign*h/(1+dot);skPut(vx+q*(n0x+n1x),vy+q*(n0y+n1y));}
+    else{skPut(ax,ay);skPut(vx,vy);skPut(bx,by);}
+    return;
+  }
+  skPut(ax,ay);
+  if(SK.join===JOIN_ROUND){
+    const a0=Math.atan2(sign*n0y,sign*n0x);let sw=Math.atan2(sign*n1y,sign*n1x)-a0;
+    if(sw>Math.PI)sw-=TAU;else if(sw<-Math.PI)sw+=TAU;
+    if(Math.abs(cross)<1e-9)sw=-Math.PI;
+    skFan(vx,vy,a0,sw);
+  }else if(SK.join===JOIN_MITER&&(1+dot)*SK.miter*SK.miter>=2&&1+dot>1e-9){
+    const q=sign*h/(1+dot);skPut(vx+q*(n0x+n1x),vy+q*(n0y+n1y));
+  }
+  skPut(bx,by);
+}
+/* the cap at an end: from the point's offset along n to its offset against n, around the way d points. The end is
+   point i of U; n is leg `leg`'s normal times sign (1 at a line's last point, -1 at its first), and d is n turned a
+   quarter (ny, -nx): read by their places, as skJoin's. */
+function skCap(U,i,N,leg,sign){
+  const px=U[2*i],py=U[2*i+1],nx=sign*N[3*leg],ny=sign*N[3*leg+1],dx=ny,dy=-nx;
+  const h=SK.h;
+  skPut(px+h*nx,py+h*ny);
+  if(SK.cap===CAP_SQUARE){skPut(px+h*nx+h*dx,py+h*ny+h*dy);skPut(px-h*nx+h*dx,py-h*ny+h*dy);}
+  else if(SK.cap===CAP_ROUND)skFan(px,py,Math.atan2(ny,nx),nx*dy-ny*dx>=0?Math.PI:-Math.PI);
+  skPut(px-h*nx,py-h*ny);
+}
+/* one polyline of n points in U (the stroke's units), closed or open, into contours */
+function skPen(U,n,closed){
+  const h=SK.h;
+  if(n===2&&U[0]===U[2]&&U[1]===U[3])n=1;
+  if(n===1){
+    if(SK.cap===CAP_ROUND){
+      skBegin();const k=Math.max(8,arcSteps(h*SK.scale,TAU));
+      for(let i=0;i<k;i++){const t=TAU*i/k;skPut(U[0]+h*Math.cos(t),U[1]+h*Math.sin(t));}
+    }else if(SK.cap===CAP_SQUARE){skBegin();skPut(U[0]-h,U[1]-h);skPut(U[0]+h,U[1]-h);skPut(U[0]+h,U[1]+h);skPut(U[0]-h,U[1]+h);}
+    return;
+  }
+  const segs=closed?n:n-1;
+  if(3*segs>SK_N.length)SK_N=new Float64Array(6*segs);
+  const N=SK_N;
+  for(let i=0;i<segs;i++){
+    const j=(i+1)%n,dx=U[2*j]-U[2*i],dy=U[2*j+1]-U[2*i+1],l=Math.hypot(dx,dy),q=l>0?1/l:0;
+    N[3*i]=-dy*q;N[3*i+1]=dx*q;N[3*i+2]=l;
+  }
+  if(closed){
+    skBegin();
+    for(let i=0;i<n;i++)skJoin(U,i,N,(i+n-1)%n,i,1);
+    skBegin();
+    for(let i=n-1;i>=0;i--)skJoin(U,i,N,i,(i+n-1)%n,-1);
+    return;
+  }
+  skBegin();
+  skPut(U[0]+h*N[0],U[1]+h*N[1]);
+  for(let i=1;i<n-1;i++)skJoin(U,i,N,i-1,i,1);
+  skCap(U,n-1,N,n-2,1);
+  for(let i=n-2;i>=1;i--)skJoin(U,i,N,i,i-1,-1);
+  skCap(U,0,N,0,-1);
+}
+/* pts: points in layer pixels, np of them from index base; sub: where each of the ns subpaths starts, counted from
+   base; cl: which are closed; (a..f): the transform of the stroke call; dash: numbers from dash0, dashN of them.
+   The answer is SK: pts, np, sub (from 0), ns, and the outline's bounds x0 y0 x1 y1. */
+function strokeOutline(pts,base,np,sub,cl,sub0,ns,a,b,c,d,e,f,lw,cap,join,miter,dash,dash0,dashN,dashOff){
+  const out=SK;out.np=0;out.ns=0;out.x0=out.y0=Infinity;out.x1=out.y1=-Infinity;
+  const det=a*d-b*c;
+  if(!(Math.abs(det)>1e-12)||!(lw>0))return out;
+  out.a=a;out.b=b;out.c=c;out.d=d;out.e=e;out.f=f;out.h=lw/2;out.scale=maxScale(a,b,c,d);out.cap=cap;out.join=join;out.miter=miter;
+  const ia=d/det,ib=-b/det,ic=-c/det,id=a/det;
+  let dashLen=0;
+  for(let i=0;i<dashN;i++)dashLen+=dash[dash0+i];
+  const dashed=dashN>0&&dashLen>0;
+  for(let si=0;si<ns;si++){
+    const first=sub[sub0+si],end=si+1<ns?sub[sub0+si+1]:np,count=end-first;
+    if(count<1)continue;
+    if(2*count+2>SK_U.length)SK_U=new Float64Array(4*count+4);
+    const U=SK_U;
+    /* into the stroke's units, a point that repeats the one before it left out */
+    let n=0;
+    for(let i=first;i<end;i++){
+      const LX=pts[2*(base+i)]-e,LY=pts[2*(base+i)+1]-f,x=ia*LX+ic*LY,y=ib*LX+id*LY;
+      if(n>0&&Math.abs(x-U[2*n-2])<1e-9&&Math.abs(y-U[2*n-1])<1e-9)continue;
+      U[2*n]=x;U[2*n+1]=y;n++;
+    }
+    let closed=cl[sub0+si]===1;
+    const same=n>1&&Math.abs(U[0]-U[2*n-2])<1e-9&&Math.abs(U[1]-U[2*n-1])<1e-9;
+    /* An open line that ends where it began, running on in the direction it set out in (a full turn of an arc, a
+       loop of curves): the browser's two butt ends meet along one line there and leave no gap. Chords' ends would
+       not (each is square to its own chord, so they open a notch on the outside), so such a line is stroked as a
+       closed one. A corner at the meeting point (a polygon drawn back to its start) keeps its two ends, and its
+       notch, as on a canvas. */
+    if(!closed&&same&&n>2){
+      const ax=U[2]-U[0],ay=U[3]-U[1],bx=U[2*n-2]-U[2*n-4],by=U[2*n-1]-U[2*n-3],la=Math.hypot(ax,ay),lb=Math.hypot(bx,by);
+      if(la>0&&lb>0){const cos=(ax*bx+ay*by)/(la*lb);if(cl[sub0+si]===2?cos>0:cos>=0.985)closed=true;}
+    }
+    if(closed&&same)n--;
+    if(n===1){
+      /* a subpath with no length: a dot where a cap gives it one, only if a line was asked for at all */
+      if(count>1||closed)skPen(U,1,false);
+      continue;
+    }
+    if(n===2)closed=false;
+    if(!dashed){skPen(U,n,closed);continue;}
+    /* dashes: the pattern walked along the subpath from its offset, each dash a polyline of its own */
+    const total=closed?n:n-1;
+    let di=0,left=0,on=true;
+    {let off=((dashOff%dashLen)+dashLen)%dashLen;while(off>=dash[dash0+di]){off-=dash[dash0+di];di=(di+1)%dashN;on=!on;}left=dash[dash0+di]-off;}
+    if(2*total+8>SK_D.length)SK_D=new Float64Array(4*total+16);
+    const D=SK_D;let dn=0;
+    if(on){D[0]=U[0];D[1]=U[1];dn=1;}
+    for(let i=0;i<total;i++){
+      const j=(i+1)%n,x0=U[2*i],y0=U[2*i+1],x1=U[2*j],y1=U[2*j+1],L=Math.hypot(x1-x0,y1-y0);
+      let at=0;
+      while(L-at>left){
+        at+=left;const t=at/L,x=x0+(x1-x0)*t,y=y0+(y1-y0)*t;
+        if(on){D[2*dn]=x;D[2*dn+1]=y;dn++;skPen(D,dn,false);dn=0;}
+        else{D[0]=x;D[1]=y;dn=1;}
+        on=!on;di=(di+1)%dashN;left=dash[dash0+di];
+      }
+      left-=L-at;
+      if(on){D[2*dn]=x1;D[2*dn+1]=y1;dn++;}
+    }
+    if(on&&dn>1)skPen(D,dn,false);
+  }
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+  const P=out.pts;
+  for(let i=0;i<out.np;i++){const x=P[2*i],y=P[2*i+1];if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}
+  out.x0=x0;out.y0=y0;out.x1=x1;out.y1=y1;
+  return out;
+}
+
+/* ---- COVERAGE ----
+   The share of each pixel of a w by h cell that closed polygons cover, exactly (signed area, summed along each row),
+   as bytes: 255 a pixel wholly inside. Non-zero: where contours of one direction overlap the sum passes 1 and is held
+   there; even-odd folds it. */
+let COV_ACC=new Float32Array(4096);
+function covBegin(w,h){
+  const need=(w+2)*h+2;
+  if(need>COV_ACC.length)COV_ACC=new Float32Array(Math.max(need,COV_ACC.length*2));
+  else COV_ACC.fill(0,0,need);
+  COV_MK=null;
+  return COV_ACC;
+}
+/* A large cell's accumulator (MaskAtlas._edges). Most of a large shape is inside it or outside it, far from any edge:
+   the accumulator is written only where an edge passes, and only there need it be summed. It is kept all zero between
+   two cells (whoever sums a run of it empties it), so a cell costs nothing for the pixels no edge crosses, and each
+   piece of an edge marks the tiles (TILE pixels wide, a band of BAND rows high) it wrote in. Eight wide: beside a
+   thin edge a tile's row is summed for nothing, and at 2x eight cut the pixels summed in Grand Parade by a fifth and
+   its coverage time by a quarter against sixteen (eight by eight costs more than it saves). */
+const TILE_SHIFT=3,BAND_SHIFT=4,TILE=1<<TILE_SHIFT,BAND=1<<BAND_SHIFT;
+let COV_BIG=new Float32Array(4096),COV_MARKS=new Uint8Array(1024),COV_MK=null,COV_COLS=0;
+function covBeginEdges(w,h){
+  const need=(w+2)*h+2,cols=((w+1)>>TILE_SHIFT)+1,marks=(((h-1)>>BAND_SHIFT)+1)*cols;
+  if(need>COV_BIG.length)COV_BIG=new Float32Array(Math.max(need,COV_BIG.length*2));
+  if(marks>COV_MARKS.length)COV_MARKS=new Uint8Array(Math.max(marks,COV_MARKS.length*2));
+  else COV_MARKS.fill(0,0,marks);
+  COV_MK=COV_MARKS;COV_COLS=cols;
+  return COV_BIG;
+}
+/* the accumulator's sum at a pixel as that pixel's byte of coverage (covEnd's own arithmetic) */
+function covByte(acc,odd){
+  let v=acc<0?-acc:acc;
+  if(odd){v-=2*Math.floor(v/2);if(v>1)v=2-v;}
+  else if(v>1)v=1;
+  return (v*255+0.5)|0;
+}
+/* one piece of an edge inside one row, x from xa to xb (xa <= xb, both inside 0..w), its signed height d: the three
+   stand in COV_S, and an edge's two ends in COV_L (x0, y0, x1, y1). Handed over as arguments they were each made a
+   heap number first, at every piece of every edge (the Android worst case, 13 Dec 2026: in one worst case match of
+   the lab covLine read 78 MB of garbage and covPolys 46; 36 MB and under 4 with this); a 64-bit float array holds
+   the same numbers. */
+const COV_S=new Float64Array(3),COV_L=new Float64Array(4);
+function covSpan(A,row){
+  const xa=COV_S[0],xb=COV_S[1],d=COV_S[2];
+  const x0i=Math.floor(xa),x1c=Math.ceil(xb);
+  if(x1c<=x0i+1){
+    const xm=0.5*(xa+xb)-x0i;
+    A[row+x0i]+=d-d*xm;A[row+x0i+1]+=d*xm;
+    return;
+  }
+  const s=1/(xb-xa),x0f=xa-x0i,a0=0.5*s*(1-x0f)*(1-x0f),x1f=xb-x1c+1,am=0.5*s*x1f*x1f;
+  A[row+x0i]+=d*a0;
+  if(x1c===x0i+2)A[row+x0i+1]+=d*(1-a0-am);
+  else{
+    const a1=s*(1.5-x0f);
+    A[row+x0i+1]+=d*(a1-a0);
+    for(let x=x0i+2;x<x1c-1;x++)A[row+x]+=d*s;
+    const a2=a1+(x1c-x0i-3)*s;
+    A[row+x1c-1]+=d*(1-a2-am);
+  }
+  A[row+x1c]+=d*am;
+}
+function covLine(A,w,h){
+  let x0=COV_L[0],y0=COV_L[1],x1=COV_L[2],y1=COV_L[3];
+  if(y0===y1)return;
+  let dir=1;
+  if(y0>y1){dir=-1;let t=x0;x0=x1;x1=t;t=y0;y0=y1;y1=t;}
+  if(y1<=0||y0>=h)return;
+  const dxdy=(x1-x0)/(y1-y0),W=w+2,MK=COV_MK;
+  let x=x0;
+  if(y0<0){x-=y0*dxdy;y0=0;}
+  if(y1>h)y1=h;
+  const yEnd=Math.ceil(y1);
+  for(let y=Math.floor(y0);y<yEnd;y++){
+    const ya=y0>y?y0:y,yb=y1<y+1?y1:y+1,dy=yb-ya;
+    if(!(dy>0))continue;
+    const xn=x+dxdy*dy,d=dy*dir,row=y*W;
+    const xa=x<xn?x:xn,xb=x<xn?xn:x;
+    if(xb<=0){A[row]+=d;if(MK)MK[(y>>BAND_SHIFT)*COV_COLS]=1;}
+    else if(xa<w){
+      if(MK){
+        /* the tiles this piece writes in: from the pixel it starts in to the one after the pixel it ends in */
+        const i0=xa<0?0:Math.floor(xa);
+        let i1=Math.ceil(xb>w?w:xb);
+        if(i1<i0+1)i1=i0+1;
+        for(let m=(y>>BAND_SHIFT)*COV_COLS,c=i0>>TILE_SHIFT,e=i1>>TILE_SHIFT;c<=e;c++)MK[m+c]=1;
+      }
+      if(xa>=0&&xb<=w){COV_S[0]=xa;COV_S[1]=xb;COV_S[2]=d;covSpan(A,row);}
+      else{
+        /* the piece left of the cell covers everything to its right; the piece right of it covers nothing in it */
+        const len=xb-xa,tl=xa<0?-xa/len:0,tr=xb>w?(xb-w)/len:0;
+        if(tl>0)A[row]+=d*tl;
+        const mid=1-tl-tr;
+        if(mid>0){COV_S[0]=xa<0?0:xa;COV_S[1]=xb>w?w:xb;COV_S[2]=d*mid;covSpan(A,row);}
+      }
+    }
+    x=xn;
+  }
+}
+/* closed polygons (np points from base, ns subpaths whose starts count from base) into the accumulator, moved by
+   (-ox, -oy) */
+function covPolys(A,w,h,pts,base,np,sub,sub0,ns,ox,oy){
+  for(let si=0;si<ns;si++){
+    const first=base+sub[sub0+si],end=base+(si+1<ns?sub[sub0+si+1]:np);
+    if(end-first<3)continue;
+    let px=pts[2*(end-1)]-ox,py=pts[2*(end-1)+1]-oy;
+    for(let i=first;i<end;i++){
+      const x=pts[2*i]-ox,y=pts[2*i+1]-oy;
+      COV_L[0]=px;COV_L[1]=py;COV_L[2]=x;COV_L[3]=y;covLine(A,w,h);
+      px=x;py=y;
+    }
+  }
+}
+/* the accumulator as bytes into out: the cell's first byte at oi, a row of the picture stride bytes, a pixel step
+   bytes (all written alike) */
+function covEnd(A,w,h,rule,out,oi,stride,step){
+  const W=w+2;
+  for(let y=0;y<h;y++){
+    let acc=0,o=oi+y*stride;const row=y*W;
+    for(let x=0;x<w;x++){
+      acc+=A[row+x];
+      let v=acc<0?-acc:acc;
+      if(rule===RULE_EVENODD){v-=2*Math.floor(v/2);if(v>1)v=2-v;}
+      else if(v>1)v=1;
+      const b=(v*255+0.5)|0;
+      if(step===1)out[o++]=b;else{out[o]=out[o+1]=out[o+2]=out[o+3]=b;o+=4;}
+    }
+  }
+}
+/* A shape's identity for the cache of cells: two 32-bit sums of whole numbers, as one number of 53 bits. */
+let HASH_A=0,HASH_B=0;
+function hashStart(seed){HASH_A=(0x811c9dc5^seed)|0;HASH_B=(0x9e3779b9+Math.imul(seed,31))|0;}
+function hashInt(v){
+  v|=0;
+  HASH_A=Math.imul(HASH_A^v,0x01000193);
+  HASH_B=Math.imul((HASH_B^(HASH_B>>>15))+v,0x85ebca6b);
+}
+function hashNum(v){hashInt(Math.round(v*256));}
+/* hashNum on n pairs of numbers from P[at], less ox and oy: the very sums hashNum makes, one by one, with the two sums
+   held in locals over the loop (cheaper recording, 12 Dec: 2.6 against 11.2 ns a number in Chromium 158; the keys are
+   the same) */
+function hashPairs(P,at,n,ox,oy){
+  let A=HASH_A,B=HASH_B;
+  for(let q=at,end=at+2*n;q<end;q+=2){
+    let v=Math.round((P[q]-ox)*256)|0;
+    A=Math.imul(A^v,0x01000193);B=Math.imul((B^(B>>>15))+v,0x85ebca6b);
+    v=Math.round((P[q+1]-oy)*256)|0;
+    A=Math.imul(A^v,0x01000193);B=Math.imul((B^(B>>>15))+v,0x85ebca6b);
+  }
+  HASH_A=A;HASH_B=B;
+}
+function hashKey(){return (HASH_A>>>0)*2097152+(((HASH_B^(HASH_B>>>13))>>>0)&2097151);}
+
+/* ---- GRADIENTS ----
+   createLinearGradient and createRadialGradient answer the browser's own CanvasGradient (made by the scratch context:
+   a gradient belongs to no canvas), so the module's addColorStop calls and a replay on a real context work as ever.
+   What it was made of is noted beside it, as the stops are added, so the scene can draw it: its colours along the
+   gradient as one row of the gradient atlas (interpolated the way a canvas does, not premultiplied, then
+   premultiplied), read by the gradient program at each fragment's place along the line or out from the centre.
+   Linear gradients and radial ones about one centre are drawn so; any other gradient goes through the escape hatch. */
+const GRAD_LINEAR=1,GRAD_RADIAL=2,GRAD_OTHER=0;
+const GRAD_W=512,GRAD_ROWS=128;
+const GRADS=new WeakMap();
+let GRADS_WATCHED=false;
+function watchGradients(){
+  if(GRADS_WATCHED)return;GRADS_WATCHED=true;
+  const proto=globalThis.CanvasGradient?.prototype,add=proto?.addColorStop;
+  if(typeof add!=='function')return;
+  proto.addColorStop=function(offset,colour){
+    /* first the browser's own, which throws what a canvas throws */
+    add.apply(this,arguments);
+    const g=GRADS.get(this);
+    if(!g)return;
+    const c=typeof colour==='string'?parseColour(colour):null;
+    if(!c){g.kind=GRAD_OTHER;return;}
+    if(5*g.n+5>g.stops.length)g.stops=growF64(g.stops,5*g.n+5);
+    const s=g.stops,k=5*g.n;s[k]=+offset;s[k+1]=c.r;s[k+2]=c.g;s[k+3]=c.b;s[k+4]=c.a;g.n++;
+  };
+}
+function makeGradient(kind,x0,y0,r0,x1,y1,r1){
+  const x=scratch();
+  const native=kind===GRAD_LINEAR?x.createLinearGradient(x0,y0,x1,y1):x.createRadialGradient(x0,y0,r0,x1,y1,r1);
+  GRADS.set(native,{kind,x0:+x0,y0:+y0,r0:+r0,x1:+x1,y1:+y1,r1:+r1,stops:new Float64Array(20),n:0,row:-1,epoch:-1,rowN:-1,native});
+  return native;
+}
+/* 1: the scene draws it; 0: the escape hatch; -1: it paints nothing (a canvas draws nothing with a gradient of no
+   length) */
+function gradientKind(g){
+  if(g.kind===GRAD_LINEAR)return g.x0===g.x1&&g.y0===g.y1?-1:1;
+  if(g.kind===GRAD_RADIAL){
+    if(g.x0===g.x1&&g.y0===g.y1)return g.r0===g.r1?-1:g.r1>g.r0?1:0;
+    return 0;
+  }
+  return 0;
+}
+let GRAD_ORDER=new Int32Array(16);
+class GradAtlas{
+  constructor(stage){
+    this.data=new Uint8Array(GRAD_W*GRAD_ROWS*4);
+    this.src=new stage.P.BufferImageSource({resource:this.data,width:GRAD_W,height:GRAD_ROWS,format:'rgba8unorm',
+      alphaMode:'premultiplied-alpha',scaleMode:'linear',addressMode:'clamp-to-edge',autoGenerateMipmaps:false});
+    this.cache=new Map();this.n=0;this.epoch=1;this.overflow=false;this.d0=Infinity;this.d1=-1;
+    /* its bytes are the store's to count (see MaskAtlas.say) */
+    const say=()=>stage.textures?.account?.('gradient',GRAD_W*GRAD_ROWS*4);
+    say();stage.onRestored.add(say);
+  }
+  settle(){if(!this.overflow)return;this.cache.clear();this.n=0;this.epoch++;this.overflow=false;}
+  /* the row that holds this gradient's colours; -1 when the atlas is full (overflow is set: the Stage empties it and
+     builds again) */
+  row(g){
+    if(g.epoch===this.epoch&&g.rowN===g.n)return g.row;
+    const s=g.stops,n=g.n;
+    hashStart(n);
+    for(let i=0;i<5*n;i++)hashInt(Math.round(s[i]*65536));
+    const key=hashKey();
+    let row=this.cache.get(key);
+    if(row===undefined){
+      if(this.n>=GRAD_ROWS){this.overflow=true;return -1;}
+      row=this.n++;this.cache.set(key,row);
+      /* the stops in order of their offsets, those of one offset in the order they were added */
+      if(n>GRAD_ORDER.length)GRAD_ORDER=new Int32Array(2*n);
+      const O=GRAD_ORDER;
+      for(let i=0;i<n;i++){let j=i;while(j>0&&s[5*O[j-1]]>s[5*i]){O[j]=O[j-1];j--;}O[j]=i;}
+      const D=this.data,at=row*GRAD_W*4;
+      let i=0;
+      for(let j=0;j<GRAD_W;j++){
+        const t=j/(GRAD_W-1);
+        let r=0,gg=0,b=0,a=0;
+        if(n>0){
+          while(i+1<n&&s[5*O[i+1]]<=t)i++;
+          const p=5*O[i];
+          if(t<s[p]||i===n-1){r=s[p+1];gg=s[p+2];b=s[p+3];a=s[p+4];}
+          else{
+            const q=5*O[i+1],u=(t-s[p])/(s[q]-s[p]);
+            r=s[p+1]+(s[q+1]-s[p+1])*u;gg=s[p+2]+(s[q+2]-s[p+2])*u;b=s[p+3]+(s[q+3]-s[p+3])*u;a=s[p+4]+(s[q+4]-s[p+4])*u;
+          }
+        }
+        const o=at+4*j;
+        D[o]=Math.round(r*a);D[o+1]=Math.round(gg*a);D[o+2]=Math.round(b*a);D[o+3]=Math.round(255*a);
+      }
+      if(row<this.d0)this.d0=row;if(row+1>this.d1)this.d1=row+1;
+    }
+    g.row=row;g.epoch=this.epoch;g.rowN=n;
+    return row;
+  }
+  flush(){if(this.d1>this.d0){this.src.update(this.d0*GRAD_W,this.d1*GRAD_W);this.d0=Infinity;this.d1=-1;}}
+  destroy(){try{this.src.destroy();}catch(_){}}
+}
+/* A gradient at a vertex: GP holds the draw's transform inverted and the gradient's own numbers; gradVertex writes
+   the four numbers the gradient program reads (how far along a linear gradient, the row, and the place of the fragment
+   about a radial gradient's centre in units of its radii's difference). */
+const GP=new Float64Array(12);
+function gradSetup(g,row,a,b,c,d,e,f){
+  const det=a*d-b*c;
+  if(!(Math.abs(det)>1e-12))return false;
+  GP[0]=d/det;GP[1]=-b/det;GP[2]=-c/det;GP[3]=a/det;GP[4]=e;GP[5]=f;GP[6]=(row+0.5)/GRAD_ROWS;
+  if(g.kind===GRAD_LINEAR){
+    const dx=g.x1-g.x0,dy=g.y1-g.y0,den=dx*dx+dy*dy;
+    GP[7]=1;GP[8]=dx/den;GP[9]=dy/den;GP[10]=g.x0;GP[11]=g.y0;
+  }else{
+    const k=1/(g.r1-g.r0);
+    GP[7]=2;GP[8]=k;GP[9]=-g.r0*k;GP[10]=g.x0;GP[11]=g.y0;
+  }
+  return true;
+}
+function gradVertex(V,p,x,y){
+  const X=x-GP[4],Y=y-GP[5],ux=GP[0]*X+GP[2]*Y-GP[10],uy=GP[1]*X+GP[3]*Y-GP[11];
+  V[p+1]=GP[6];
+  if(GP[7]===1){V[p]=ux*GP[8]+uy*GP[9];V[p+2]=0;V[p+3]=0;}
+  else{V[p]=GP[9];V[p+2]=ux*GP[8];V[p+3]=uy*GP[8];}
+}
+
+/* ---- CLIPS OF ANY SHAPE ----
+   A clip that is not one rectangle is makeClip's object for the whole-pixel rectangle around it, with mask: its own
+   shape (points in layer pixels), its rule and the clip it was made inside. Its coverage, its parents' multiplied in,
+   is one cell of the coverage atlas. A layer keeps the masks it made by what they are, so the same clip made again
+   in the next frame is the same object and keeps its cell. */
+/* A clip's own identity, kept on it. makeMask and MaskAtlas.shape ask for it in the middle of their own sums, so
+   the sum they had is put back: without that, a clip made fresh each frame (a rectangle under a transform) wiped the
+   points summed before it, and a mask of the same bounds made in a later frame took the first one's shape and cell. */
+function clipHash(c){
+  if(c.hash!==undefined)return c.hash;
+  const a=HASH_A,b=HASH_B;
+  hashStart(0x504f4c59);
+  hashPairs(c.poly,0,c.n,0,0);
+  c.hash=hashKey();
+  HASH_A=a;HASH_B=b;
+  return c.hash;
+}
+function makeMask(L,path,rule,parent){
+  let x0=Math.floor(path.x0),y0=Math.floor(path.y0),x1=Math.ceil(path.x1),y1=Math.ceil(path.y1);
+  if(parent){x0=Math.max(x0,Math.floor(parent.x0));y0=Math.max(y0,Math.floor(parent.y0));x1=Math.min(x1,Math.ceil(parent.x1));y1=Math.min(y1,Math.ceil(parent.y1));}
+  x0=Math.max(x0,0);y0=Math.max(y0,0);x1=Math.min(x1,L.w);y1=Math.min(y1,L.h);
+  if(!(x1>x0&&y1>y0))return makeClip([0,0,0,0,0,0]);
+  hashStart(0x4d41534b^rule);
+  const P=path.pts,S=path.sub;
+  hashPairs(P,0,path.np,0,0);
+  for(let i=0;i<path.ns;i++)hashInt(S[i]);
+  if(parent){const h=clipHash(parent);hashInt(h/2097152);hashInt(h%2097152);}
+  hashInt(x0);hashInt(y0);hashInt(x1);hashInt(y1);
+  const key=hashKey();
+  const known=L.masks.get(key);
+  if(known)return known;
+  const c=makeClip([x0,y0,x1,y0,x1,y1,x0,y1]);
+  c.mask={pts:P.slice(0,2*path.np),np:path.np,sub:S.slice(0,path.ns),ns:path.ns,rule,parent:parent||null};
+  c.hash=key;
+  if(L.masks.size>=48)L.masks.clear();
+  L.masks.set(key,c);
+  return c;
+}
+/* Is a clip one the shader's strips draw (none, or a rectangle under any transform), or one whose coverage is a
+   cell (a mask, or a polygon that is no rectangle)? */
+function clipIsCell(c){return !!c&&(c.mask!==undefined||!c.frame)&&c.n>=3&&c.x1>c.x0&&c.y1>c.y0;}
+
+/* ---- THE COVERAGE ATLAS ----
+   One picture of coverage for the page: a byte a pixel (one channel on WebGL 2, the same byte in four on WebGL 1).
+   Cells are packed in rows with a pixel of nothing between them and are never freed one by one: when the picture is
+   full it is emptied (and made larger when one frame alone does not fit), and every layer that reads it builds its
+   figures again. Rows that changed are uploaded once a frame. cells: six whole numbers a cell (its place in the
+   atlas and its size).
+   A shape's or a clip's coverage is a FIGURE: a list of parts, each a rectangle of whole layer pixels counted from
+   the figure's corner (parts: seven whole numbers a part: x, y, w, h, then either the place in the atlas of the
+   part's own bytes and -1, or two zeros and the one value of coverage the whole rectangle has). A figure of at most
+   CELL_WHOLE pixels is one part, a cell rasterised whole. A larger one keeps bytes only where an edge passes (strips
+   of marked tiles, see covBeginEdges) and is a rectangle of one value everywhere else, so the script's work, the
+   atlas's room and the upload follow the length of a shape's outline, not its area (a clip of the board's size was
+   1.3 million bytes at 2x, rasterised, kept and uploaded, for some thousands of edge pixels). The bytes are the
+   whole cell's own: the same sums in the same order, the runs where nothing is added skipped (the fixtures put
+   figures together again and compare them byte for byte with the cell rasterised whole).
+   A rectangle of one value reads the RAMP, three rows of the atlas that hold every value once (the middle one is
+   read).
+   A fragment is drawn where its layer pixel stands and reads that pixel's byte, but the read is a linear one: by
+   the last bits of its place it takes in a little of the texel beside, and under a layer stretched by a pixel
+   more of it. Beside a part's border stands another part's pixel, which the atlas does not hold there, so every
+   part with bytes of its own that is not a whole figure has a RING: its border's bytes again, one pixel out on
+   every side (part value -2; -1 is a cell with nothing round it, which is right for a whole figure: outside its
+   bounds a shape covers nothing). At the screen's density a read lands on its texel's centre and the ring changes
+   no pixel (the lines of one level that figures show against whole cells run along a clip's straight edges, where
+   a constant share times a constant colour sits on a rounding boundary); it is there for a layer drawn stretched,
+   which would read the pixel of nothing between cells along every border.
+   Under D17's smaller pass a fragment reads a blend of the layer pixels it spans, two or more across, which no
+   ring of one pixel answers: a stage whose backing store is scaled down keeps every figure whole (whole). */
+const ATLAS_START=1024,CELL_INTS=6,CELL_NONE=-2;
+/* past this many parts or figures since the atlas was emptied, the next time it is full it is emptied, not freed
+   (their lists only grow while the atlas is not emptied) */
+const PARTS_KEEP=1<<18,FIGS_KEEP=1<<16;
+const CELL_WHOLE=4096,WHOLE_ROWS=64,STRIP_ROWS=64,PART_INTS=7,FLAT_BACK=48;
+/* Small shapes summed on the GPU (V_EDGESUM): a shape that would be a whole cell (CELL_WHOLE, WHOLE_ROWS) with at
+   most EDGESUM_MAX edges, filled or stroked in a colour, with no clip of a shape over it, is not rasterised in script:
+   its edges go to the layer's own table (a float texture EDGE_W edges wide, four numbers an edge) and the program
+   sums, for each pixel, the area every edge sweeps in it, which is the script's own sum solved edge by edge, so any
+   polygon (convex or not, one contour or several, either fill rule) gives the bytes the atlas would hold. The table
+   costs nothing to hash, place or upload as a cell would. EDGESUM_FORCE (the suites): '' as the device answers,
+   'off' as a device that cannot (WebGL 1, or a fragment program short of full precision), 'small' small shapes only
+   (a big one the atlas's, not in bands).
+   The program reads its table through a highp sampler (EDGESUM_HEAD). A sampler's precision is lowp unless said
+   (GLSL ES), and a device that keeps to it reads a float texture at half precision: WebKit does (12 Dec 2026, Linux:
+   39.123456 read as 39.09375, and a rounded rectangle's corner pixel 9 levels from the atlas's), and a phone's GPU
+   may. The other programs read 8-bit textures (pictures and the atlases) and keep the default. */
+const EDGESUM_MAX=64,EDGE_W=256;
+/* a quad's cell size, one number: its width plus CELL_PACK times its height, exact in a float's 24 bits while both are
+   under CELL_PACK (a wider or taller shape is the atlas's) */
+const CELL_PACK=4096;
+let EDGESUM_FORCE='';
+/* a shelf of the coverage atlas: its first row, its height, the first column still free, its state */
+const SHELF_INTS=4,SHELF_FREE=0,SHELF_USED=1,SHELF_PINNED=2,SHELF_GONE=3;
+/* the height of the shelf a cell of h rows goes on: its rows and a row of margin above and below, rounded up to 4
+   rows up to 80 (a strip of 64 rows takes 68), to 16 past that, to 64 past 512, so cells of nearly one height share
+   shelves and little of a shelf is lost */
+function shelfClass(h){const H=h+2;return H<=80?(H+3)&~3:H<=512?(H+15)&~15:(H+63)&~63;}
+/* a run of marked tiles is cut at this many, so a strip and its ring fit the atlas at its first size twice over */
+const RUN_TILES=30;
+const MASK_ONE=new Float32Array(2);
+let EDGE_RUNS=new Int32Array(3*256),EDGE_STRIPS=new Int32Array(4*128),EDGE_AT=new Int32Array(2*128),EDGE_FROM=new Int32Array(128);
+let EDGE_GAPS=new Uint8Array(BAND*64),FOLD_PARTS=new Int32Array(PART_INTS*256),FOLD_BYTES=new Uint8Array(4096);
+const CUTS_X=new Float64Array(6),CUTS_Y=new Float64Array(6);
+/* where an axis-aligned rectangle's share of a pixel changes along one axis, inside a..b: the cuts (a first, b last) */
+function rectCuts(out,a,b,p0,p1){
+  let n=0,v=Math.floor(p0);
+  out[n++]=a;
+  if(v>out[n-1]&&v<b)out[n++]=v;
+  v++;if(v>out[n-1]&&v<b)out[n++]=v;
+  v=Math.floor(p1);if(v>out[n-1]&&v<b)out[n++]=v;
+  v++;if(v>out[n-1]&&v<b)out[n++]=v;
+  out[n++]=b;
+  return n;
+}
+class MaskAtlas{
+  constructor(stage){
+    this.stage=stage;this.step=stage.gl2?1:4;
+    this.w=0;this.h=0;this.data=null;this.src=null;this.epoch=0;
+    this.cache=new Map();this.cells=new Int32Array(CELL_INTS*1024);this.nc=0;
+    this.figs=new Int32Array(2*1024);this.nf=0;this.parts=new Int32Array(PART_INTS*2048);this.np=0;this.fp=0;
+    this.rx=0;this.ry=0;this.whole=false;
+    this.d0=Infinity;this.d1=-1;this.spans=[];this.overflow=false;this.needW=0;this.needH=0;
+    /* the shelves (SHELF_INTS each; ns of them, some gone), the shelf of each row, the open shelf of each height
+       class, the rows below which there are shelves; one bit a shelf for what the layers read (Layer.shelfMarks) */
+    this.shelves=new Int32Array(SHELF_INTS*256);this.ns=0;this.rows=null;this.open=null;this.top=0;
+    this.markWords=0;this.live=null;
+    /* while a frame is built: the shelves cells went to since the last pass (their figures may not be drawn yet),
+       the clips' figures the shape being made reads, and whether this pass has freed shelves already */
+    this.fresh=null;this.held=[];this.tried=false;
+    /* gen: changes whenever a figure may have lost its bytes (emptied, freed); memo: the clips' own note of their
+       figure holds while it stays; misses: cells that found no room (a layer that met one builds again) */
+    this.gen=0;this.memo=0;this.misses=0;
+    this.max=Math.min(4096,stage.gl.getParameter(stage.gl.MAX_TEXTURE_SIZE)|0||2048);
+    this.rasters=0;this.pixels=0;this.hits=0;this.resets=0;this.frees=0;
+    this._make(ATLAS_START,ATLAS_START);
+    stage.onRestored.add(()=>this.say());
+  }
+  /* What the atlas holds in graphics memory is said to the store, which counts everything the page holds there
+     (its total, its peak, its budget): one absolute number under one name, again whenever it changes and after a
+     restored context (the store forgets what it was told at the loss). One byte a pixel on WebGL 2, four on
+     WebGL 1. A store without that call (before the reader's change) is not told, and Stage.report adds the
+     bytes itself. */
+  say(){this.stage.textures?.account?.('coverage',this.w*this.h*this.step);}
+  /* (the atlas before it, when there was one, is the stage's to destroy once no shader reads it: Stage._render).
+     Read with linear filtering: a cell sits on whole layer pixels, so at the screen's own density a fragment reads
+     exactly its texel (measured: the same pixels as nearest), and under D17's smaller pass it reads a blend of the
+     layer pixels it spans instead of one of them. */
+  _make(w,h){
+    this.w=w;this.h=h;this.data=new Uint8Array(w*h*this.step);
+    this.rows=new Int16Array(h);this.open=new Int16Array((h>>2)+2);
+    this.markWords=((h>>2)+33)>>5;this.live=new Uint32Array(this.markWords);this.fresh=new Uint32Array(this.markWords);
+    this.src=new this.stage.P.BufferImageSource({resource:this.data,width:w,height:h,format:this.step===1?'r8unorm':'rgba8unorm',
+      alphaMode:'no-premultiply-alpha',scaleMode:'linear',addressMode:'clamp-to-edge',autoGenerateMipmaps:false});
+    this._clear(false);
+    this.say();
+  }
+  _clear(wipe){
+    if(wipe)this.data.fill(0);
+    this.cache.clear();this.nc=0;this.epoch++;this.memo++;this.gen++;this.overflow=false;this.needW=0;this.needH=0;this.resets++;
+    this.nf=0;this.np=0;this.fp=0;
+    this.ns=0;this.top=0;this.open.fill(-1);this.spans.length=0;this.fresh.fill(0);this.held.length=0;this.tried=false;
+    this.d0=0;this.d1=this.h;
+    /* what a draw with no mask reads: the middle of a block of full coverage */
+    const c=this.alloc(3,3),ax=this.cells[c*CELL_INTS],ay=this.cells[c*CELL_INTS+1],st=this.step;
+    for(let y=0;y<3;y++)this.data.fill(255,((ay+y)*this.w+ax)*st,((ay+y)*this.w+ax+3)*st);
+    MASK_ONE[0]=(ax+1.5)/this.w;MASK_ONE[1]=(ay+1.5)/this.h;
+    /* the ramp: every value of coverage once, three rows of it (a rectangle of one value reads the middle of its
+       pixel in the middle row, so nothing but its value is ever above or below what it reads) */
+    const r=this.alloc(256,3);
+    this.rx=this.cells[r*CELL_INTS];this.ry=this.cells[r*CELL_INTS+1]+1;
+    for(let y=this.ry-1;y<=this.ry+1;y++)for(let v=0;v<256;v++)this.data.fill(v,(y*this.w+this.rx+v)*st,(y*this.w+this.rx+v+1)*st);
+    /* their shelf is never freed */
+    for(let s=0;s<this.ns;s++)this.shelves[s*SHELF_INTS+3]=SHELF_PINNED;
+  }
+  /* After a pass that ended with no room (alloc has freed once in the pass already). The first time in a frame, the
+     shelves no layer reads now are freed (no layer builds again but the ones that found no room); when none is, or
+     the figures' lists have grown long, or it is
+     the second time, the atlas is emptied (every layer that reads it builds again), and made larger when it was
+     already empty for this frame. `again`: a number of the frame's builds after the first, or a boolean. */
+  settle(again){
+    this.fresh.fill(0);this.held.length=0;this.tried=false;
+    if(!this.overflow)return;
+    if(!again&&this.np<PARTS_KEEP&&this.nf<FIGS_KEEP&&this._free()){this.overflow=false;this.needW=0;this.needH=0;return;}
+    again=again>1||again===true;
+    /* larger: as wide and as tall as the widest and the tallest cell asked for need, and the second time taller
+       (shelves run the atlas's width: more of them is more height), or wider once as tall as wide */
+    let w=this.w,h=this.h;
+    while(this.needW+2>w&&w<this.max)w*=2;
+    while(shelfClass(this.needH)>h&&h<this.max)h*=2;
+    if(again&&w===this.w&&h===this.h){if(h<this.max&&h<=w)h*=2;else if(w<this.max)w*=2;else if(h<this.max)h*=2;}
+    if(w!==this.w||h!==this.h)this._make(w,h);else this._clear(true);
+  }
+  /* Room for a cell of w by h with a pixel of margin all round: on the open shelf of its height class, else on a
+     freed shelf (the lowest that holds it, cut to the class), else on a new one, else on any shelf with room. The
+     cell's corner is in cells[c] (read at once: the slots are reused). -1: no room (overflow is set). */
+  alloc(w,h){
+    if(w>this.needW)this.needW=w;if(h>this.needH)this.needH=h;
+    const H=shelfClass(h),S=this.shelves,F=this.fresh;
+    let s=w+2>this.w||H>this.h?-1:this.open[H>>2];
+    /* a shelf takes cells only in the frame (the pass) it was opened or last given one: a moving layer's cells of one
+       frame share shelves, and a shelf of an earlier frame holds only cells of that frame, so it is freed whole once
+       no layer reads it (cells of many frames on one shelf kept it, and the room of the old ones, until the atlas was
+       emptied) */
+    if(s>=0&&!(F[s>>5]&(1<<(s&31))))s=-1;
+    if(s<0||S[s*SHELF_INTS+2]+w+2>this.w)s=w+2>this.w||H>this.h?-1:this._shelf(H,w);
+    /* full: once a pass, the shelves no layer reads are freed at once (the layer being built goes on, and no other
+       builds again), rather than after the pass, when the cells that found no room have to be made again */
+    if(s<0&&!this.tried&&w+2<=this.w&&H<=this.h&&!this.overflow&&this.np<PARTS_KEEP&&this.nf<FIGS_KEEP){
+      this.tried=true;
+      if(this._free())s=this._shelf(H,w);
+    }
+    if(s<0){this.overflow=true;this.misses++;return -1;}
+    this.fresh[s>>5]|=1<<(s&31);
+    const k=s*SHELF_INTS,x=this.shelves[k+2]+1,y=this.shelves[k]+1;
+    this.shelves[k+2]+=w+1;
+    const c=(this.nc++)&1023,C=this.cells,q=c*CELL_INTS;
+    C[q]=x;C[q+1]=y;C[q+2]=w;C[q+3]=h;C[q+4]=0;C[q+5]=0;
+    this._dirty(y,y+h);
+    return c;
+  }
+  _shelf(H,w){
+    let S=this.shelves,best=-1,bh=1<<30;
+    /* a shelf in use with room, at most a quarter taller, given cells in this pass: cells of nearby heights share one
+       (a frame of shapes of many sizes opens a few shelves, not one a size) */
+    const near=H+Math.max(4,H>>2),F=this.fresh;
+    for(let s=0;s<this.ns;s++){
+      const k=s*SHELF_INTS;
+      if(S[k+3]===SHELF_USED&&(F[s>>5]&(1<<(s&31)))&&S[k+1]>=H&&S[k+1]<=near&&S[k+1]<bh&&S[k+2]+w+2<=this.w){best=s;bh=S[k+1];}
+    }
+    if(best>=0){this.open[H>>2]=best;return best;}
+    for(let s=0;s<this.ns;s++){const k=s*SHELF_INTS;if(S[k+3]===SHELF_FREE&&S[k+1]>=H&&S[k+1]<bh){best=s;bh=S[k+1];}}
+    if(best<0&&this.top+H<=this.h){best=this._record();S=this.shelves;const k=best*SHELF_INTS;S[k]=this.top;S[k+1]=H;this.top+=H;}
+    if(best>=0){
+      let k=best*SHELF_INTS;
+      if(S[k+1]-H>=4){
+        /* the rest of a taller freed shelf stays free */
+        const r=this._record();S=this.shelves;k=best*SHELF_INTS;
+        const q=r*SHELF_INTS;S[q]=S[k]+H;S[q+1]=S[k+1]-H;S[q+2]=0;S[q+3]=SHELF_FREE;
+        this.rows.fill(r,S[q],S[q]+S[q+1]);
+        S[k+1]=H;
+      }
+      S[k+2]=0;S[k+3]=SHELF_USED;
+      this.rows.fill(best,S[k],S[k]+H);
+      /* its margins as the bytes say (zero): the GPU's copy may still hold what an earlier shelf put there */
+      this._dirty(S[k],S[k]+H);
+      this.open[H>>2]=best;
+      return best;
+    }
+    /* any shelf with room that is tall enough, the lowest; else the last shelf, made taller where the atlas has
+       the rows (so a few tall cells of other heights still go side by side) */
+    bh=1<<30;
+    let last=-1;
+    for(let s=0;s<this.ns;s++){
+      const k=s*SHELF_INTS;
+      if(S[k+3]!==SHELF_USED&&S[k+3]!==SHELF_PINNED)continue;
+      if(S[k]+S[k+1]===this.top)last=s;
+      if(S[k+1]>=H&&S[k+1]<bh&&S[k+2]+w+2<=this.w){best=s;bh=S[k+1];}
+    }
+    if(best<0&&last>=0){
+      const k=last*SHELF_INTS;
+      if(S[k+2]+w+2<=this.w&&S[k]+H<=this.h){S[k+1]=H;this.top=S[k]+H;this.rows.fill(last,S[k],this.top);best=last;}
+    }
+    return best;
+  }
+  /* a shelf's slot: a gone one again, or a new one */
+  _record(){
+    const S=this.shelves;
+    for(let s=0;s<this.ns;s++)if(S[s*SHELF_INTS+3]===SHELF_GONE)return s;
+    if((this.ns+1)*SHELF_INTS>S.length)this.shelves=growI32(S,(this.ns+1)*SHELF_INTS);
+    return this.ns++;
+  }
+  /* Frees every shelf no layer on the page reads (what each layer's last build drew from, Layer.shelfMarks; a layer
+     built for an earlier atlas reads nothing of it). A layer whose canvas left the page holds nothing: it is not
+     drawn, and one that read a freed shelf builds again before it is drawn or read. The bytes are zeroed, a figure
+     with bytes there is forgotten (made again when drawn), and free shelves side by side become one. False: none
+     was freed. */
+  _free(){
+    const S=this.shelves,L=this.live,MW=this.markWords,away=[],P=this.parts,F=this.figs,R=this.rows;
+    L.set(this.fresh);
+    for(const f of this.held)for(let q=F[2*f]*PART_INTS,e=q+F[2*f+1]*PART_INTS;q<e;q+=PART_INTS)
+      if(P[q+6]<0){const s=R[P[q+5]];L[s>>5]|=1<<(s&31);}
+    for(const sf of this.stage.surfaces)for(const l of sf.layers){
+      const m=l.shelfMarks;
+      if(!m||m.length!==MW||!l.usesMask||l.maskEpoch!==this.epoch)continue;
+      if(l.el&&!l.el.isConnected){away.push(l);continue;}
+      for(let i=0;i<MW;i++)L[i]|=m[i];
+    }
+    let freed=0;
+    const row=this.w*this.step;
+    for(let s=0;s<this.ns;s++){
+      const k=s*SHELF_INTS;
+      if(S[k+3]!==SHELF_USED||(L[s>>5]&(1<<(s&31))))continue;
+      S[k+3]=SHELF_FREE;S[k+2]=0;
+      this.data.fill(0,S[k]*row,(S[k]+S[k+1])*row);
+      freed++;
+    }
+    if(!freed)return false;
+    for(const l of away){
+      const m=l.shelfMarks;
+      for(let i=0;i<MW;i++){
+        let b=m[i];
+        while(b){const s=(i<<5)+31-Math.clz32(b);b&=~(1<<(s&31));if(S[s*SHELF_INTS+3]===SHELF_FREE){l.maskEpoch=-1;i=MW;break;}}
+      }
+    }
+    /* no class keeps a freed shelf open (one made taller is open under the height it had too) */
+    const O=this.open;
+    for(let i=0;i<O.length;i++)if(O[i]>=0&&S[O[i]*SHELF_INTS+3]===SHELF_FREE)O[i]=-1;
+    for(const [key,f] of this.cache){
+      if(f<0)continue;
+      for(let q=F[2*f]*PART_INTS,e=q+F[2*f+1]*PART_INTS;q<e;q+=PART_INTS)
+        if(P[q+6]<0&&S[R[P[q+5]]*SHELF_INTS+3]===SHELF_FREE){this.cache.delete(key);break;}
+    }
+    /* free shelves side by side as one (by their first rows); free ones at the top give their rows back */
+    const order=[];
+    for(let s=0;s<this.ns;s++)if(S[s*SHELF_INTS+3]!==SHELF_GONE)order.push(s);
+    order.sort((a,b)=>S[a*SHELF_INTS]-S[b*SHELF_INTS]);
+    for(let i=order.length-1;i>0;i--){
+      const a=order[i-1]*SHELF_INTS,b=order[i]*SHELF_INTS;
+      if(S[a+3]===SHELF_FREE&&S[b+3]===SHELF_FREE){S[a+1]+=S[b+1];S[b+3]=SHELF_GONE;R.fill(order[i-1],S[a],S[a]+S[a+1]);}
+    }
+    for(let i=order.length-1;i>=0;i--){
+      const k=order[i]*SHELF_INTS;
+      if(S[k+3]===SHELF_GONE)continue;
+      if(S[k+3]!==SHELF_FREE||S[k]+S[k+1]!==this.top)break;
+      this.top=S[k];S[k+3]=SHELF_GONE;
+    }
+    this.memo++;this.gen++;this.frees++;
+    return true;
+  }
+  /* rows y0..y1 changed: uploaded at the next flush, in as few runs of rows as they make */
+  _dirty(y0,y1){
+    const P=this.spans;
+    for(let i=0;i<P.length;i+=2)if(y0<=P[i+1]+8&&y1>=P[i]-8){if(y0<P[i])P[i]=y0;if(y1>P[i+1])P[i+1]=y1;return;}
+    P.push(y0,y1);
+  }
+  flush(){
+    this.fresh.fill(0);this.held.length=0;this.tried=false;
+    const P=this.spans;
+    if(this.d1>this.d0)P.push(this.d0,Math.min(this.h,this.d1));
+    this.d0=Infinity;this.d1=-1;
+    if(!P.length)return;
+    const n=P.length>>1,idx=[];
+    for(let i=0;i<n;i++)idx.push(i);
+    idx.sort((a,b)=>P[2*a]-P[2*b]);
+    let a=P[2*idx[0]],b=P[2*idx[0]+1];
+    for(let j=1;j<=n;j++){
+      if(j<n&&P[2*idx[j]]<=b+8){if(P[2*idx[j]+1]>b)b=P[2*idx[j]+1];continue;}
+      this.src.update(a*this.w,Math.min(this.h,b)*this.w);
+      if(j<n){a=P[2*idx[j]];b=P[2*idx[j]+1];}
+    }
+    P.length=0;
+  }
+  /* ---- figures ---- */
+  _part(x,y,w,h,ax,ay,v){
+    if((this.np+1)*PART_INTS>this.parts.length)this.parts=growI32(this.parts,(this.np+1)*PART_INTS);
+    const P=this.parts,k=this.np++*PART_INTS;
+    P[k]=x;P[k+1]=y;P[k+2]=w;P[k+3]=h;P[k+4]=ax;P[k+5]=ay;P[k+6]=v;
+  }
+  /* a rectangle of one value: joined to the one right above it when that has its columns and its value */
+  _flat(x,y,w,h,v){
+    const P=this.parts;
+    for(let q=this.np-1,n=0;q>=this.fp&&n<FLAT_BACK;q--,n++){
+      const k=q*PART_INTS;
+      if(P[k+6]===v&&P[k]===x&&P[k+2]===w&&P[k+1]+P[k+3]===y){P[k+3]+=h;return;}
+    }
+    this._part(x,y,w,h,0,0,v);
+  }
+  /* the parts made since the last figure are one: its number */
+  _fig(){
+    if((this.nf+1)*2>this.figs.length)this.figs=growI32(this.figs,(this.nf+1)*2);
+    const f=this.nf++;
+    this.figs[2*f]=this.fp;this.figs[2*f+1]=this.np-this.fp;this.fp=this.np;
+    return f;
+  }
+  _drop(){this.np=this.fp;}
+  /* the ring round the w by h bytes at (ax, ay), which were given room for it (alloc of two more each way): the
+     bytes of the border again, the corners with them */
+  _ring(ax,ay,w,h){
+    const D=this.data,st=this.step,AW=this.w;
+    for(let y=0;y<h;y++){
+      const o=((ay+y)*AW+ax)*st,e=o+(w-1)*st;
+      if(st===1){D[o-1]=D[o];D[e+1]=D[e];}
+      else{D[o-4]=D[o-3]=D[o-2]=D[o-1]=D[o];D[e+4]=D[e+5]=D[e+6]=D[e+7]=D[e];}
+    }
+    const top=(ay*AW+ax-1)*st,bottom=((ay+h-1)*AW+ax-1)*st,n=(w+2)*st,row=AW*st;
+    D.copyWithin(top-row,top,top+n);D.copyWithin(bottom+row,bottom,bottom+n);
+  }
+  /* The coverage of closed polygons over the w by h pixels at (ox, oy) of their own coordinates, added to the figure
+     being made as parts that stand at (X, Y) of it. False: no room (overflow is set). */
+  _cover(pts,base,np,sub,sub0,ns,ox,oy,w,h,rule,X,Y){
+    if(this.whole||(w*h<=CELL_WHOLE&&h<=WHOLE_ROWS)){
+      const c=this.alloc(w,h);
+      if(c<0)return false;
+      const ax=this.cells[c*CELL_INTS],ay=this.cells[c*CELL_INTS+1],st=this.step;
+      const A=covBegin(w,h);
+      covPolys(A,w,h,pts,base,np,sub,sub0,ns,ox,oy);
+      covEnd(A,w,h,rule,this.data,(ay*this.w+ax)*st,this.w*st,st);
+      this._part(X,Y,w,h,ax,ay,-1);
+      this.pixels+=w*h;
+      return true;
+    }
+    const A=covBeginEdges(w,h);
+    covPolys(A,w,h,pts,base,np,sub,sub0,ns,ox,oy);
+    COV_MK=null;
+    return this._edges(A,w,h,rule,X,Y);
+  }
+  /* A large cell from its marked accumulator. Each band's runs of marked tiles are strips (a run that stands exactly
+     under one of the band above goes on in that one's strip, up to STRIP_ROWS rows); the strips' pixels are summed
+     and written as covEnd writes a whole cell, each row's sum carried over the stretches between them, where nothing
+     was added: there the row has one value, and rows of one value over one stretch are one rectangle. */
+  _edges(A,w,h,rule,X,Y){
+    const W=w+2,cols=COV_COLS,MK=COV_MARKS,real=((w-1)>>TILE_SHIFT)+1,bands=((h-1)>>BAND_SHIFT)+1;
+    const st=this.step,AW=this.w,odd=rule===RULE_EVENODD;
+    if(bands+1>EDGE_FROM.length)EDGE_FROM=new Int32Array(2*(bands+1));
+    const from=EDGE_FROM;
+    let nr=0,nst=0;
+    for(let b=0;b<bands;b++){
+      from[b]=nr;
+      const m=b*cols,y0=b<<BAND_SHIFT,bh=Math.min(BAND,h-y0),p0=b>0?from[b-1]:0,p1=nr;
+      for(let c=0;c<real;){
+        if(!MK[m+c]){c++;continue;}
+        let e=c+1;
+        while(e<real&&MK[m+e]&&e-c<RUN_TILES)e++;
+        const x0=c<<TILE_SHIFT,x1=Math.min(w,e<<TILE_SHIFT);
+        let s=-1;
+        if(b>0)for(let q=p0;q<p1;q++)if(EDGE_RUNS[3*q]===x0&&EDGE_RUNS[3*q+1]===x1){const t=EDGE_RUNS[3*q+2];if(EDGE_STRIPS[4*t+3]+bh<=STRIP_ROWS)s=t;break;}
+        if(s<0){
+          if(4*(nst+1)>EDGE_STRIPS.length)EDGE_STRIPS=growI32(EDGE_STRIPS,4*(nst+1));
+          s=nst++;EDGE_STRIPS[4*s]=x0;EDGE_STRIPS[4*s+1]=y0;EDGE_STRIPS[4*s+2]=x1-x0;EDGE_STRIPS[4*s+3]=0;
+        }
+        EDGE_STRIPS[4*s+3]+=bh;
+        if(3*(nr+1)>EDGE_RUNS.length)EDGE_RUNS=growI32(EDGE_RUNS,3*(nr+1));
+        EDGE_RUNS[3*nr]=x0;EDGE_RUNS[3*nr+1]=x1;EDGE_RUNS[3*nr+2]=s;nr++;
+        c=e;
+      }
+    }
+    from[bands]=nr;
+    /* room for every strip, or none is written (the accumulator is emptied all the same) */
+    if(2*nst>EDGE_AT.length)EDGE_AT=new Int32Array(4*nst);
+    let ok=true,px=0;
+    for(let s=0;s<nst&&ok;s++){
+      const c=this.alloc(EDGE_STRIPS[4*s+2]+2,EDGE_STRIPS[4*s+3]+2);
+      if(c<0)ok=false;
+      else{EDGE_AT[2*s]=this.cells[c*CELL_INTS]+1;EDGE_AT[2*s+1]=this.cells[c*CELL_INTS+1]+1;px+=EDGE_STRIPS[4*s+2]*EDGE_STRIPS[4*s+3];}
+    }
+    const R=EDGE_RUNS,S=EDGE_STRIPS,AT=EDGE_AT,D=this.data;
+    for(let b=0;b<bands;b++){
+      const y0=b<<BAND_SHIFT,bh=Math.min(BAND,h-y0),r0=from[b],r1=from[b+1],n=r1-r0;
+      if((n+1)*BAND>EDGE_GAPS.length)EDGE_GAPS=new Uint8Array(2*(n+1)*BAND);
+      const GV=EDGE_GAPS;
+      for(let y=y0;y<y0+bh;y++){
+        const row=y*W;
+        let acc=0;
+        for(let r=r0;r<r1;r++){
+          const x0=R[3*r],x1=R[3*r+1];
+          GV[(r-r0)*BAND+y-y0]=covByte(acc,odd);
+          if(ok){
+            const s=R[3*r+2];
+            let o=((AT[2*s+1]+y-S[4*s+1])*AW+AT[2*s])*st;
+            for(let x=x0;x<x1;x++){
+              acc+=A[row+x];A[row+x]=0;
+              let v=acc<0?-acc:acc;
+              if(odd){v-=2*Math.floor(v/2);if(v>1)v=2-v;}
+              else if(v>1)v=1;
+              const byte=(v*255+0.5)|0;
+              if(st===1)D[o++]=byte;else{D[o]=D[o+1]=D[o+2]=D[o+3]=byte;o+=4;}
+            }
+          }else for(let x=x0;x<x1;x++)A[row+x]=0;
+        }
+        GV[n*BAND+y-y0]=covByte(acc,odd);
+        A[row+w]=0;A[row+w+1]=0;
+      }
+      if(!ok)continue;
+      for(let g=0;g<=n;g++){
+        const gx0=g===0?0:R[3*(r0+g-1)+1],gx1=g===n?w:R[3*(r0+g)];
+        if(gx1<=gx0)continue;
+        let v0=GV[g*BAND],ys=0;
+        for(let i=1;i<=bh;i++){
+          const v=i<bh?GV[g*BAND+i]:-1;
+          if(v===v0)continue;
+          if(v0>0)this._flat(X+gx0,Y+y0+ys,gx1-gx0,i-ys,v0);
+          v0=v;ys=i;
+        }
+      }
+    }
+    if(!ok)return false;
+    for(let s=0;s<nst;s++){
+      this._ring(AT[2*s],AT[2*s+1],S[4*s+2],S[4*s+3]);
+      this._part(X+S[4*s],Y+S[4*s+1],S[4*s+2],S[4*s+3],AT[2*s],AT[2*s+1],-2);
+    }
+    this.pixels+=px;
+    return true;
+  }
+  /* The figure being made, whose corner stands at (gx, gy) of the layer, times figure f, whose corner stands at
+     (cx, cy): the coverage of both (a shape inside a clip, a clip inside its parent). A part with bytes of its own is
+     multiplied pixel by pixel. A rectangle of one value becomes, for each part of f it meets, a rectangle of one
+     value, or that part's own bytes (read where they are when the rectangle was full coverage, a new cell of them
+     scaled otherwise). False: no room. */
+  _under(gx,gy,f,cx,cy){
+    const n=this.np-this.fp,st=this.step,AW=this.w;
+    if(n*PART_INTS>FOLD_PARTS.length)FOLD_PARTS=new Int32Array(2*n*PART_INTS);
+    const mine=FOLD_PARTS;
+    for(let i=0,from=this.fp*PART_INTS;i<n*PART_INTS;i++)mine[i]=this.parts[from+i];
+    this.np=this.fp;
+    const c0=this.figs[2*f]*PART_INTS,c1=c0+this.figs[2*f+1]*PART_INTS;
+    for(let i=0;i<n;i++){
+      const k=i*PART_INTS,x=gx+mine[k],y=gy+mine[k+1],w=mine[k+2],h=mine[k+3],ax=mine[k+4],ay=mine[k+5],v=mine[k+6];
+      const D=this.data;
+      if(v<0){
+        /* f's coverage over this part's pixels (nothing where f has no part), then the product */
+        if(w*h>FOLD_BYTES.length)FOLD_BYTES=new Uint8Array(2*w*h);
+        const m=FOLD_BYTES;
+        let all=false,any=false;
+        for(let q=c0;q<c1;q+=PART_INTS){
+          const P=this.parts,qx=cx+P[q],qy=cy+P[q+1],ix0=Math.max(x,qx),iy0=Math.max(y,qy),ix1=Math.min(x+w,qx+P[q+2]),iy1=Math.min(y+h,qy+P[q+3]);
+          if(ix1<=ix0||iy1<=iy0)continue;
+          const qv=P[q+6];
+          if(qv===255&&ix0===x&&iy0===y&&ix1===x+w&&iy1===y+h){all=true;break;}
+          if(!any){m.fill(0,0,w*h);any=true;}
+          for(let Y=iy0;Y<iy1;Y++){
+            const to=(Y-y)*w+ix0-x;
+            if(qv>=0)m.fill(qv,to,to+ix1-ix0);
+            else{let o=((P[q+5]+Y-qy)*AW+P[q+4]+ix0-qx)*st;for(let X=0;X<ix1-ix0;X++,o+=st)m[to+X]=D[o];}
+          }
+        }
+        if(!all){
+          if(!any)m.fill(0,0,w*h);
+          for(let Y=0;Y<h;Y++){
+            let o=((ay+Y)*AW+ax)*st;
+            for(let X=0;X<w;X++,o+=st){
+              const c=m[Y*w+X];
+              if(c===255)continue;
+              const b=(D[o]*c+127)/255|0;
+              if(st===1)D[o]=b;else D[o]=D[o+1]=D[o+2]=D[o+3]=b;
+            }
+          }
+          if(v===-2)this._ring(ax,ay,w,h);
+        }
+        this._part(mine[k],mine[k+1],w,h,ax,ay,v);
+        continue;
+      }
+      for(let q=c0;q<c1;q+=PART_INTS){
+        const P=this.parts,qx=cx+P[q],qy=cy+P[q+1],ix0=Math.max(x,qx),iy0=Math.max(y,qy),ix1=Math.min(x+w,qx+P[q+2]),iy1=Math.min(y+h,qy+P[q+3]);
+        if(ix1<=ix0||iy1<=iy0)continue;
+        const qv=P[q+6],iw=ix1-ix0,ih=iy1-iy0;
+        if(qv>=0){
+          const b=qv===255?v:(v*qv+127)/255|0;
+          if(b>0)this._part(ix0-gx,iy0-gy,iw,ih,0,0,b);
+        }else if(v===255)this._part(ix0-gx,iy0-gy,iw,ih,P[q+4]+ix0-qx,P[q+5]+iy0-qy,-1);
+        else{
+          const from=((P[q+5]+iy0-qy)*AW+P[q+4]+ix0-qx)*st,c=this.alloc(iw+2,ih+2);
+          if(c<0)return false;
+          const bx=this.cells[c*CELL_INTS]+1,by=this.cells[c*CELL_INTS+1]+1;
+          for(let Y=0;Y<ih;Y++){
+            let o=((by+Y)*AW+bx)*st,s=from+Y*AW*st;
+            for(let X=0;X<iw;X++,o+=st,s+=st){
+              const cv=D[s],b=cv===255?v:(v*cv+127)/255|0;
+              if(st===1)D[o]=b;else D[o]=D[o+1]=D[o+2]=D[o+3]=b;
+            }
+          }
+          this.pixels+=iw*ih;
+          this._ring(bx,by,iw,ih);
+          this._part(ix0-gx,iy0-gy,iw,ih,bx,by,-2);
+        }
+      }
+    }
+    return true;
+  }
+  /* The figure being made, whose corner stands at (gx, gy), inside a rectangle along the axes: each pixel times the
+     share of it the rectangle covers. A rectangle of one value is cut where that share changes (the rectangle's own
+     edge pixels), and each piece keeps one value. */
+  _underRect(gx,gy,px0,py0,px1,py1){
+    const n=this.np-this.fp,st=this.step,AW=this.w,D=this.data;
+    if(n*PART_INTS>FOLD_PARTS.length)FOLD_PARTS=new Int32Array(2*n*PART_INTS);
+    const mine=FOLD_PARTS;
+    for(let i=0,from=this.fp*PART_INTS;i<n*PART_INTS;i++)mine[i]=this.parts[from+i];
+    this.np=this.fp;
+    for(let i=0;i<n;i++){
+      const k=i*PART_INTS,x=gx+mine[k],y=gy+mine[k+1],w=mine[k+2],h=mine[k+3],ax=mine[k+4],ay=mine[k+5],v=mine[k+6];
+      if(v<0){
+        for(let Y=0;Y<h;Y++){
+          const wy=Math.max(0,Math.min(y+Y+1,py1)-Math.max(y+Y,py0));
+          let o=((ay+Y)*AW+ax)*st;
+          for(let X=0;X<w;X++,o+=st){
+            const wx=Math.max(0,Math.min(x+X+1,px1)-Math.max(x+X,px0)),b=(D[o]*wx*wy+0.5)|0;
+            if(st===1)D[o]=b;else D[o]=D[o+1]=D[o+2]=D[o+3]=b;
+          }
+        }
+        if(v===-2)this._ring(ax,ay,w,h);
+        this._part(mine[k],mine[k+1],w,h,ax,ay,v);
+        continue;
+      }
+      const nx=rectCuts(CUTS_X,x,x+w,px0,px1),ny=rectCuts(CUTS_Y,y,y+h,py0,py1);
+      for(let j=0;j<ny-1;j++){
+        const ya=CUTS_Y[j],yb=CUTS_Y[j+1],wy=Math.max(0,Math.min(ya+1,py1)-Math.max(ya,py0));
+        for(let q=0;q<nx-1;q++){
+          const xa=CUTS_X[q],xb=CUTS_X[q+1],wx=Math.max(0,Math.min(xa+1,px1)-Math.max(xa,px0)),b=(v*wx*wy+0.5)|0;
+          if(b>0)this._flat(xa-gx,ya-gy,xb-xa,yb-ya,b);
+        }
+      }
+    }
+  }
+  /* (fixtures) a figure's coverage put together again: w * h bytes from its corner */
+  bytes(f,w,h){
+    const out=new Uint8Array(w*h),P=this.parts,D=this.data,st=this.step;
+    for(let q=this.figs[2*f]*PART_INTS,e=q+this.figs[2*f+1]*PART_INTS;q<e;q+=PART_INTS){
+      const x=P[q],y=P[q+1],pw=P[q+2],ph=P[q+3],v=P[q+6];
+      for(let j=0;j<ph;j++)for(let i=0;i<pw;i++){
+        const X=x+i,Y=y+j;
+        if(X<0||Y<0||X>=w||Y>=h)continue;
+        out[Y*w+X]=v<0?D[((P[q+5]+j)*this.w+P[q+4]+i)*st]:v;
+      }
+    }
+    return out;
+  }
+  /* The figure of shape draw i of layer L, rasterised if none holds this very shape yet. -1: nothing to draw (an
+     empty shape, or no room: overflow is set). */
+  shape(L,i){
+    const o=L.ops,k=i*OP_STRIDE,X=L.xo,j=i*XS;
+    const bx0=o[k+21],by0=o[k+22],bw=o[k+23]-bx0,bh=o[k+24]-by0;
+    if(!(bw>0&&bh>0))return -1;
+    const base=X[j],np=X[j+1],sub0=X[j+2],ns=X[j+3],rule=X[j+4],stroke=X[j+5]===1;
+    const clip=L.clips[i],fold=clipIsCell(clip)?clip:null;
+    const P=L.pts,S=L.subs;
+    this.whole=this.stage.scale<1;this.held.length=0;
+    const key=shapeKey(L,i,this.whole?4:0,fold);
+    const hit=this.cache.get(key);
+    if(hit!==undefined){this.hits++;return hit===CELL_NONE?-1:hit;}
+    let pts=P,pb=base,pn=np,sub=S,sb=sub0,sn=ns,tx0=bx0,ty0=by0,w=bw,h=bh,fill=rule;
+    if(stroke){
+      const out=strokeOutline(P,base,np,S,L.cls,sub0,ns,o[k+2],o[k+3],o[k+4],o[k+5],o[k+6],o[k+7],X[j+6],X[j+7],X[j+8],X[j+9],L.dashes,X[j+10],X[j+11],X[j+12]);
+      pts=out.pts;pb=0;pn=out.np;sub=out.sub;sb=0;sn=out.ns;fill=RULE_NONZERO;
+      tx0=Math.max(bx0,Math.floor(out.x0));ty0=Math.max(by0,Math.floor(out.y0));
+      w=Math.min(bx0+bw,Math.ceil(out.x1))-tx0;h=Math.min(by0+bh,Math.ceil(out.y1))-ty0;
+    }
+    if(!(w>0&&h>0)||pn<3){this.cache.set(key,CELL_NONE);return -1;}
+    let cf=-1;
+    if(fold){cf=this.clip(L,fold);if(cf<0){if(!this.overflow)this.cache.set(key,CELL_NONE);return -1;}}
+    /* the figure's corner is the corner of the draw's bounds */
+    if(!this._cover(pts,pb,pn,sub,sb,sn,tx0,ty0,w,h,fill,tx0-bx0,ty0-by0)
+      ||(fold&&!this._under(bx0,by0,cf,Math.floor(Math.max(0,fold.x0)),Math.floor(Math.max(0,fold.y0))))){this._drop();return -1;}
+    this.rasters++;
+    const f=this._fig();
+    this.cache.set(key,f);
+    return f;
+  }
+  /* The figure of a clip's coverage (clipIsCell), its parents' multiplied in; its corner stands at the clip's own
+     (its bounds, cut at the layer's, in whole pixels). -1: it covers nothing, or no room. */
+  clip(L,c){
+    if(c.cellEpoch===this.memo){if(c.cell>=0)this.held.push(c.cell);return c.cell;}
+    const x0=Math.floor(Math.max(0,c.x0)),y0=Math.floor(Math.max(0,c.y0)),w=Math.ceil(Math.min(L.w,c.x1))-x0,h=Math.ceil(Math.min(L.h,c.y1))-y0;
+    if(!(w>0&&h>0))return -1;
+    this.whole=this.stage.scale<1;
+    const ch=clipHash(c);
+    hashStart(this.whole?0x434c4951:0x434c4950);hashInt(ch/2097152);hashInt(ch%2097152);hashInt(x0);hashInt(y0);hashInt(w);hashInt(h);
+    const key=hashKey();
+    let cell=this.cache.get(key);
+    if(cell===undefined){
+      const m=c.mask,parent=m?m.parent:null;
+      let pc=-1;
+      if(parent&&(clipIsCell(parent)||parent.axis!==true)){pc=this.clip(L,parent);if(pc<0)return -1;}
+      let ok;
+      if(m)ok=this._cover(m.pts,0,m.np,m.sub,0,m.ns,x0,y0,w,h,m.rule,0,0);
+      else{CLIP_SUB[0]=0;ok=this._cover(c.poly,0,c.n,CLIP_SUB,0,1,x0,y0,w,h,RULE_NONZERO,0,0);}
+      if(ok&&pc>=0)ok=this._under(x0,y0,pc,Math.floor(Math.max(0,parent.x0)),Math.floor(Math.max(0,parent.y0)));
+      if(!ok){this._drop();return -1;}
+      /* inside a rectangle clip along the axes: its own edges, by the share of each pixel it covers */
+      if(pc<0&&parent&&(parent.x0>x0||parent.y0>y0||parent.x1<x0+w||parent.y1<y0+h))this._underRect(x0,y0,parent.x0,parent.y0,parent.x1,parent.y1);
+      this.rasters++;
+      cell=this._fig();
+      this.cache.set(key,cell);
+    }
+    c.cell=cell;c.cellEpoch=this.memo;
+    if(cell>=0)this.held.push(cell);
+    return cell;
+  }
+  destroy(){try{this.src?.destroy();}catch(_){}}
+}
+const CLIP_SUB=new Int32Array(1);
+/* A shape's key: its points from its bounds' corner, its contours, its bounds' size, a stroke's pen and dashes, the
+   clip of a shape over it. The atlas's cells are found by it (seed 0 or 4: whole), and the bands' (seed 8). */
+function shapeKey(L,i,seed,fold){
+  const o=L.ops,k=i*OP_STRIDE,X=L.xo,j=i*XS;
+  const bx0=o[k+21],by0=o[k+22],bw=o[k+23]-bx0,bh=o[k+24]-by0;
+  const base=X[j],np=X[j+1],sub0=X[j+2],ns=X[j+3],rule=X[j+4],stroke=X[j+5]===1;
+  const P=L.pts,S=L.subs;
+  hashStart((stroke?2:0)+rule+seed);
+  hashPairs(P,2*base,np,bx0,by0);
+  for(let q=0;q<ns;q++)hashInt(S[sub0+q]);
+  hashInt(bw);hashInt(bh);
+  if(stroke){
+    for(let q=0;q<ns;q++)hashInt(L.cls[sub0+q]);
+    hashNum(X[j+6]*256);hashInt(X[j+7]*3+X[j+8]);hashNum(X[j+9]);
+    for(let q=0;q<4;q++)hashInt(Math.round(o[k+2+q]*65536));
+    /* the place of the pen's units matters only through the path's own points */
+    for(let q=0;q<X[j+11];q++)hashNum(L.dashes[X[j+10]+q]);
+    if(X[j+11]>0)hashNum(X[j+12]);
+  }
+  if(fold){const h=clipHash(fold);hashInt(h/2097152);hashInt(h%2097152);hashInt(bx0);hashInt(by0);}
+  return hashKey();
+}
+/* ---- BANDS: a big shape summed on the GPU ----
+   A shape too big for one cell of V_EDGESUM (more than CELL_WHOLE pixels or WHOLE_ROWS rows, or more than EDGESUM_MAX
+   edges), filled or stroked in a colour with no clip of a shape over it, is cut into bands of BAND_ROWS rows and each
+   band into tiles BAND_TILE pixels wide. A tile's quad reads, from the layer's table, the edges that cross it or the
+   pixel round it (a pixel mixed with its neighbours, on a layer drawn larger or off the grid, reads them whole), and,
+   for the edges wholly left of it, upright edges left of the cell: one for each stretch of rows where their windings
+   add to something (what such an edge adds to a pixel is the part of the pixel's rows it spans, signed, whatever its
+   slope). A tile with neither draws nothing (outside the shape, or in a hole); a run of tiles with the same upright
+   edges and nothing crossing is one quad (inside the shape). A band whose tile would hold more than EDGESUM_MAX edges
+   is halved, down to one row, or the shape is the atlas's. Each pixel is then summed as a small shape's is, against
+   the whole cell (a pixel outside it reads 0). The GPU's work follows the outline (a tile along it sums a few edges),
+   not the bounds, and no row is rasterised in script. A shape's tiles are kept by its key (shapeKey, seed 8) on the
+   stage, BAND_KEEP shapes or BAND_FLOATS numbers at most, then all forgotten.
+   KEPT FROM A SHAPE'S THIRD SIGHT (the Android worst case, 13 Dec 2026). A shape that moves or grows is another shape
+   at every frame (its key holds its points from its bounds' corner), and on a full board most big shapes are such:
+   in one worst case match of the lab (28 s of the page's time) 23,372 big shapes were drawn and 15,038 of them made
+   anew (81 of 100 in steady play); 6,091 were seen a second time and only 248 a third. Every making left two arrays
+   in the cache (30,004 arrays, 43.7 MB in that match) that mostly no later frame asked for, until the cache was
+   full and forgot them all, seven times: memory outside the heap that only a whole collection gives back. Now the
+   bands of a first sight are written into the stage's arena (bandArena: one table of tiles and one of quads,
+   written from the start again when full, which forgets what stood in it) and only the shape's key and its place
+   there are noted. Seen again while they still stand there, they are read in place; seen a third time, they are
+   copied out as the shape's own and kept as before. So a shape that changes every frame leaves nothing behind, and
+   one that stays is made once and copied once: the numbers are the same either way (the tiles go into the layer's
+   table as 32-bit floats from the arena as from the scratch). Bands too large for the arena are kept at once. The
+   same match's shapes in the same order by this rule: 15,053 makings (a shape whose second sight comes after the
+   arena has started again is made again; an arena of half the size made 15,204), 496 arrays, 1.0 MB, and the cache
+   never full.
+   (__GPU_BAND_ONCE__ false on a loopback host keeps every shape's bands from the first sight, as before: the
+   foundation suite draws both ways and compares them to the bit.) */
+const BAND_ROWS=16,BAND_TILE=16,BAND_MAX_ENTRIES=32768,BAND_KEEP=2048,BAND_FLOATS=1<<21;
+const BANDS_NONE={n:0,nb:0,T:null,B:null,ox:0,oy:0,w:0,h:0,odd:false};
+/* (bands read where they were made or where the arena holds them, at once: T from t0 on, B from b0 on) */
+const BANDS_ONCE={n:0,nb:0,T:null,B:null,ox:0,oy:0,w:0,h:0,odd:false,t0:0,b0:0};
+/* the arena: BAND_ARENA_T numbers of tiles (1 MiB) and BAND_ARENA_B of quads (0.25 MiB), BAND_ARENA_SLOTS shapes at
+   most, made at a stage's first big shape; a slot's BAND_SLOT numbers: where its tiles start, how many, where its
+   quads start, how many, the cell's corner and size, the fill rule, and whether it was read again */
+const BAND_ARENA_T=1<<18,BAND_ARENA_B=1<<16,BAND_ARENA_SLOTS=1024,BAND_SLOT=10;
+function bandArena(st){
+  return st.bandArena||(st.bandArena={T:new Float32Array(BAND_ARENA_T),B:new Int32Array(BAND_ARENA_B),M:new Float64Array(BAND_ARENA_SLOTS*BAND_SLOT),
+    R:new Map(),nt:0,nb:0,ns:0,turns:0});
+}
+/* the bands bandsOf has just left in its scratch (e: BANDS_ONCE) into the arena under the shape's key; false when
+   they are larger than the arena itself */
+function bandNote(A,key,e){
+  const nt=4*e.n,nb=6*e.nb;
+  if(nt>BAND_ARENA_T||nb>BAND_ARENA_B)return false;
+  if(A.nt+nt>BAND_ARENA_T||A.nb+nb>BAND_ARENA_B||A.ns>=BAND_ARENA_SLOTS){A.R.clear();A.nt=0;A.nb=0;A.ns=0;A.turns++;}
+  const T=A.T,B=A.B,M=A.M,OT=e.T,OB=e.B,t0=A.nt,b0=A.nb,s=A.ns++,m=s*BAND_SLOT;
+  for(let q=0;q<nt;q++)T[t0+q]=OT[q];
+  for(let q=0;q<nb;q++)B[b0+q]=OB[q];
+  M[m]=t0;M[m+1]=e.n;M[m+2]=b0;M[m+3]=e.nb;M[m+4]=e.ox;M[m+5]=e.oy;M[m+6]=e.w;M[m+7]=e.h;M[m+8]=e.odd?1:0;M[m+9]=0;
+  A.nt+=nt;A.nb+=nb;
+  A.R.set(key,s);
+  return true;
+}
+/* slot s of the arena, read in place */
+function bandAt(A,s){
+  const M=A.M,m=s*BAND_SLOT,R=BANDS_ONCE;
+  R.T=A.T;R.t0=M[m];R.n=M[m+1];R.B=A.B;R.b0=M[m+2];R.nb=M[m+3];R.ox=M[m+4];R.oy=M[m+5];R.w=M[m+6];R.h=M[m+7];R.odd=M[m+8]===1;
+  return R;
+}
+/* slot s copied out as a shape's own bands, as bandsOf keeps them */
+function bandOwn(A,s){
+  const M=A.M,m=s*BAND_SLOT,t0=M[m],n=M[m+1],b0=M[m+2],nb=M[m+3];
+  return {n,nb,T:A.T.slice(t0,t0+4*n),B:A.B.slice(b0,b0+6*nb),ox:M[m+4],oy:M[m+5],w:M[m+6],h:M[m+7],odd:M[m+8]===1};
+}
+/* the scratch's bands (R: BANDS_ONCE as bandsOf left it) as a shape's own */
+function bandsKept(R){
+  const T=new Float32Array(4*R.n),B=new Int32Array(6*R.nb);
+  for(let q=0;q<4*R.n;q++)T[q]=BAND_OT[q];
+  B.set(BAND_OB.subarray(0,6*R.nb));
+  return {n:R.n,nb:R.nb,T,B,ox:R.ox,oy:R.oy,w:R.w,h:R.h,odd:R.odd};
+}
+/* scratch, grown as needed: the shape's edges (4 numbers each), each band's edges (CSR), a band's edges as clipped to
+   its rows (6 numbers each), its tiles' crossing edges (CSR), its edges in order of their last tile, the upright
+   edges' steps and stretches, and the tiles' table and quads */
+let BAND_E=new Float64Array(1024),BAND_C=new Int32Array(256),BAND_L=new Int32Array(1024),BAND_F=new Int32Array(256);
+let BAND_K=new Float64Array(1536),TILE_C=new Int32Array(256),TILE_L=new Int32Array(1024),TILE_F=new Int32Array(256);
+let TILE_ORD=new Int32Array(256),TILE_OC=new Int32Array(256);
+let UP_Y=new Float64Array(64),UP_D=new Float64Array(64),UP_S=new Float64Array(128),UP_N=0;
+let BAND_OT=new Float64Array(4096),BAND_OB=new Int32Array(1536);
+const BAND_OUT={nt:0,nq:0};
+function bandsOf(L,i,bx0,by0,bw,bh,keep){
+  const o=L.ops,k=i*OP_STRIDE,X=L.xo,j=i*XS;
+  const base=X[j],np=X[j+1],sub0=X[j+2],ns=X[j+3];
+  let P=L.pts,pb=base,pn=np,S=L.subs,sb=sub0,sn=ns,odd=X[j+4]===RULE_EVENODD,tx0=bx0,ty0=by0,w=bw,h=bh;
+  if(X[j+5]===1){
+    const out=strokeOutline(P,base,np,S,L.cls,sub0,ns,o[k+2],o[k+3],o[k+4],o[k+5],o[k+6],o[k+7],X[j+6],X[j+7],X[j+8],X[j+9],L.dashes,X[j+10],X[j+11],X[j+12]);
+    P=out.pts;pb=0;pn=out.np;S=out.sub;sb=0;sn=out.ns;odd=false;
+    tx0=Math.max(bx0,Math.floor(out.x0));ty0=Math.max(by0,Math.floor(out.y0));
+    w=Math.min(bx0+bw,Math.ceil(out.x1))-tx0;h=Math.min(by0+bh,Math.ceil(out.y1))-ty0;
+  }
+  if(!(w>0&&h>0)||pn<3)return BANDS_NONE;
+  if(w>=CELL_PACK||h>=CELL_PACK)return null;
+  /* the edges from the cell's corner (one along a row adds nothing) */
+  let E=BAND_E,ne=0;
+  for(let si=0;si<sn;si++){
+    const first=pb+S[sb+si],end=pb+(si+1<sn?S[sb+si+1]:pn);
+    if(end-first<3)continue;
+    let px=P[2*(end-1)]-tx0,py=P[2*(end-1)+1]-ty0;
+    for(let q=first;q<end;q++){
+      const x=P[2*q]-tx0,y=P[2*q+1]-ty0;
+      if(y!==py){
+        if(4*ne+4>E.length){const t=new Float64Array(2*E.length);t.set(E);E=BAND_E=t;}
+        E[4*ne]=px;E[4*ne+1]=py;E[4*ne+2]=x;E[4*ne+3]=y;ne++;
+      }
+      px=x;py=y;
+    }
+  }
+  if(ne===0)return BANDS_NONE;
+  /* each band's edges: those that cross its rows or the row above or below */
+  const R=BAND_ROWS,nb=Math.ceil(h/R);
+  if(nb+1>BAND_C.length)BAND_C=new Int32Array(2*(nb+1));
+  if(nb>BAND_F.length)BAND_F=new Int32Array(2*nb);
+  const C=BAND_C,F=BAND_F;C.fill(0,0,nb+1);F.fill(0,0,nb);
+  let total=0;
+  for(let e=0;e<ne;e++){
+    const y0=E[4*e+1],y1=E[4*e+3],lo=y0<y1?y0:y1,hi=y0<y1?y1:y0;
+    const b0=Math.max(0,Math.floor((lo-1)/R)),b1=Math.min(nb-1,Math.ceil((hi+1)/R)-1);
+    for(let q=b0;q<=b1;q++)C[q+1]++;
+    if(b1>=b0)total+=b1-b0+1;
+  }
+  if(total>BAND_MAX_ENTRIES)return null;
+  for(let q=0;q<nb;q++)C[q+1]+=C[q];
+  if(total>BAND_L.length)BAND_L=new Int32Array(2*total);
+  const LS=BAND_L;
+  for(let e=0;e<ne;e++){
+    const y0=E[4*e+1],y1=E[4*e+3],lo=y0<y1?y0:y1,hi=y0<y1?y1:y0;
+    const b0=Math.max(0,Math.floor((lo-1)/R)),b1=Math.min(nb-1,Math.ceil((hi+1)/R)-1);
+    for(let q=b0;q<=b1;q++)LS[C[q]+F[q]++]=e;
+  }
+  BAND_OUT.nt=0;BAND_OUT.nq=0;
+  for(let q=0;q<nb;q++){
+    const n=C[q+1]-C[q];
+    if(n>0&&!bandTiles(E,LS,C[q],n,q*R,Math.min(h,(q+1)*R),w))return null;
+  }
+  if(BAND_OUT.nt>2*BAND_MAX_ENTRIES)return null;
+  if(BAND_OUT.nq===0)return BANDS_NONE;
+  const once=BANDS_ONCE;
+  once.n=BAND_OUT.nt;once.nb=BAND_OUT.nq;once.T=BAND_OT;once.B=BAND_OB;once.t0=0;once.b0=0;once.ox=tx0-bx0;once.oy=ty0-by0;once.w=w;once.h=h;once.odd=odd;
+  return keep?bandsKept(once):once;
+}
+/* one band's tiles (rows y0 to y1, the edges LS[at..at+n] of E): false when a tile would hold more than EDGESUM_MAX
+   edges even at one row (the shape is then the atlas's); a band of more rows is halved first */
+function bandTiles(E,LS,at,n,y0,y1,w){
+  const ot=BAND_OUT.nt,oq=BAND_OUT.nq;
+  if(bandTry(E,LS,at,n,y0,y1,w))return true;
+  BAND_OUT.nt=ot;BAND_OUT.nq=oq;
+  if(y1-y0<=1)return false;
+  const m=y0+((y1-y0)>>1);
+  return bandTiles(E,LS,at,n,y0,m,w)&&bandTiles(E,LS,at,n,m,y1,w);
+}
+/* room in the tiles' table and quads for nt more edges and nq more quads */
+function bandRoom(nt,nq){
+  if(4*(BAND_OUT.nt+nt)>BAND_OT.length){const t=new Float64Array(Math.max(2*BAND_OT.length,4*(BAND_OUT.nt+nt)));t.set(BAND_OT.subarray(0,4*BAND_OUT.nt));BAND_OT=t;}
+  if(6*(BAND_OUT.nq+nq)>BAND_OB.length){const t=new Int32Array(Math.max(2*BAND_OB.length,6*(BAND_OUT.nq+nq)));t.set(BAND_OB.subarray(0,6*BAND_OUT.nq));BAND_OB=t;}
+}
+/* a step of the upright edges' winding at row y (the steps kept in order of y, equal ones added together) */
+function upStep(y,d){
+  let lo=0,hi=UP_N;
+  while(lo<hi){const mid=(lo+hi)>>1;if(UP_Y[mid]<y)lo=mid+1;else hi=mid;}
+  if(lo<UP_N&&UP_Y[lo]===y){UP_D[lo]+=d;return;}
+  if(UP_N+1>UP_Y.length){
+    const a=new Float64Array(2*UP_Y.length),b=new Float64Array(2*UP_Y.length);
+    a.set(UP_Y);b.set(UP_D);UP_Y=a;UP_D=b;
+  }
+  UP_Y.copyWithin(lo+1,lo,UP_N);UP_D.copyWithin(lo+1,lo,UP_N);
+  UP_Y[lo]=y;UP_D[lo]=d;UP_N++;
+}
+/* the upright edges from the steps: a stretch where the winding is w is |w| edges, upward when w is more than 0; a
+   stretch that goes on at the same winding is the one before made longer. Their number. */
+function upEdges(){
+  let nu=0,wnd=0,lastW=0,lastEnd=NaN;
+  for(let p=0;p<UP_N-1;p++){
+    wnd+=UP_D[p];
+    const ya=UP_Y[p],yb=UP_Y[p+1];
+    if(wnd===0){lastW=0;continue;}
+    const c=wnd<0?-wnd:wnd;
+    if(wnd===lastW&&lastEnd===ya){
+      for(let r=nu-c;r<nu;r++){if(wnd>0)UP_S[2*r+1]=yb;else UP_S[2*r]=yb;}
+    }else{
+      if(2*(nu+c)>UP_S.length){const t=new Float64Array(Math.max(2*UP_S.length,4*(nu+c)));t.set(UP_S);UP_S=t;}
+      for(let r=0;r<c;r++){UP_S[2*nu]=wnd>0?ya:yb;UP_S[2*nu+1]=wnd>0?yb:ya;nu++;}
+    }
+    lastW=wnd;lastEnd=yb;
+  }
+  return nu;
+}
+function bandTry(E,LS,at,n,y0,y1,w){
+  const TW=BAND_TILE,nt=Math.ceil(w/TW),lo0=y0-1,hi0=y1+1;
+  if(6*n>BAND_K.length)BAND_K=new Float64Array(12*n);
+  const K=BAND_K;
+  /* each edge clipped to the band's rows and one more each side: its rows, its direction, the first and last tile it
+     crosses (with the pixel round each tile), and its number; -1 for both when it is wholly left of the cell */
+  let m=0,tmax=-1,tmin=nt,cut=false;
+  for(let a=0;a<n;a++){
+    const e=LS[at+a],x0=E[4*e],ey0=E[4*e+1],x1=E[4*e+2],ey1=E[4*e+3];
+    const up=ey0<ey1,lo=up?ey0:ey1,hi=up?ey1:ey0;
+    const ya=lo>lo0?lo:lo0,yb=hi<hi0?hi:hi0;
+    if(!(yb>ya))continue;
+    const g=(x1-x0)/(ey1-ey0),xa=x0+(ya-ey0)*g,xb=x0+(yb-ey0)*g,mn=xa<xb?xa:xb,mx=xa<xb?xb:xa;
+    let ta=Math.floor((mn-1)/TW),tb=Math.ceil((mx+1)/TW)-1;
+    /* wholly right of the cell: nothing in it (but the tiles past the last edge may then be inside) */
+    if(ta>=nt){cut=true;continue;}
+    if(tb>=nt)tb=nt-1;
+    if(tb<0){ta=-1;tb=-1;tmin=0;}
+    else{if(ta<0)ta=0;if(ta<tmin)tmin=ta;}
+    K[6*m]=ya;K[6*m+1]=yb;K[6*m+2]=up?1:-1;K[6*m+3]=ta;K[6*m+4]=tb;K[6*m+5]=e;
+    if(tb>tmax)tmax=tb;
+    m++;
+  }
+  if(m===0)return true;
+  /* each tile's crossing edges */
+  if(nt+2>TILE_C.length)TILE_C=new Int32Array(2*(nt+2));
+  if(nt+2>TILE_F.length)TILE_F=new Int32Array(2*(nt+2));
+  const TC=TILE_C,TF=TILE_F;TC.fill(0,0,nt+1);TF.fill(0,0,nt);
+  let cross=0;
+  for(let a=0;a<m;a++){const ta=K[6*a+3],tb=K[6*a+4];if(ta<0)continue;for(let t=ta;t<=tb;t++)TC[t+1]++;cross+=tb-ta+1;}
+  for(let t=0;t<nt;t++)TC[t+1]+=TC[t];
+  if(cross>TILE_L.length)TILE_L=new Int32Array(2*cross);
+  const TL=TILE_L;
+  for(let a=0;a<m;a++){const ta=K[6*a+3],tb=K[6*a+4];if(ta<0)continue;for(let t=ta;t<=tb;t++)TL[TC[t]+TF[t]++]=a;}
+  /* the edges in order of their last tile (those wholly left of the cell first): OC[t] of them are wholly left of
+     tile t */
+  if(m>TILE_ORD.length)TILE_ORD=new Int32Array(2*m);
+  if(nt+2>TILE_OC.length)TILE_OC=new Int32Array(2*(nt+2));
+  const ORD=TILE_ORD,OC=TILE_OC;OC.fill(0,0,nt+2);
+  for(let a=0;a<m;a++)OC[K[6*a+4]+2]++;
+  for(let b=0;b<=nt;b++)OC[b+1]+=OC[b];
+  for(let a=0;a<m;a++)ORD[OC[K[6*a+4]+1]++]=a;
+  /* the tiles from the first an edge touches to the last (to the cell's right end when an edge past it was left out,
+     so the tiles inside the shape there are drawn) */
+  UP_N=0;
+  let left=0,nu=0,version=0,prevT=-2,prevQ=-1,prevV=-1;
+  const last=cut?nt-1:tmax;
+  for(let t=tmin;t<=last;t++){
+    const now=OC[t];
+    if(now>left){
+      for(let p=left;p<now;p++){const a=ORD[p];upStep(K[6*a],K[6*a+2]);upStep(K[6*a+1],-K[6*a+2]);}
+      left=now;nu=upEdges();version++;
+    }
+    const c0=TC[t],c1=TC[t+1],nc=c1-c0,cnt=nc+nu;
+    if(cnt===0)continue;
+    if(cnt>EDGESUM_MAX)return false;
+    const qx=t*TW,qw=Math.min(TW,w-qx);
+    if(nc===0&&prevT===t-1&&prevV===version){
+      /* inside: the tile before had the same upright edges and nothing crossing, so its quad grows */
+      BAND_OB[6*prevQ+2]+=qw;prevT=t;continue;
+    }
+    bandRoom(cnt,1);
+    const OT=BAND_OT,start=BAND_OUT.nt;
+    let s=start;
+    for(let c=c0;c<c1;c++){const e=K[6*TL[c]+5];OT[4*s]=E[4*e];OT[4*s+1]=E[4*e+1];OT[4*s+2]=E[4*e+2];OT[4*s+3]=E[4*e+3];s++;}
+    for(let u=0;u<nu;u++){OT[4*s]=-2;OT[4*s+1]=UP_S[2*u];OT[4*s+2]=-2;OT[4*s+3]=UP_S[2*u+1];s++;}
+    BAND_OUT.nt=s;
+    const q=BAND_OUT.nq++,B=BAND_OB;
+    B[6*q]=qx;B[6*q+1]=y0;B[6*q+2]=qw;B[6*q+3]=y1-y0;B[6*q+4]=start;B[6*q+5]=cnt;
+    if(nc===0){prevT=t;prevQ=q;prevV=version;}else{prevT=-2;prevQ=-1;prevV=-1;}
+  }
+  return true;
+}
+/* ---- end of PAINTER v2: VECTORS (geometry, gradients, masks, atlas) ---- */
+
+/* A picture's size: one pair shared by every call (both callers read it at once), so a drawImage makes no list. Its
+   kind (an image, a video, anything else) is asked once an object and kept beside it: an object's kind never changes,
+   and the two instanceof a draw cost more than the size itself (cheaper recording, 12 Dec: 90 against 25 ns a canvas
+   in Chromium 158). */
+const SOURCE_SIZE=[0,0],SOURCE_KIND=new WeakMap();
+const KIND_IMAGE=1,KIND_VIDEO=2,KIND_OTHER=3;
+function sourceKind(img){
+  if(typeof img!=='object')return KIND_OTHER;
+  let k=SOURCE_KIND.get(img);
+  if(k===undefined){
+    k=typeof HTMLImageElement!=='undefined'&&img instanceof HTMLImageElement?KIND_IMAGE
+      :typeof HTMLVideoElement!=='undefined'&&img instanceof HTMLVideoElement?KIND_VIDEO:KIND_OTHER;
+    SOURCE_KIND.set(img,k);
+  }
+  return k;
+}
+function sourceSize(img){
+  if(!img)return null;
+  const kind=sourceKind(img);
+  if(kind===KIND_IMAGE){
+    if(!img.complete||!img.naturalWidth)return null;
+    SOURCE_SIZE[0]=img.naturalWidth;SOURCE_SIZE[1]=img.naturalHeight;
+    return SOURCE_SIZE;
+  }
+  if(kind===KIND_VIDEO)return undefined;
+  const w=Number(img.width),h=Number(img.height);
+  if(!(w>0&&h>0))return null;
+  SOURCE_SIZE[0]=w;SOURCE_SIZE[1]=h;
+  return SOURCE_SIZE;
+}
+/* ---- the smaller copy (plan D9 as amended; measured on Chromium 158's GPU canvas path, 11 Dec 2026) ----
+   Today's board draws a picture it holds in memory (a worker's bitmap, a decoded file, a canvas asked for with
+   willReadFrequently) through the browser's decode cache. Drawn at half its size or less on both axes, at the default
+   smoothing quality, the browser draws it from a smaller copy of its own: level k, ceil(W / 2^k) by ceil(H / 2^k),
+   made by ONE bilinear resample of the full picture (each pixel of the copy reads the full picture at its own centre
+   mapped back; at a half of an even side that is the 2 x 2 mean, at a quarter the middle 2 x 2 of each 4 x 4 block, so
+   not a cascade and not a box). The draw then reads that copy with one bilinear fetch, its source rectangle scaled
+   onto it. The Painter does the same: levelOf picks the level as the browser does, Levels holds the copy.
+   The browser computes the draw's scale in single precision from the rectangles' rounded edges, so a picture drawn at
+   exactly a level's size takes that level or the one above by where it lies on the canvas; levelOf follows it step
+   for step (Math.fround), which the measurement's 144 draws on a level's edge needed. */
+/* Held in memory: a bitmap, a decoded image, a Surface canvas first asked for with willReadFrequently. Two things
+   this does not see, both measured: a bitmap made from a canvas on the GPU is on the GPU (the board has two, the air
+   layer's 242 by 1324, never drawn small), and a willReadFrequently canvas into which a canvas on the GPU was drawn
+   is drawn small like a GPU canvas, with no copy. */
+const IN_MEMORY=new WeakSet();
+function heldInMemory(img){
+  if(typeof ImageBitmap!=='undefined'&&img instanceof ImageBitmap)return true;
+  if(typeof HTMLImageElement!=='undefined'&&img instanceof HTMLImageElement)return true;
+  return IN_MEMORY.has(img);
+}
+/* A PICTURE HELD BY THE PARTS DRAWN (Textures.part): the pictures a module named so (surface.byParts); the margins a
+   part keeps round its rectangle, in texels of the level it holds; the renders a part no built list draws stays, and
+   stays over the budget; the share of its picture's texels the parts together may hold before the picture is held
+   whole after all (PARTS_LEFT: the pictures that passed it, never named again); the longest side of a picture held
+   so (its rectangles are told apart by one number); what part() answers for a draw that draws nothing. */
+const BY_PARTS=new WeakSet(),PARTS_LEFT=new WeakSet();
+const PART_MARGINS=[0,4,8,16,32,64],PART_IDLE_RENDERS=120,PART_TIGHT_RENDERS=30,PART_SHARE=0.25,PART_SIDE_MAX=4096;
+const PART_SKIP=Object.freeze({src:null});
+/* (the cut a part is made from: the picture's own texels, one to one, in a canvas the page's memory holds) */
+function partCut(img,x,y,w,h){
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  const g=c.getContext('2d',{willReadFrequently:true});
+  g.imageSmoothingEnabled=false;g.drawImage(img,x,y,w,h,0,0,w,h);
+  return c;
+}
+function levelSide(n,k){const s=(n+(1<<k)-1)>>k;return s<1?1:s;}
+const LEVEL_MAX=12;
+function levelOf(W,H,a,b,c,d,sx,sy,sw,sh,dx,dy,dw,dh){
+  const fr=Math.fround;
+  /* both rectangles as left, top, right, bottom; the scale that maps the source's onto the destination's */
+  const sl=fr(sx),st=fr(sy),sr=fr(sl+fr(sw)),sb=fr(st+fr(sh));
+  const dl=fr(dx),dt=fr(dy),dr=fr(dl+fr(dw)),db=fr(dt+fr(dh));
+  const kx=fr(fr(dr-dl)/fr(sr-sl)),ky=fr(fr(db-dt)/fr(sb-st));
+  /* times the canvas's transform; a plain scale is read off the diagonal, anything turned or skewed by its columns */
+  const m0=fr(fr(a)*kx),m1=fr(fr(b)*kx),m2=fr(fr(c)*ky),m3=fr(fr(d)*ky);
+  let X,Y;
+  if(m1===0&&m2===0){X=Math.abs(m0);Y=Math.abs(m3);}
+  else{X=fr(Math.sqrt(fr(fr(m0*m0)+fr(m1*m1))));Y=fr(Math.sqrt(fr(fr(m2*m2)+fr(m3*m3))));}
+  /* the drawn size rounded up; the deepest level neither of whose sides is under it */
+  const tw=Math.ceil(fr(fr(W)*X)),th=Math.ceil(fr(fr(H)*Y));
+  if(!(tw>=0&&th>=0))return 0;
+  let k=0;
+  for(;k<LEVEL_MAX;k++){
+    if(levelSide(W,k+1)<tw||levelSide(H,k+1)<th)break;
+    if(levelSide(W,k)===1&&levelSide(H,k)===1)break;
+  }
+  return k;
+}
+const LEVEL_PTS=[0,0,0,0,0,0,1,0,0,0,1,1,0,0,0,1],LEVEL_CLAMP=[0,0,1,1];
+const FRAME_PTS=[0,0,0,0,0,0,1,0,0,0,1,1,0,0,0,1],FRAME_CLAMP=[0,0,1,1];
+
+class Painter{
+  constructor(layer){
+    this._L=layer;this._st=newState();this._stack=[];
+    /* states a restore gave back, for the next save (a busy effect saves and restores hundreds of times a frame) */
+    this._spare=[];
+    /* the current path, as the 2D context keeps it: points are transformed when they are added; and one more for a
+       Path2D or a strokeRect of the moment */
+    this._path=new PathData();this._tmp=new PathData();
+    /* the calls that built the path of the moment (see _note) */
+    this._calls={v:new Float64Array(256),n:0,rect:false,a:NaN,b:0,c:0,d:0,e:0,f:0,snapL:null,snapList:-1,snapN:-1,snapAt:0};
+    this._extra=Object.create(null);
+  }
+  get canvas(){return this._L.el;}
+  /* The number of the list this canvas is recording: it moves whenever the canvas is cleared whole or given a size,
+     which is where a module's frame of it starts. A module that paints scratch pictures for a frame asks it, to know
+     when the pictures of the last frame may be painted again (rivals-route-fx.js viaCpu); a 2D context has none. */
+  get list(){return this._L.list;}
+  /* ---- state ---- */
+  save(){const s=this._stack;s.push(copyState(this._spare.pop()||newState(),this._st));}
+  restore(){const s=this._stack;if(s.length){const t=s.pop();copyState(this._st,t);this._spare.push(t);}}
+  reset(){this._st=newState();this._stack.length=0;this.beginPath();this._L.clearAll();}
+  get globalAlpha(){return this._st.alpha;}
+  set globalAlpha(v){v=+v;if(v>=0&&v<=1)this._st.alpha=v;}
+  get globalCompositeOperation(){return this._st.op;}
+  set globalCompositeOperation(v){if(ALL_COMPOSITES.has(v))this._st.op=v;}
+  get imageSmoothingEnabled(){return this._st.smooth;}
+  set imageSmoothingEnabled(v){this._st.smooth=!!v;}
+  get imageSmoothingQuality(){return this._st.quality;}
+  set imageSmoothingQuality(v){if(v in QUALITY)this._st.quality=v;}
+  get fillStyle(){return this._st.fill;}
+  set fillStyle(v){
+    const s=this._st;
+    if(typeof v==='string'){const c=parseColour(v);if(c){s.fill=c.norm;s.fillC=c;s.fillG=null;}return;}
+    if(v&&typeof v==='object'){s.fill=v;s.fillC=null;s.fillG=GRADS.get(v)||null;}
+  }
+  get strokeStyle(){return this._st.stroke;}
+  set strokeStyle(v){
+    const s=this._st;
+    if(typeof v==='string'){const c=parseColour(v);if(c){s.stroke=c.norm;s.strokeC=c;s.strokeG=null;}return;}
+    if(v&&typeof v==='object'){s.stroke=v;s.strokeC=null;s.strokeG=GRADS.get(v)||null;}
+  }
+  get lineWidth(){return this._st.lineWidth;}
+  set lineWidth(v){v=+v;if(v>0&&Number.isFinite(v))this._st.lineWidth=v;}
+  get lineCap(){return this._st.lineCap;}
+  set lineCap(v){if(v==='butt'||v==='round'||v==='square')this._st.lineCap=v;}
+  get lineJoin(){return this._st.lineJoin;}
+  set lineJoin(v){if(v==='miter'||v==='round'||v==='bevel')this._st.lineJoin=v;}
+  get miterLimit(){return this._st.miterLimit;}
+  set miterLimit(v){v=+v;if(v>0&&Number.isFinite(v))this._st.miterLimit=v;}
+  get lineDashOffset(){return this._st.dashOffset;}
+  set lineDashOffset(v){v=+v;if(Number.isFinite(v))this._st.dashOffset=v;}
+  setLineDash(list){if(Array.isArray(list)&&list.every(x=>Number.isFinite(+x)&&+x>=0))this._st.dash=list.length%2?list.concat(list).map(Number):list.map(Number);}
+  getLineDash(){return this._st.dash.slice();}
+  get shadowBlur(){return this._st.shadowBlur;}
+  set shadowBlur(v){v=+v;if(v>=0&&Number.isFinite(v))this._st.shadowBlur=v;}
+  get shadowColor(){return this._st.shadowColor;}
+  set shadowColor(v){const c=parseColour(v);if(c)this._st.shadowColor=c.norm;}
+  get shadowOffsetX(){return this._st.shadowOffsetX;}
+  set shadowOffsetX(v){v=+v;if(Number.isFinite(v))this._st.shadowOffsetX=v;}
+  get shadowOffsetY(){return this._st.shadowOffsetY;}
+  set shadowOffsetY(v){v=+v;if(Number.isFinite(v))this._st.shadowOffsetY=v;}
+  get font(){return this._st.font;}
+  set font(v){if(typeof v==='string'&&v)this._st.font=v;}
+  get textAlign(){return this._st.textAlign;}
+  set textAlign(v){if(['start','end','left','right','center'].includes(v))this._st.textAlign=v;}
+  get textBaseline(){return this._st.textBaseline;}
+  set textBaseline(v){if(['top','hanging','middle','alphabetic','ideographic','bottom'].includes(v))this._st.textBaseline=v;}
+  get direction(){return this._st.direction;}
+  set direction(v){if(['ltr','rtl','inherit'].includes(v))this._st.direction=v;}
+  get filter(){return this._st.filter;}
+  set filter(v){if(typeof v==='string')this._st.filter=v;}
+  getContextAttributes(){return {alpha:true,colorSpace:'srgb',desynchronized:false,willReadFrequently:false};}
+  isContextLost(){return false;}
+  /* ---- transform ---- */
+  setTransform(a,b,c,d,e,f){
+    const s=this._st;
+    if(a&&typeof a==='object'){const m=a;a=m.a??m.m11??1;b=m.b??m.m12??0;c=m.c??m.m21??0;d=m.d??m.m22??1;e=m.e??m.m41??0;f=m.f??m.m42??0;}
+    else if(arguments.length===0){a=1;b=0;c=0;d=1;e=0;f=0;}
+    a=+a;b=+b;c=+c;d=+d;e=+e;f=+f;
+    if(!(Number.isFinite(a)&&Number.isFinite(b)&&Number.isFinite(c)&&Number.isFinite(d)&&Number.isFinite(e)&&Number.isFinite(f)))return;
+    s.a=a;s.b=b;s.c=c;s.d=d;s.e=e;s.f=f;
+  }
+  resetTransform(){this.setTransform(1,0,0,1,0,0);}
+  getTransform(){const s=this._st;return new DOMMatrix([s.a,s.b,s.c,s.d,s.e,s.f]);}
+  transform(a,b,c,d,e,f){
+    const s=this._st;
+    a=+a;b=+b;c=+c;d=+d;e=+e;f=+f;
+    if(!(Number.isFinite(a)&&Number.isFinite(b)&&Number.isFinite(c)&&Number.isFinite(d)&&Number.isFinite(e)&&Number.isFinite(f)))return;
+    const na=s.a*a+s.c*b,nb=s.b*a+s.d*b,nc=s.a*c+s.c*d,nd=s.b*c+s.d*d,ne=s.a*e+s.c*f+s.e,nf=s.b*e+s.d*f+s.f;
+    s.a=na;s.b=nb;s.c=nc;s.d=nd;s.e=ne;s.f=nf;
+  }
+  translate(x,y){this.transform(1,0,0,1,x,y);}
+  scale(x,y){this.transform(x,0,0,y,0,0);}
+  rotate(t){t=+t;if(!Number.isFinite(t))return;const c=Math.cos(t),s=Math.sin(t);this.transform(c,s,-s,c,0,0);}
+  /* ---- paths (PathData: flattened into layer pixels as the calls arrive) ---- */
+  /* Room in the path's call log for one call of n numbers, the transform of the moment noted before it when it has
+     changed: where the call's numbers go. The log is what the browser's own context is given when it has to draw
+     the path itself (the escape hatch, a layer it composites): the same calls, under the same transforms. */
+  _note(code,n){
+    const L=this._calls,s=this._st;
+    if(L.n+8+n>L.v.length)L.v=growF64(L.v,L.n+8+n);
+    const v=L.v;let k=L.n;
+    if(!(L.a===s.a&&L.b===s.b&&L.c===s.c&&L.d===s.d&&L.e===s.e&&L.f===s.f)){
+      v[k]=C_MATRIX;v[k+1]=L.a=s.a;v[k+2]=L.b=s.b;v[k+3]=L.c=s.c;v[k+4]=L.d=s.d;v[k+5]=L.e=s.e;v[k+6]=L.f=s.f;k+=7;
+    }
+    v[k]=code;L.n=k+1+n;L.snapN=-1;
+    return k+1;
+  }
+  beginPath(){this._path.reset();const L=this._calls;L.n=0;L.a=NaN;L.snapN=-1;}
+  rect(x,y,w,h){x=+x;y=+y;w=+w;h=+h;const k=this._note(C_RECT,4),v=this._calls.v;v[k]=x;v[k+1]=y;v[k+2]=w;v[k+3]=h;this._path.rect(this._st,x,y,w,h);}
+  moveTo(x,y){x=+x;y=+y;const k=this._note(C_MOVE,2),v=this._calls.v;v[k]=x;v[k+1]=y;this._path.moveTo(this._st,x,y);}
+  lineTo(x,y){x=+x;y=+y;const k=this._note(C_LINE,2),v=this._calls.v;v[k]=x;v[k+1]=y;this._path.lineTo(this._st,x,y);}
+  closePath(){this._note(C_CLOSE,0);this._path.closePath();}
+  quadraticCurveTo(cx,cy,x,y){
+    cx=+cx;cy=+cy;x=+x;y=+y;const k=this._note(C_QUAD,4),v=this._calls.v;v[k]=cx;v[k+1]=cy;v[k+2]=x;v[k+3]=y;
+    this._path.quadraticCurveTo(this._st,cx,cy,x,y);
+  }
+  bezierCurveTo(c1x,c1y,c2x,c2y,x,y){
+    c1x=+c1x;c1y=+c1y;c2x=+c2x;c2y=+c2y;x=+x;y=+y;
+    const k=this._note(C_CUBIC,6),v=this._calls.v;v[k]=c1x;v[k+1]=c1y;v[k+2]=c2x;v[k+3]=c2y;v[k+4]=x;v[k+5]=y;
+    this._path.bezierCurveTo(this._st,c1x,c1y,c2x,c2y,x,y);
+  }
+  arcTo(x1,y1,x2,y2,r){
+    x1=+x1;y1=+y1;x2=+x2;y2=+y2;r=+r;const k=this._note(C_ARCTO,5),v=this._calls.v;v[k]=x1;v[k+1]=y1;v[k+2]=x2;v[k+3]=y2;v[k+4]=r;
+    this._path.arcTo(this._st,x1,y1,x2,y2,r);
+  }
+  arc(x,y,r,a0,a1,ccw){this.ellipse(x,y,r,r,0,a0,a1,ccw);}
+  ellipse(x,y,rx,ry,rot,a0,a1,ccw){
+    x=+x;y=+y;rx=+rx;ry=+ry;rot=+rot;a0=+a0;a1=+a1;ccw=!!ccw;
+    const k=this._note(C_ELLIPSE,8),v=this._calls.v;v[k]=x;v[k+1]=y;v[k+2]=rx;v[k+3]=ry;v[k+4]=rot;v[k+5]=a0;v[k+6]=a1;v[k+7]=ccw?1:0;
+    this._path.ellipse(this._st,x,y,rx,ry,rot,a0,a1,ccw);
+  }
+  roundRect(x,y,w,h,radii){
+    x=+x;y=+y;w=+w;h=+h;const R=cornerRadii(radii);
+    if(R){const k=this._note(C_RRECT,12),v=this._calls.v;v[k]=x;v[k+1]=y;v[k+2]=w;v[k+3]=h;for(let q=0;q<8;q++)v[k+4+q]=R[q];}
+    this._path.roundRect(this._st,x,y,w,h,R);
+  }
+  /* The path a fill, a stroke or a clip is given: the current one, or a Path2D's noted calls under the transform of
+     the moment; null for a Path2D nobody saw being built. */
+  _pathOf(a){
+    if(!(a&&typeof a==='object'))return this._path;
+    const log=PATH2D.get(a);
+    if(!log)return null;
+    const t=this._tmp;t.reset();t.play(this._st,log);return t;
+  }
+  /* One rectangle inside rectangle clips stays a polygon the shader's strips soften; any other shape is a mask. */
+  clip(a,b){
+    const path=this._pathOf(a),rule=(typeof a==='string'?a:b)==='evenodd'?RULE_EVENODD:RULE_NONZERO,s=this._st;
+    if(!path){this._unsup('clip(Path2D not seen)');return;}
+    const rect=path.oneRect();
+    if(rect&&!(s.clip&&s.clip.mask)){s.clip=intersectClips(s.clip,makeClip(rect));return;}
+    s.clip=makeMask(this._L,path,rule,s.clip);
+  }
+  fill(a,b){
+    const path=this._pathOf(a),rule=(typeof a==='string'?a:b)==='evenodd'?RULE_EVENODD:RULE_NONZERO,s=this._st;
+    if(path){
+      const rect=path.oneRect();
+      if(rect&&s.fillC&&COMPOSITES[s.op]<BLENDED&&!this._hatched()){this._fillPoly(rect,'fill');return;}
+    }
+    this._L.pushShape(this,path,0,rule,a&&typeof a==='object'?a:null,path===this._path?this._calls:null);
+  }
+  stroke(a){const path=this._pathOf(a);this._L.pushShape(this,path,1,RULE_NONZERO,a&&typeof a==='object'?a:null,path===this._path?this._calls:null);}
+  strokeRect(x,y,w,h){
+    x=+x;y=+y;w=+w;h=+h;if(!finite4(x,y,w,h))return;
+    const t=this._tmp;t.reset();
+    if(w===0||h===0){t.moveTo(this._st,x,y);t.lineTo(this._st,x+w,y+h);}else t.rect(this._st,x,y,w,h);
+    /* its calls, for the browser's own context: a rectangle is a rectangle to it */
+    const C=RECT_CALLS,v=C.v,s=this._st;
+    v[1]=s.a;v[2]=s.b;v[3]=s.c;v[4]=s.d;v[5]=s.e;v[6]=s.f;v[8]=x;v[9]=y;v[10]=w;v[11]=h;C.snapN=-1;
+    this._L.pushShape(this,t,1,RULE_NONZERO,null,C);
+  }
+  fillText(text,x,y,maxWidth){this._L.pushText(this,String(text),+x,+y,maxWidth,false);}
+  strokeText(text,x,y,maxWidth){this._L.pushText(this,String(text),+x,+y,maxWidth,true);}
+  measureText(text){
+    const x=scratch(),s=this._st;
+    x.font=s.font;x.textAlign=s.textAlign;x.textBaseline=s.textBaseline;x.direction=s.direction;
+    return x.measureText(text);
+  }
+  createLinearGradient(x0,y0,x1,y1){return makeGradient(GRAD_LINEAR,x0,y0,0,x1,y1,0);}
+  createRadialGradient(x0,y0,r0,x1,y1,r1){return makeGradient(GRAD_RADIAL,x0,y0,r0,x1,y1,r1);}
+  createConicGradient(angle,x,y){return scratch().createConicGradient(angle,x,y);}
+  createPattern(image,repetition){
+    /* a pattern of a store picture: the escape hatch draws patterns, and it has no copy of it to draw */
+    if(isFilePicture(image)){this._unsup('replay(file picture)');return null;}
+    return scratch().createPattern(image,repetition);
+  }
+  /* ---- drawing ---- */
+  /* A clear of the whole layer starts a new list (D4). A clear of part of it takes everything out of that part, its
+     edges softened like a fill's (a canvas clears a pixel its rectangle half covers by half). */
+  clearRect(x,y,w,h){
+    x=+x;y=+y;w=+w;h=+h;if(!finite4(x,y,w,h)||w===0||h===0)return;
+    const s=this._st,L=this._L,c=s.clip;
+    const open=!c||(c.axis&&!c.mask&&c.x0<=0&&c.y0<=0&&c.x1>=L.w&&c.y1>=L.h);
+    CLEAR_ST.clip=c;
+    if(s.b===0&&s.c===0){
+      const X0=Math.min(s.a*x+s.e,s.a*(x+w)+s.e),X1=Math.max(s.a*x+s.e,s.a*(x+w)+s.e);
+      const Y0=Math.min(s.d*y+s.f,s.d*(y+h)+s.f),Y1=Math.max(s.d*y+s.f,s.d*(y+h)+s.f);
+      if(open&&X0<=0&&Y0<=0&&X1>=L.w&&Y1>=L.h){L.clearAll();return;}
+      if(X1<=0||Y1<=0||X0>=L.w||Y0>=L.h||L.n===0)return;
+    }
+    if(L.n===0)return;
+    L.push(K_FILL,'#000000',s.a,s.b,s.c,s.d,s.e,s.f,x,y,w,h,0,0,0,0,CLEAR_ST,0xFFFFFFFF,null,0);
+  }
+  fillRect(x,y,w,h){
+    x=+x;y=+y;w=+w;h=+h;if(!finite4(x,y,w,h)||w===0||h===0)return;
+    const s=this._st;
+    this._fillPoly(null,'fillRect',x,y,w,h);
+  }
+  /* p: a rectangle path's four corners in layer pixels (a fill of it in a colour); or x, y, w, h under the transform
+     of the moment (fillRect, in a colour or a gradient). */
+  _fillPoly(p,name,x,y,w,h){
+    const s=this._st;
+    if(!this._drawable(name))return;
+    let colour,how=0;
+    if(s.fillC)colour=packPremultiplied(s.fillC,s.alpha);
+    else{const g=s.fillG,kind=g?gradientKind(g):0;if(kind<0)return;how=kind===1?1:2;colour=packAlpha(s.alpha);}
+    if(p){
+      /* a rectangle path filled: drawn as the rectangle in layer pixels with no transform of its own */
+      const ox=p[0],oy=p[1];
+      this._L.push(K_FILL,s.fill,p[2]-ox,p[3]-oy,p[6]-ox,p[7]-oy,ox,oy,0,0,1,1,0,0,0,0,s,colour,p,how);
+      return;
+    }
+    this._L.push(K_FILL,s.fill,s.a,s.b,s.c,s.d,s.e,s.f,x,y,w,h,0,0,0,0,s,colour,null,how);
+  }
+  drawImage(img,a1,a2,a3,a4,a5,a6,a7,a8){
+    const n=arguments.length;
+    if(n!==3&&n!==5&&n!==9){this._unsup('drawImage(arguments)');return;}
+    const size=sourceSize(img);
+    if(size===undefined){this._unsup('drawImage(video)');return;}
+    if(size===null){this._L.stage.stats.notReady++;return;}
+    if(img===this._L.el||(img&&img.__hrLayer)){this._unsup('drawImage(layer)');return;}
+    const W=size[0],H=size[1];
+    let sx=0,sy=0,sw=W,sh=H,dx,dy,dw,dh;
+    if(n===3){dx=+a1;dy=+a2;dw=W;dh=H;}
+    else if(n===5){dx=+a1;dy=+a2;dw=+a3;dh=+a4;}
+    else{sx=+a1;sy=+a2;sw=+a3;sh=+a4;dx=+a5;dy=+a6;dw=+a7;dh=+a8;}
+    if(!(Number.isFinite(sx)&&Number.isFinite(sy)&&Number.isFinite(sw)&&Number.isFinite(sh)&&Number.isFinite(dx)&&Number.isFinite(dy)&&Number.isFinite(dw)&&Number.isFinite(dh)))return;
+    /* a negative width or height flips the rectangle onto the other side of its corner (the canvas normalises both) */
+    if(sw<0){sx+=sw;sw=-sw;}if(sh<0){sy+=sh;sh=-sh;}
+    if(dw<0){dx+=dw;dw=-dw;}if(dh<0){dy+=dh;dh=-dh;}
+    if(sw===0||sh===0||dw===0||dh===0)return;
+    /* the part of the source outside the picture draws nothing, and the destination shrinks with it */
+    if(sx<0||sy<0||sx+sw>W||sy+sh>H){
+      const kx=dw/sw,ky=dh/sh;
+      const nx0=Math.max(0,sx),ny0=Math.max(0,sy),nx1=Math.min(W,sx+sw),ny1=Math.min(H,sy+sh);
+      if(nx1<=nx0||ny1<=ny0)return;
+      dx+=(nx0-sx)*kx;dy+=(ny0-sy)*ky;dw=(nx1-nx0)*kx;dh=(ny1-ny0)*ky;sx=nx0;sy=ny0;sw=nx1-nx0;sh=ny1-ny0;
+    }
+    if(!this._drawable('drawImage'))return;
+    /* strict (the fixtures, the ports' own tests): a canvas the Surface did not make has no version, so the scene would
+       upload it again in every frame that draws it */
+    if(this._L.surface.strict&&typeof HTMLCanvasElement!=='undefined'&&img instanceof HTMLCanvasElement&&!OFFSCREEN_VERSION.has(img))
+      this._unsup('drawImage(unversioned canvas)');
+    const s=this._st,L=this._L,n0=L.n;
+    /* a picture of the store under a shadow or a filter (the escape hatch), or with a composite no blend state draws
+       (which turns the whole layer over to the browser's own context), would not show: refused where it is asked, so
+       strict throws at the caller and at runtime it is counted once, not at every build */
+    if(isFilePicture(img)&&(L.exotic||COMPOSITES[s.op]>=BLENDED||this._hatched())){this._unsup('replay(file picture)');return;}
+    L.push(K_IMAGE,img,s.a,s.b,s.c,s.d,s.e,s.f,dx,dy,dw,dh,sx,sy,sw,sh,s,packAlpha(s.alpha),null,0);
+    /* (D9: the browser's history, Levels.drawn) a draw the browser puts through its decode cache (a picture it holds in
+       memory, or a picture of the store, smoothed at 'low'), kept as an op: the level the browser reads for it, plus
+       one, in its flags above the smoothing's three bits. A draw that shows nothing is culled before the browser
+       decodes anything, so it leaves no history. */
+    if(L.n>n0&&s.smooth&&s.quality==='low'&&L.stage.levels&&(img instanceof PicPart||img instanceof SheetHandle||!(img instanceof Pic)&&heldInMemory(img)))
+      L.ops[n0*OP_STRIDE+19]+=8*(1+L.stage.levels.drawn(img,levelOf(W,H,s.a,s.b,s.c,s.d,sx,sy,sw,sh,dx,dy,dw,dh),L));
+  }
+  /* A draw with no alpha draws nothing, unless its composite changes what it does not cover. */
+  _drawable(){const s=this._st;return s.alpha>0||COMPOSITES[s.op]>=BLENDED;}
+  /* Does the state ask for what only the browser's own context draws (a shadow that shows, a filter)? Then the
+     draw goes through the escape hatch. */
+  _hatched(){
+    const s=this._st;
+    if(s.filter&&s.filter!=='none')return true;
+    if(s.shadowBlur>0||s.shadowOffsetX||s.shadowOffsetY){const c=parseColour(s.shadowColor);if(c&&c.a>0)return true;}
+    return false;
+  }
+  _unsup(name){
+    const stage=this._L.stage;
+    stage.stats.skipped++;
+    stage.skippedBy[name]=(stage.skippedBy[name]||0)+1;
+    if(this._L.surface.strict){const e=new Error('painter_unsupported: '+name);e.code='painter_unsupported';throw e;}
+  }
+  /* What the escape hatch and the over-page bands (D10) need: the recorded draws, replayed into a real 2D context. */
+  replay(ctx,from,to,m){return this._L.replay(ctx,from,to,m);}
+  get drawCount(){return this._L.n;}
+  drawBounds(i,out){return this._L.bounds(i,out);}
+  /* A read of the layer as the Surface draws it, for the suites (Tests, 11 Dec: the park suites read their canvases).
+     On a loopback host, the lab's and the suites', the asked rectangle of the layer's own pixels is drawn alone into a
+     target of its own and answered as a 2D canvas answers: unpremultiplied, transparent outside the layer. Anywhere
+     else it is what it was: a blank ImageData, counted unsupported. A read waits for the GPU, so it is never a frame's
+     work; the stage counts them (stats.reads). */
+  getImageData(sx,sy,sw,sh){
+    let x=Math.trunc(+sx||0),y=Math.trunc(+sy||0),w=Math.trunc(+sw||0),h=Math.trunc(+sh||0);
+    if(w<0){x+=w;w=-w;}if(h<0){y+=h;h=-h;}
+    const read=w>0&&h>0&&loopbackHost()?this._L.stage.readLayer(this._L,x,y,w,h):null;
+    if(read)return read;
+    this._unsup('getImageData');
+    return new ImageData(Math.max(1,w),Math.max(1,h));
+  }
+}
+/* Every other name a 2D context has is here too: a module that reaches one gets the unsupported answer, never a
+   TypeError. Accessors keep what was set. */
+const UNSUPPORTED_ANSWERS={
+  createImageData:(x,args)=>args[0]&&typeof args[0]==='object'?new ImageData(args[0].width,args[0].height):new ImageData(Math.max(1,Math.abs(args[0]|0)||1),Math.max(1,Math.abs(args[1]|0)||1)),
+  isPointInPath:()=>false,isPointInStroke:()=>false,
+};
+const NOT_A_DRAW=new Set(['createImageData']);
+(function completePainter(){
+  const proto=globalThis.CanvasRenderingContext2D?.prototype;
+  if(!proto)return;
+  for(const name of Object.getOwnPropertyNames(proto)){
+    if(name==='constructor'||name in Painter.prototype)continue;
+    const desc=Object.getOwnPropertyDescriptor(proto,name);
+    if(typeof desc.value==='function'){
+      const answer=UNSUPPORTED_ANSWERS[name];
+      Object.defineProperty(Painter.prototype,name,{configurable:true,writable:true,value:function(...args){
+        if(!NOT_A_DRAW.has(name))this._unsup(name);
+        return answer?answer(this,args):undefined;
+      }});
+    }else if(desc.get){
+      Object.defineProperty(Painter.prototype,name,{configurable:true,get(){return this._extra[name];},set(v){this._extra[name]=v;}});
+    }
+  }
+})();
+
+/* ---- TEXTURES: THE PICTURE STORE (D19) ----
+   Every texture the page holds is made, counted and freed here. Two kinds of picture:
+   - a picture a module hands a draw (an image, a canvas, a bitmap): one texture, uploaded from the module's own bytes
+     at its first draw. Its bytes stay the module's: the texture is uploaded from them again after a context loss;
+   - a FILE PICTURE (surface.sheet): a performer sheet, a scenery picture. A module asks for it by its versioned URL
+     and holds no decoded copy of it. The store has its bytes fetched (by the module's own download where it gives one:
+     its line, its retries, its apps' store; else by a fetch of its own), decodes them, uploads them a band of rows a
+     frame so no upload holds a frame, closes the decoded copy the moment the last row is up (nothing is held twice)
+     and counts the texture's bytes. After a context loss it has the bytes fetched again (the browser's cache has
+     them) and uploads them again. No texture is larger than PIC_MAX_SIDE a side: a sheet taller than that is cut
+     between its shelves of frames into pieces, and a frame is answered by its piece.
+   What surface.sheet answers is a handle (SheetHandle): ready, failed, width and height, frame(i, out) for the i-th
+   of the rectangles the module named, picture(i) for the same rectangle as a picture of its own, release(). A handle
+   made without rectangles is itself a drawImage source; with them, frame(i, out).src is the source (a Pic: one
+   texture of the file). A picture that is not on the GPU answers null from frame() and draws nothing: the module
+   keeps what it shows (a performer never changes to a smaller picture).
+
+   WHAT IS COUNTED: every picture's texture (four bytes a texel) while it is on the GPU, the render targets the layers
+   hold, the smaller pass's target and the stage's back buffer. `peak` is the most of all of it at once, and the
+   report's texture memory. A lost context holds nothing, so the count falls to nothing with it.
+
+   WHAT STAYS (D19): a picture is PINNED, and never let go whatever the budget, while a view holds its handle (a figure
+   on the board holds its acts) or while any layer's display list names it (a layer drawn once still draws from its
+   pictures). Everything else is a cache: a file picture no view holds stays FILE_IDLE_MS after the last one gave it
+   back, and past that while a live Surface keeps it (THE FILES KEPT: surface.keep, a figure of its card on that
+   board), a module-handed picture until nothing has drawn it for RESIDENT_IDLE_RENDERS renders and RESIDENT_IDLE_MS,
+   and all go sooner, the least recently drawn first and the kept files last, while the count is over the budget, but
+   never one drawn in the last PIC_GRACE_MS (giving a file back does not renew it: THE GRACE COUNTS FROM THE DRAW). That turn runs BEFORE a picture goes up that would take the
+   count past the budget (ROOM FIRST, at Textures._room), so the count never passes it while something could go. If
+   what is pinned alone passes the budget, the store passes the budget and its report says by how much (`overBytes`). A Surface that goes takes the pictures its modules handed its draws with it
+   at once: nothing waits for a render that may never come. The game reads no device's memory (D-198): the budget is
+   one number, the same on every device of a platform.
+
+   The contract and the measurements: docs/specs/2026-12-11-match-renderer/picture-store.md. */
+const RESIDENT_IDLE_MS=30000;
+const RESIDENT_IDLE_RENDERS=120;
+const FILE_IDLE_MS=30000;
+const PIC_MAX_SIDE=4096;
+/* One number a platform (plan stage 4), provisional until the phone round's texMb. It bounds the cache only: what is
+   pinned is never let go for it, and nothing is drawn smaller because of it. Apple's WebKit (iPhone, iPad, iPod, or a
+   Mac reporting touch points: the park module's own test, so the iPhone app, Telegram on iPhone and Safari alike)
+   takes PIC_BUDGET_APPLE (Integration, 20:10 UTC 11 Dec 2026, from the iPhone 3x count: a busy match holds 46 to 56
+   MiB in the store's count, and 80 with the browser's display copy of a 3x back buffer stays under 100 MB);
+   every other device takes PIC_BUDGET_BYTES until Android's count. */
+const PIC_BUDGET_BYTES=256*1048576,PIC_BUDGET_APPLE=80*1048576;
+const APPLE_WEBKIT=(()=>{try{const n=globalThis.navigator;return /iP(hone|ad|od)/.test(n.userAgent)||n.platform==='MacIntel'&&n.maxTouchPoints>1;}catch(_){return false;}})();
+/* THE GRACE COUNTS FROM THE DRAW (Integration, 02:03 UTC 13 Dec 2026, from the phone round's export of batch 29:
+   board C1, the store on, at 390 x 844 at 3x on Apple's 80 MiB, peaked at 87.3 MB, overMb 7.3, where PR 736 had said
+   the count never passes the budget while something could go). Traced in three replays of C1 (peaks 83.3, 80.0 and
+   82.9 MiB): at the turn that ended furthest over, what views held (28.8 MiB), what lists named (18.8), the render
+   targets (23.2), the others' accounts (1.6) and the growth asked (0.7) came to 73.1 MiB, under the budget; the 9.9
+   MiB past it were 8 sheets the board had given back together 1.4 s before (the busy step's warm pass leaving as the
+   measuring began), last drawn 10 to 11 s before, or never (cut ahead). The grace counted from a file's last draw OR
+   its give-back, so the give-back renewed it and they sat the turn out. A file's grace now counts from its last draw,
+   or its arrival on the GPU, alone (PicFile.drawnMs); a give-back restarts its idle time only (seenMs). What the grace
+   is for stays: _room runs inside a render (get()), so a picture drawn in the last PIC_GRACE_MS, and one a display
+   list names, is never let go under the budget. */
+const PIC_GRACE_MS=2000;
+/* THE STAND-IN (D19, Integration 18:04 and 18:23 UTC 11 Dec 2026). On a device that draws pages, a sheet whose pages
+   are not all here STAND_WAIT_MS after they were asked for (a page already on the device lands in a few ms) is drawn
+   from today's WebP of the same sheet, ONLY if that file is on the device already and is found with no request: the
+   module's own look (sheet's `have(url)`: the store apps' Cache Storage), or on the web the browser's HTTP cache asked
+   with cache 'only-if-cached', and only on a browser proved to keep to it (CACHE_ONLY: one ask, cache-only, for an
+   address that cannot be in the cache: refused means it keeps to the cache; answered means it asked the server, and
+   the store never looks there again; the answer is kept a browser version, by user agent). The pages are fetched as
+   usual; once they are whole on the GPU the figure moves to them between two frames (one handle, the module asks
+   nothing) and the WebP's texture goes after the next render, when no list names it. A stand-in is made only on the
+   picture thread (WebKit decodes on the page otherwise), only under its own ceiling (STAND_MAX_BYTES) and the
+   budget, one decoded copy at a time; it is pinned while its sheet waits; a context loss takes it. Pages that fail
+   while a stand-in is up leave the stand-in as the picture: nothing is downloaded twice. */
+const STAND_WAIT_MS=150,STAND_MAX_BYTES=64*1048576,CACHE_ONLY_KEY='hr_cache_only';
+let CACHE_ONLY=null;
+/* COMPRESSED PAGES ONLY (the owner's choice, 09:27 UTC 12 Dec 2026, and Integration's ruling of 09:28): a performer
+   is drawn from its pages wherever the GPU reads ASTC, on every link. Lever e, which drew a sheet missing on a slow
+   link from its WebP for the page's life (PR 710), is taken out with its line's question (slowSheet) and its counts;
+   a WebP is drawn only where the GPU reads no ASTC, where a sheet's pages miss (_miss), and as a returning player's
+   stand-in (STAND_WAIT_MS). What stays: the link's rate (below), at module scope by these names (linkWatch,
+   linkRate, LINK_MIN_BYTES, LINK_MIN_MS), as Foundation's engine hold reads it to tell a slow link before any board is
+   up (lever 3, Integration's ruling of 10:48 UTC 12 Dec), with surface.linkRate and report().linkKBps for a module on a
+   board and the labs; and the budget's count of what is on its way (_coming). */
+/* The link's rate: the page's own finished downloads of game art (Resource Timing, same origin, so the lobby's walk
+   and the board's line alike, whoever fetched them) of LINK_MIN_BYTES or more that came over the network, their
+   bytes on the wire over the time their bodies took, the spans merged where downloads ran side by side, the last
+   LINK_KEEP of them; bytes per ms, or 0 under LINK_MIN_MS of measured time. */
+const LINK_MIN_BYTES=65536,LINK_MIN_MS=200,LINK_KEEP=48;
+const LINK={on:false,obs:null,spans:[]};
+function linkEntry(e){
+  if(!e||typeof e.name!=='string'||!/\/img\/rivals\//.test(e.name))return;
+  const b=e.encodedBodySize,t0=e.responseStart,t1=e.responseEnd;
+  if(!(e.transferSize>0)||!(b>=LINK_MIN_BYTES)||!(t0>0)||!(t1>t0))return;
+  linkSpan(b,t0,t1);
+}
+function linkSpan(bytes,t0,t1){
+  LINK.spans.push([t0,t1,bytes]);
+  if(LINK.spans.length>LINK_KEEP)LINK.spans.splice(0,LINK.spans.length-LINK_KEEP);
+}
+/* (watched from the first store or read-ahead on: what the page fetched before is read from its buffer once) */
+function linkWatch(){
+  if(LINK.on)return;
+  LINK.on=true;
+  try{for(const e of globalThis.performance.getEntriesByType('resource'))linkEntry(e);}catch(_){}
+  try{
+    if(typeof PerformanceObserver!=='function')return;
+    LINK.obs=new PerformanceObserver(list=>{for(const e of list.getEntries())linkEntry(e);});
+    LINK.obs.observe({type:'resource'});
+  }catch(_){LINK.obs=null;}
+}
+function linkRate(){
+  if(LINK.obs){try{for(const e of LINK.obs.takeRecords())linkEntry(e);}catch(_){}}
+  const s=LINK.spans.slice().sort((a,b)=>a[0]-b[0]);
+  let bytes=0,ms=0,end=-Infinity;
+  for(const [a,b,n] of s){bytes+=n;if(a>=end){ms+=b-a;end=b;}else if(b>end){ms+=b-end;end=b;}}
+  return ms>=LINK_MIN_MS?bytes/ms:0;
+}
+/* Whether this browser keeps to the cache when asked cache-only (true, false; a promise while it is being proved):
+   asked once for an address no one asked before (`near` with a random word added); refused means it keeps to it. The
+   answer is kept by user agent (CACHE_ONLY_KEY), so a browser is asked once a version. */
+function cacheOnly(near){
+  if(CACHE_ONLY!==null)return Promise.resolve(CACHE_ONLY);
+  let ua='';
+  try{ua=String(globalThis.navigator.userAgent||'');}catch(_){}
+  try{
+    const kept=JSON.parse(globalThis.localStorage.getItem(CACHE_ONLY_KEY)||'null');
+    if(kept&&kept.ua===ua&&typeof kept.ok==='boolean'){CACHE_ONLY=kept.ok;return Promise.resolve(CACHE_ONLY);}
+  }catch(_){}
+  if(typeof fetch!=='function'||!near){CACHE_ONLY=false;return Promise.resolve(false);}
+  const word=Math.random().toString(36).slice(2)+Date.now().toString(36);
+  const url=near+(near.indexOf('?')<0?'?':'&')+'proof='+word;
+  const asked=CACHE_ONLY=Promise.resolve().then(()=>fetch(url,{cache:'only-if-cached',mode:'same-origin',credentials:'same-origin'}))
+    .then(r=>{try{r.body&&r.body.cancel&&r.body.cancel();}catch(_){}return false;},()=>true)
+    .then(ok=>{
+      if(CACHE_ONLY===asked)CACHE_ONLY=ok;
+      try{globalThis.localStorage.setItem(CACHE_ONLY_KEY,JSON.stringify({ua,ok}));}catch(_){}
+      return ok;
+    });
+  return asked;
+}
+/* a cache-only look the browser answered over the network after all (its Resource Timing entry carries bytes): the
+   proof was wrong (it failed on the network, not on the cache), so the answer becomes no and is kept, and the bytes
+   are not used */
+function cameOver(url,t0){
+  let over=false;
+  try{for(const e of globalThis.performance.getEntriesByName(url))if(e.startTime>=t0&&e.transferSize>0)over=true;}catch(_){return false;}
+  if(!over)return false;
+  CACHE_ONLY=false;
+  try{globalThis.localStorage.setItem(CACHE_ONLY_KEY,JSON.stringify({ua:String(globalThis.navigator.userAgent||''),ok:false}));}catch(_){}
+  return true;
+}
+const TRIM_EVERY_RENDERS=60,TRIM_TIGHT_RENDERS=15;
+/* A picture goes up one band of rows a frame. A band is cut from the decoded picture into a bitmap of its own and
+   uploaded whole: uploading part of a bitmap (WebGL 2's UNPACK_SKIP_ROWS) costs WebKit the whole bitmap at every call
+   (measured 11 Dec 2026 on a 2048 x 4096 sheet: 22 ms a band of 256 rows whichever its size, 357 ms in all against
+   167 ms whole; a bitmap of the band's own size costs the band, 1 to 4 ms, in WebKit and Chromium alike, on WebGL 1
+   as on WebGL 2). A band is sized from what the bands before it cost, never under UPLOAD_MIN_ROWS rows nor over
+   UPLOAD_BAND_TEXELS texels, the first of UPLOAD_FIRST_TEXELS. A picture no larger than that first band goes up in
+   one call, with no cut.
+   WHEN, IN NUMBERS. A board is up while a GPU Surface is (a match, a card's replay). In a frame in which the stage
+   drew (a play frame) the uploads take at most UPLOAD_FRAME_MS of the page's time, one band. In a frame in which it
+   drew nothing (a quiet frame: the board behind the versus card, a still board) at most UPLOAD_QUIET_MS. A frame that
+   came late, UPLOAD_LATE times the pace the frames have been keeping, gets no upload at all, for at most
+   UPLOAD_WAIT_FRAMES frames in a row (a figure waiting for its picture is never starved). The pace follows the frames
+   up to UPLOAD_WAKE_MS (Integration's WebKit 3x question, 14:13 UTC 12 Dec 2026): capped at four frames, a page whose
+   frames steadily came 100 to 250 ms apart (the opening on a slow GPU, the lab's software GL) had every frame "late"
+   and uploaded in one frame of four; a steady slow pace is not a late frame. After a context loss the
+   pictures coming back take UPLOAD_AWAY_MS a frame: the board is already missing them. While the stage holds its board
+   back for them (Stage.away, THE BOARD WHILE THE GRAPHICS ARE AWAY: no frame runs, the page shows the park board without
+   its pictures) a timer runs their turns one after another, UPLOAD_AWAY_MS each and UPLOAD_BACK_MS between two: they are
+   all the stage waits for (cloud lab, 14 Dec 2026, a dense board of 16 performers at WebKit 3x: once a frame, the frames
+   coming every 240 ms of software GL, they took 5.1 to 6.0 s to come back, one figure a quarter second). While no frame
+   runs otherwise (the page out of view) a timer stands in, UPLOAD_AWAY_MS every UPLOAD_TIMER_MS. A timer's turn that finds the stage's frames
+   running after all (they passed the uploads by: whoever drew the frame first took its slot) is inside a frame of the
+   board's, and takes a play frame's share and no more.
+   BYTES A TURN (Integration's question from the lab's read of batch 28, 00:15 UTC 13 Dec 2026). The time a turn
+   takes on the page does not bound what it sends: compressedTexSubImage2D, and texSubImage2D of a bitmap, cost the
+   page a copy of the bytes into the GPU's own process (Chromium; WebKit's GPU process, which has drawn iOS's WebGL
+   since 2022), and the upload itself is that process's work in the frame. The lab's trace at 3x had a 3 ms turn send
+   13 bands of a page's blocks, 8.6 MB in one frame. So a turn also sends at most UPLOAD_FRAME_BYTES in a play frame
+   and UPLOAD_QUIET_BYTES in any other (a quiet frame, a restore's, a timer's while no frame runs), what is left of a
+   picture going on the next turns in the same order. A band of a bitmap is cut no larger than UPLOAD_FRAME_BYTES, so a
+   play frame's first band always fits; a page on WebGL 1 (one call) and a small picture (one band) wait for the next
+   turn when they would pass what is left of this one, and go as a turn's first whatever their size. Counted: capped
+   (turns the bytes ended), turnBytesTop (the most a turn sent).
+   IN WHICH ORDER: a picture a draw asked for in the last UPLOAD_URGENT_MS (or one the board showed when the context
+   was lost, coming back: back) goes before one that is only held, the rest first come first. One picture is decoded
+   at a time and one more ahead of the one going up, so however many are asked for at once (a match's first seconds)
+   no more than two decoded copies of the store's own are alive. */
+const UPLOAD_FRAME_MS=3,UPLOAD_QUIET_MS=8,UPLOAD_AWAY_MS=12,UPLOAD_TIMER_MS=100,UPLOAD_BACK_MS=4;
+const UPLOAD_FIRST_TEXELS=262144,UPLOAD_BAND_TEXELS=1048576,UPLOAD_MIN_ROWS=16;
+const UPLOAD_LATE=1.5,UPLOAD_WAIT_FRAMES=3,UPLOAD_WAKE_MS=250,UPLOAD_URGENT_MS=500;
+const UPLOAD_FRAME_BYTES=2097152,UPLOAD_QUIET_BYTES=4194304;
+const STORE_FETCH_RETRY_MS=1500;
+const isBitmap=b=>typeof ImageBitmap!=='undefined'&&b instanceof ImageBitmap;
+/* The rows of the next band of a picture `width` texels wide with `left` rows to go: what `rate` (texels a
+   millisecond, from the bands before; 0 before the first) says fits `ms`, within the bounds above. */
+function bandRows(rate,ms,width,left){
+  const texels=Math.min(UPLOAD_BAND_TEXELS,rate>0?rate*Math.max(0.25,ms):UPLOAD_FIRST_TEXELS);
+  return Math.min(left,Math.max(UPLOAD_MIN_ROWS,Math.round(texels/width)));
+}
+function closeBitmap(b){try{if(isBitmap(b))b.close();}catch(_){}}
+/* ---- THE PICTURE THREAD ----
+   A file picture is decoded, and its bands are cut, on a thread of the store's own: the page posts the file and
+   receives each band as an ImageBitmap that is the page's from then on (transferred), so the page's thread neither
+   decodes nor cuts. Why: WebKit decodes a picture on the thread that asks (today's board found the same and moved
+   its decodes: "WebKit decodes on the thread" in the park module), and a band cut on the page costs the page the
+   cut. Measured in the cloud on 11 Dec 2026, twelve of the game's 175 percent act sheets (30 megapixels) asked for
+   at once, means of three runs: in WebKit the page's thread was held 399 ms with the thread against 1,174 ms
+   without, its longest single hold 47 ms against 110 ms; in Chromium 187 ms against 273 ms, the difference being
+   the page's own createImageBitmap calls (72 ms over 47 of them, none with the thread).
+   The thread's code is this function's own text in a blob (the page's policy allows worker-src blob:); it reads
+   nothing else and asks the network nothing. A thread that cannot be made, breaks, cannot decode a picture the page
+   can, or answers nothing for THREAD_TICKS looks of the page's is let go for the page's life, and what it held is
+   decoded on the page, from the file the page kept, as it was before the thread existed. A bitmap a module decoded
+   itself goes past it. */
+function pictureThread(S){
+  const held=new Map(),gone=new Set();
+  /* (premultiplied to straight, in place: the colours over the alpha, rounded; none past 255 where a compressed page's
+     colour stands a level over its alpha) */
+  const unpremultiply=(px,n)=>{
+    for(let i=0;i<n;i+=4){
+      const a=px[i+3];
+      if(a===0||a===255)continue;
+      const k=255/a;px[i]=Math.min(255,Math.round(px[i]*k));px[i+1]=Math.min(255,Math.round(px[i+1]*k));px[i+2]=Math.min(255,Math.round(px[i+2]*k));
+    }
+  };
+  const close=b=>{try{b.close();}catch(_){}};
+  const done=(id,e)=>{if(--e.fly<=0&&e.drop){held.delete(id);close(e.b);}};
+  S.onmessage=ev=>{
+    const d=ev.data||{};
+    if(d.t==='open'){
+      let p;
+      try{p=createImageBitmap(d.data);}catch(error){p=Promise.reject(error);}
+      p.then(b=>{
+        /* (let go while it was being decoded) */
+        if(gone.delete(d.id)){close(b);return;}
+        held.set(d.id,{b,fly:0,drop:false});S.postMessage({t:'open',id:d.id,w:b.width,h:b.height});
+      },()=>{gone.delete(d.id);S.postMessage({t:'open',id:d.id,fail:1});});
+    }else if(d.t==='cut'){
+      const e=held.get(d.id);
+      if(!e||e.drop){S.postMessage({t:'cut',n:d.n,fail:1});return;}
+      e.fly++;
+      let p;
+      try{p=createImageBitmap(e.b,0,d.y,e.b.width,d.rows);}catch(error){p=Promise.reject(error);}
+      p.then(band=>{try{S.postMessage({t:'cut',n:d.n,b:band},[band]);}catch(_){close(band);S.postMessage({t:'cut',n:d.n,fail:1});}},
+        ()=>S.postMessage({t:'cut',n:d.n,fail:1})).then(()=>done(d.id,e));
+    }else if(d.t==='copy'){
+      /* (D10: a frame read back from the GPU, premultiplied, made straight as ImageData takes it, and handed back: the
+         page makes the bitmap. Playwright's WebKit hands back a bitmap made here from ImageData with another one's
+         pixels now and then, 11 Dec 2026) */
+      const px=d.px,n=(d.w|0)*(d.h|0)*4;
+      try{
+        unpremultiply(px,n);
+        S.postMessage({t:'copy',n:d.n,px},[px.buffer]);
+      }catch(_){S.postMessage({t:'copy',n:d.n,fail:1});}
+    }else if(d.t==='close'){
+      const e=held.get(d.id);
+      if(!e){gone.add(d.id);return;}
+      /* (a band being cut from it is finished first) */
+      e.drop=true;if(e.fly<=0){held.delete(d.id);close(e.b);}
+    }
+  };
+}
+/* the page looks every THREAD_TICK_MS while it waits on the thread; THREAD_TICKS looks with no answer end the thread */
+const THREAD_TICK_MS=1500,THREAD_TICKS=4;
+let THREAD_URL='';
+/* Where a sheet H rows tall is cut into pieces of at most `max` rows: in rows no frame crosses (the gap between two
+   shelves of frames), each side keeping CUT_MARGIN rows of the gap where it is that wide (the transparent rows a
+   frame's edge is filtered with) and its half where it is not, as late as each piece allows. Answers the pieces' first
+   rows, or null when some stretch of `max` rows has no such row. */
+const CUT_MARGIN=2;
+function sheetCuts(rects,H,max){
+  if(H<=max)return [0];
+  const spans=[];
+  for(const r of rects||[])if(r&&r[3]>0)spans.push([r[1],r[1]+r[3]]);
+  spans.sort((a,b)=>a[0]-b[0]);
+  const gaps=[];let bottom=0;
+  for(const s of spans){if(s[0]>bottom)gaps.push([bottom,s[0]]);if(s[1]>bottom)bottom=s[1];}
+  if(H>bottom)gaps.push([bottom,H]);
+  const cuts=[0];let start=0;
+  while(H-start>max){
+    let best=-1;
+    for(const g of gaps){
+      const m=Math.min(CUT_MARGIN,(g[1]-g[0])>>1),lo=g[0]+m;
+      if(lo>start+max)break;
+      const y=Math.min(start+max,g[1]-m);
+      if(y>=lo&&y>start&&y>best)best=y;
+    }
+    if(best<0)return null;
+    cuts.push(best);start=best;
+  }
+  return cuts;
+}
+/* ---- COMPRESSED PAGES (D13, D19) ----
+   Where the GPU reads ASTC a file picture comes as PAGES: KTX v1 files of ASTC 5x5 blocks, premultiplied, no
+   mipmaps, made ahead of time by tools/art/park_gpu_textures.py and uploaded as they are (no decode, no transcoder,
+   no decoded copy). A device draws ONE version of a picture: its pages where the GPU has ASTC and the size's manifest
+   lists its table, today's WebP as RGBA otherwise, decided before a byte of either is asked for and never changed
+   while the picture is held. Any miss (no manifest, a table it does not list, a layout that is not this store's, a
+   page that does not come or is not what the manifest says) ends in the WebP, quietly: it is a count in the report,
+   never a fault and never a server log.
+   A manifest (frames/gpu-astc5x5-<size>.json, one a saved size) says once what it is (format, block, alpha, layout,
+   root, size) and lists each table's pages as [v, w, h, ...]. A page's URL is
+   root + table + ('-' + size unless 100) + '.astc5x5' + ('.' + n after the first page) + '.ktx?v=' + v, and its file
+   is 64 bytes of header, 4 of length and ceil(w/5) * ceil(h/5) * 16 of blocks. Where a frame stands on its pages is
+   not carried: pagesOf below computes it from the same rectangles the module draws by, exactly as the tool does
+   (tools/art/park_gpu_layout.mjs; `layout` in the manifest is raised whenever that changes, and a store that does
+   not know the number draws WebP). The suite holds the two functions to each other over every table and size. */
+const PAGE_LAYOUT=1;
+const PAGE_BLOCK=5,PAGE_BLOCK_BYTES=16,PAGE_MARGIN=2,PAGE_FORMAT='astc5x5',PAGE_ENGINE_FORMAT='astc-5x5-unorm';
+/* the bytes of one row of blocks of a page `w` texels wide */
+const pageRowBytes=w=>Math.ceil(w/PAGE_BLOCK)*PAGE_BLOCK_BYTES;
+const GL_COMPRESSED_RGBA_ASTC_5x5=0x93B2;
+const KTX_ID=[0xAB,0x4B,0x54,0x58,0x20,0x31,0x31,0xBB,0x0D,0x0A,0x1A,0x0A];
+const MANIFEST_RETRY_MS=30000,MANIFEST_AGAIN_MS=2000,PAGE_AGAIN_MS=2000;
+const TABLE_NAME=/^[a-z0-9]+(?:[\/_-][a-z0-9]+)*$/;
+const pageBytes=(w,h)=>Math.ceil(w/PAGE_BLOCK)*Math.ceil(h/PAGE_BLOCK)*PAGE_BLOCK_BYTES;
+/* tools/art/park_gpu_layout.mjs pagesOf: each distinct rectangle with PAGE_MARGIN pixels of its sheet around it, on
+   shelves a block apart, in pages of at most `max` a side. Answers {pages: [[w, h]], frames: [[page, x, y, w, h] or
+   null]}, or null for a frame no page can hold. */
+function pagesOf(rects,size,bw,bh,max){
+  const up=(v,u)=>Math.ceil(v/u)*u;
+  const gcd=(a,b)=>b?gcd(b,a%b):a;
+  const SW=size[0],SH=size[1],unit=4/gcd(4,bw)*bw;
+  const seen=new Map(),cuts=[];
+  for(const r of rects){
+    if(!r)continue;
+    const k=r[0]+','+r[1]+','+r[2]+','+r[3];
+    if(seen.has(k))continue;
+    const x0=Math.max(0,r[0]-PAGE_MARGIN),y0=Math.max(0,r[1]-PAGE_MARGIN);
+    const x1=Math.min(SW,r[0]+r[2]+PAGE_MARGIN),y1=Math.min(SH,r[1]+r[3]+PAGE_MARGIN);
+    seen.set(k,cuts.length);
+    cuts.push([x0,y0,x1-x0,y1-y0,0,0,0]);
+  }
+  let widest=bw;
+  for(const c of cuts)widest=Math.max(widest,up(c[2],bw));
+  if(widest+2*bw>max)return null;
+  const limit=Math.min(max,Math.max(up(SW,unit),widest+2*bw));
+  let page=0,cx=bw,cy=bh,shelf=0;
+  const usedW=[0],usedH=[0];
+  for(const c of cuts){
+    const pw=up(c[2],bw),ph=up(c[3],bh);
+    if(cx+pw+bw>limit){cx=bw;cy=cy+shelf+bh;shelf=0;}
+    if(cy+ph+bh>max){page++;usedW.push(0);usedH.push(0);cx=bw;cy=bh;shelf=0;}
+    c[4]=page;c[5]=cx;c[6]=cy;
+    usedW[page]=Math.max(usedW[page],cx+pw+bw);
+    usedH[page]=Math.max(usedH[page],cy+ph+bh);
+    cx+=pw+bw;shelf=Math.max(shelf,ph);
+  }
+  const pages=usedW.map((w,i)=>[up(w,unit),up(usedH[i],unit)]);
+  const frames=rects.map(r=>{
+    if(!r)return null;
+    const c=cuts[seen.get(r[0]+','+r[1]+','+r[2]+','+r[3])];
+    return [c[4],c[5]+(r[0]-c[0]),c[6]+(r[1]-c[1]),r[2],r[3]];
+  });
+  return {pages,frames};
+}
+/* what a download answered, as bytes (a manifest, a page) */
+function bytesOf(data){
+  if(data instanceof ArrayBuffer)return data;
+  if(typeof Blob!=='undefined'&&data instanceof Blob)return data.arrayBuffer();
+  if(ArrayBuffer.isView(data))return data.byteOffset===0&&data.byteLength===data.buffer.byteLength?data.buffer:data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength);
+  return Promise.reject(new Error('picture_bytes'));
+}
+/* A manifest's bytes as the store reads it, or null for anything that is not a manifest this store knows: only the
+   machine fields count. */
+function readManifest(bytes){
+  let m;
+  try{m=JSON.parse(new TextDecoder().decode(bytes));}catch(_){return null;}
+  if(!m||typeof m!=='object'||m.format!==PAGE_FORMAT||m.alpha!=='premultiplied'||m.layout!==PAGE_LAYOUT)return null;
+  if(!Array.isArray(m.block)||m.block[0]!==PAGE_BLOCK||m.block[1]!==PAGE_BLOCK)return null;
+  if(typeof m.root!=='string'||!/^\/(?:[A-Za-z0-9_-]+\/)+$/.test(m.root))return null;
+  if(!Number.isInteger(m.size)||m.size<1||m.size>999||!m.sheets||typeof m.sheets!=='object')return null;
+  return {root:m.root,size:m.size,sheets:m.sheets};
+}
+/* A page's file: the blocks of a KTX v1 file that is exactly one w x h level of ASTC 5x5 (a view of the same bytes,
+   no copy), or null for anything else. */
+function readPage(bytes,w,h){
+  if(!(bytes instanceof ArrayBuffer)||bytes.byteLength<68)return null;
+  const u=new Uint8Array(bytes),d=new DataView(bytes),at=i=>d.getUint32(i,true);
+  for(let i=0;i<12;i++)if(u[i]!==KTX_ID[i])return null;
+  /* (written little-endian; no type and no format: compressed; one face, one level, no array, no depth) */
+  if(at(12)!==0x04030201||at(16)!==0||at(24)!==0||at(28)!==GL_COMPRESSED_RGBA_ASTC_5x5)return null;
+  if(at(36)!==w||at(40)!==h||at(44)>1||at(48)!==0||at(52)!==1||at(56)!==1)return null;
+  const start=64+at(60),n=pageBytes(w,h);
+  if(start+4+n!==bytes.byteLength||at(start)!==n)return null;
+  return new Uint8Array(bytes,start+4,n);
+}
+/* One texture of a file picture: the whole picture, the rows from y0 of a sheet cut into pieces, or a compressed
+   page (`blocks`: ASTC, 16 bytes a block of 5 x 5). A drawImage source: its width and height are its texture's.
+   `bytes`: what it holds in graphics memory. `live`: its texture is on the GPU and its bytes are counted. A texture
+   is never drawn from a smaller copy of its own: a draw that names it is a performer's frame (frame()), which D9
+   draws with one fetch from the sheet; the copies are the pictures' (PicFile.copies). */
+class Pic{
+  constructor(file,y0,w,h,blocks){
+    this.file=file;this.y0=y0;this.width=w;this.height=h;this.blocks=blocks===true;
+    this.bytes=this.blocks?pageBytes(w,h):w*h*4;
+    this.src=null;this.rows=0;this.ready=false;this.live=false;this.stored=false;
+  }
+}
+/* A file picture as the store keeps it: new, loading (its bytes on their way), waiting (its bytes here, its turn to
+   be decoded not yet), decoding, uploading (decoded: going up in bands, or the next to), ready, lost (the context
+   went; asked again when it is back) or failed.
+   `pages`: where its compressed pages are ({manifest, table, rects, size}), when the module named them. `kind`: the
+   version this device draws it from, '' until that is decided, then 'astc' (its pages, laid out by `plan`) or 'webp'
+   (its URL's file as RGBA): decided once, before a byte of either is asked for, and kept while the picture lives.
+   `why`: what made a picture with pages a WebP one. `first`: the module said a board waits on it.
+   `copies`: D9's smaller copies of its pictures (Textures.level), by picture (a row's index for handle.picture(i), -1
+   for the file drawn whole through its handle), each an array by level, each copy {rt, source, x, y, w, h}; null
+   while it has none. `copyBytes`: what they hold. Kept on the file, not on a handle, so every view of the file (a
+   match's board, a card's replay) draws from the same copy. */
+class PicFile{
+  constructor(store,key,url){
+    this.store=store;this.key=key;this.url=url;this.rects=null;this.size=null;this.load=null;
+    this.pages=null;this.half=false;this.kind='';this.plan=null;this.why='';this.first=false;
+    this.state='new';this.error='';this.w=0;this.h=0;this.pics=[];this.cuts=null;this.map=null;
+    this.data=null;this.bitmap=null;this.blocks=null;this.decoded=0;this.band=null;this.bandMs=0;this.cutting=false;this.at=0;
+    /* (the file itself, while its decoded copy is the thread's: what the page decodes if the thread is let go) */
+    this.kept=null;
+    /* (past its idle time and kept by a Surface, counted once: THE FILES KEPT) */
+    this.keptIdle=false;
+    /* (seenMs: last drawn, arrived or given back, the idle time's start; drawnMs: last drawn or arrived, the grace's
+       start: THE GRACE COUNTS FROM THE DRAW) */
+    this.uploads=0;this.again=false;this.seenMs=0;this.drawnMs=0;this.askedMs=-1e9;this.dead=false;this.missed=false;
+    /* (up and named by a display list when the context was lost, and not up again since: Textures.restoring) */
+    this.back=false;
+    this.handles=new Set();this.copies=null;this.copyBytes=0;
+    /* (the stand-in: `stand`, a paged picture's WebP while its pages are on their way; `owner`, the paged picture a
+       stand-in stands for; `have`, the module's own look; `standAt`, the wait before the look) */
+    this.stand=null;this.owner=null;this.have=null;this.standAt=0;
+    /* (its pages' bytes as laid out from its rectangles, while they stand: _coming) */
+    this.layoutOf=null;this.layoutBytes=0;
+  }
+}
+/* One rectangle of a file picture as a picture of its own (handle.picture(i)): a drawImage source with the
+   rectangle's width and height, so the three, five and nine argument calls mean what they mean for a separate image
+   and a source rectangle is counted from the picture's own corner. Where it stands in graphics memory is the store's
+   to say (Textures.get answers the texture and sets Textures.rect). Unlike a frame asked through frame(), it has a
+   size before its file is here, so a draw of it is recorded and drawn by itself once the file is up. Drawn small, it
+   is drawn from a smaller copy of its own (D9 as amended: a picture of its own, so its level is picked on its own
+   size and its copy resamples it alone), which its file keeps (PicFile.copies). */
+class PicPart{
+  constructor(handle,i,w,h){this._h=handle;this._i=i;this.width=w;this.height=h;}
+}
+/* a picture of the store (a texture, a part of a sheet, a sheet): in graphics memory only, with no copy on the page
+   that the browser's own 2D context could draw */
+function isFilePicture(img){return img instanceof Pic||img instanceof PicPart||img instanceof SheetHandle;}
+class SheetHandle{
+  constructor(file,surface,ready){this._f=file;this._s=surface;this._ready=typeof ready==='function'?ready:null;this._gone=false;this._parts=null;}
+  get url(){return this._f.url;}
+  /* (a handle that was given back answers nothing more: not ready, no frame) */
+  get ready(){const f=this._f;return !this._gone&&(f.state==='ready'||!!f.stand&&f.stand.state==='ready');}
+  get failed(){return !this._gone&&this._f.state==='failed';}
+  /* the file picture's own size once it is known, 0 before (so a draw of a picture not here yet draws nothing) */
+  get width(){const f=this._f,s=f.stand;return this._gone?0:f.w||(s&&s.state==='ready'?s.w:0);}
+  get height(){const f=this._f,s=f.stand;return this._gone?0:f.h||(s&&s.state==='ready'?s.h:0);}
+  /* the graphics memory its file holds now, in bytes, as the store counts it: its textures that are up (a page's
+     blocks, or four bytes a texel), its smaller copies, and its WebP while that stands in; 0 once given back (a match's
+     report of what it held, rivals-route-park.js WHAT A MATCH HELD) */
+  get bytes(){
+    if(this._gone)return 0;
+    const f=this._f,s=f.stand;let n=f.copyBytes||0;
+    for(const p of f.pics)if(p.live)n+=p.bytes;
+    if(s)for(const p of s.pics)if(p.live)n+=p.bytes;
+    return n;
+  }
+  /* The i-th rectangle the module named, where it stands on the GPU: out.src (a drawImage source), out.x, out.y,
+     out.w, out.h. Null while the picture is not on the GPU (all of it: a sheet held in several textures answers no
+     frame until the last one is up, so an act never plays with some of its frames missing), and for a row that has no
+     drawing. */
+  frame(i,out){
+    const f=this._f;
+    if(this._gone)return null;
+    /* (asked for while it is not here: a draw is waiting for it, so it goes up before what is only held) */
+    let from=f;
+    if(f.state!=='ready'){
+      f.askedMs=performance.now();f.store.want(f);
+      /* (its WebP stands in while its pages are on their way) */
+      const s=f.stand;
+      if(!s)return null;
+      if(s.state!=='ready'){s.askedMs=f.askedMs;return null;}
+      from=s;f.store.stats.standDraws++;
+    }
+    const m=from.map,k=5*(i|0);
+    if(!m||k<0||k>=m.length)return null;
+    const p=m[k];
+    if(p<0)return null;
+    const pic=from.pics[p],o=out||{};
+    o.src=pic;o.x=m[k+1];o.y=m[k+2];o.w=m[k+3];o.h=m[k+4];
+    return o;
+  }
+  /* The i-th rectangle as a picture of its own (PicPart), made once a row: the same object every call. Null for a
+     row with no drawing and after release(). */
+  picture(i){
+    const R=this._f.rects;
+    i|=0;
+    /* (a picture asked for with a second layout, its pages' own or its half, answers frames only) */
+    if(this._gone||!R||i<0||i>=R.length||this._f.half||this._f.pages&&this._f.pages.rects)return null;
+    const r=R[i];
+    if(!r||!(r[2]>0&&r[3]>0))return null;
+    const parts=this._parts||(this._parts=[]);
+    return parts[i]||(parts[i]=new PicPart(this,i,r[2],r[3]));
+  }
+  release(){
+    if(this._gone)return;
+    this._gone=true;this._ready=null;
+    const f=this._f;
+    f.handles.delete(this);
+    if(this._s)this._s.sheets.delete(this);
+    f.store.gaveBack(f);
+  }
+}
+/* Where a picture's frames stand on its pages and what its pages are called, or why it has none ('table': the
+   manifest does not list it; 'layout': its pages are not the ones this module's pagesOf lays out). A function of its
+   arguments alone (f: {pages: {table, rects, size}, rects, size}; m: a manifest as readManifest answers it), so
+   reading ahead asks it with no store. */
+/* (a row with no drawing is no frame, as the tool's own rows have it; nor is a rectangle outside its sheet) */
+function namedRects(rects,size){return rects.map(r=>r&&r[2]>0&&r[3]>0&&r[0]>=0&&r[1]>=0&&r[0]+r[2]<=size[0]&&r[1]+r[3]<=size[1]?r:null);}
+/* the graphics memory a picture's pages hold as pagesOf lays them out from its frames' rectangles and size (what its
+   plan checks against the manifest's rows; a page is bigger than the sheet's share of it, each frame block-aligned with
+   its gutter), 0 where there is no layout. A picture whose manifest is not read yet is counted by it. */
+function pagesBytes(rects,size){
+  if(!Array.isArray(rects)||!Array.isArray(size)||size.length!==2||!(size[0]>0)||!(size[1]>0))return 0;
+  const L=pagesOf(namedRects(rects,size),size,PAGE_BLOCK,PAGE_BLOCK,PIC_MAX_SIDE);
+  if(!L)return 0;
+  let n=0;for(const p of L.pages)n+=pageBytes(p[0],p[1]);
+  return n;
+}
+function planOf(f,m){
+  const g=f.pages,rows=Object.prototype.hasOwnProperty.call(m.sheets,g.table)?m.sheets[g.table]:null;
+  if(!Array.isArray(rows)||!rows.length)return 'table';
+  const rects=g.rects||f.rects,size=g.size||f.size;
+  if(!rects||!size)return 'layout';
+  /* (a row with no drawing is no frame, as the tool's own rows have it; nor is a rectangle outside its sheet) */
+  const L=pagesOf(namedRects(rects,size),size,PAGE_BLOCK,PAGE_BLOCK,PIC_MAX_SIDE);
+  if(!L||L.pages.length!==rows.length)return 'layout';
+  const urls=[],sizes=[];
+  for(let i=0;i<rows.length;i++){
+    const r=rows[i],p=L.pages[i];
+    if(!Array.isArray(r)||typeof r[0]!=='string'||!/^[0-9a-f]{16}$/.test(r[0])||r[1]!==p[0]||r[2]!==p[1])return 'layout';
+    urls.push(m.root+g.table+(m.size===100?'':'-'+m.size)+'.'+PAGE_FORMAT+(i?'.'+i:'')+'.ktx?v='+r[0]);
+    sizes.push(p);
+  }
+  return {urls,sizes,frames:L.frames,size};
+}
+/* ---- downloads ahead (D19) ----
+   MatchRenderer.prefetch(list[, {astc}]): between matches, the files the next board's pictures will come from are
+   read ahead, so that its sheet() calls find them in the cache their download reads. Each entry is a sheet() call's
+   arguments ({url, rects, size, pages, half, load}); what is read for it is the ONE version this device draws: its
+   pages where the GPU reads ASTC and the size's manifest lists its table (the manifest, which is kept; then each
+   page), its WebP otherwise. Only while no board is up; one file at a time, at low priority; the moment one goes up
+   the download in flight is aborted and the rest are dropped. Nothing is decoded, uploaded or held: the bytes are
+   read to their end and let go.
+   With the entry's own `load` the module downloads, as for sheet(): load(url, 'ahead', {first: false, priority:
+   'low', signal}) answers the bytes (a Blob, an ArrayBuffer or a view) and passes `signal` to its fetch, so the
+   board going up ends it. That is how a file read ahead lands where the module keeps its pictures (the store apps'
+   own Cache Storage, which the web view's HTTP cache is not). Without `load` the module fetches, and the browser's
+   HTTP cache is all that keeps the file.
+   A list asked for while another is being read takes its place, and every other one being read stops ('again'); one
+   asked with {alongside: true} is read beside those instead (the park module's walk, two sheets at a time: THE WALK
+   TWO FILES AT A TIME there), and stops with them all the same when a board goes up. A file that does not come is
+   passed by (the match asks for it itself); a manifest that does not come leaves its entry unread, since which
+   version to read is not known. Answers {stop(), done}: done resolves to {asked, fetched, bytes, stopped, left}, stopped being '' when the
+   whole list was gone through, else why it was not ('match', 'again', 'stopped', 'off'), and left the entries not
+   gone through (a caller asks again with those, or with a new list, once the board is gone).
+   WHICH VERSION, AND WHO STOPS IT. On a stage that draws (the renderer is up) the store's own probe of the context
+   says whether the GPU reads ASTC, a picture the store holds or is loading is passed by, and a Surface being made
+   stops the list (Textures.prefetch). With no stage that draws (none started, one still starting, or a page whose
+   switch is off and draws today's canvases) the module has no context to ask: the caller passes the fact, {astc:
+   true|false}, from the capability look (HypeRivalsGpu.look().tc names 'astc'); with no fact given nothing is read
+   and stopped is 'off', never a guess, since a wrong one downloads the version the device will not draw. A stage
+   that fell back to today's canvases draws WebP for the rest of the page, so WebP is what is read there whatever
+   the fact. Whoever asked stops such a list when a board goes up that this module is not asked about (stop());
+   surfaceFor and surfaceNow stop it themselves. */
+const MANIFESTS=new Map();
+function readAhead(list,host){
+  linkWatch();
+  const items=Array.isArray(list)?list.slice():[];
+  const job={stopped:'',asked:0,fetched:0,bytes:0,gone:0,abort:null,stop:null,done:null};
+  const answer=()=>({asked:job.asked,fetched:job.fetched,bytes:job.bytes,stopped:job.stopped,left:items.length-job.gone});
+  job.stop=why=>{if(job.stopped)return;job.stopped=why;try{if(job.abort)job.abort.abort();}catch(_){}};
+  /* one file: what came (a Blob, bytes), or null where it did not, or the list was stopped meanwhile */
+  const read=(url,load)=>{
+    if(job.stopped)return Promise.resolve(null);
+    job.abort=typeof AbortController==='function'?new AbortController():null;
+    job.asked++;
+    const signal=job.abort?job.abort.signal:undefined;
+    let asked;
+    try{
+      asked=load?Promise.resolve(load(url,'ahead',{first:false,priority:'low',signal}))
+        :fetch(url,signal?{credentials:'same-origin',priority:'low',signal}:{credentials:'same-origin',priority:'low'}).then(r=>r.ok?r.arrayBuffer():null);
+    }catch(error){asked=Promise.reject(error);}
+    return asked.then(data=>{
+      /* (a module that decoded what it read ahead: nothing here wants a bitmap) */
+      if(isBitmap(data)){closeBitmap(data);return null;}
+      const n=!data?-1:typeof Blob!=='undefined'&&data instanceof Blob?data.size:data instanceof ArrayBuffer||ArrayBuffer.isView(data)?data.byteLength:-1;
+      if(n<0||job.stopped)return null;
+      job.fetched++;job.bytes+=n;
+      return data;
+    },()=>null);
+  };
+  const one=async o=>{
+    const url=o&&typeof o.url==='string'?o.url:'';
+    if(!url)return;
+    const g=o.pages;
+    const paged=host.astc===true&&!storeKindWebp()&&!!g&&typeof g.manifest==='string'&&!!g.manifest&&typeof g.table==='string'&&TABLE_NAME.test(g.table);
+    if(host.here(o.half===true&&paged?url+'#half':url))return;
+    const load=typeof o.load==='function'?o.load:null;
+    if(!paged){await read(url,load);return;}
+    /* (a read of it that did not come, MANIFEST_AGAIN_MS ago or more: read again, as the store's next picture would) */
+    let known=MANIFESTS.get(g.manifest);
+    if(known&&known.failedMs&&!known.unread&&performance.now()-known.failedMs>MANIFEST_AGAIN_MS)known=null;
+    let m=known?await known.promise:null;
+    if(!m&&!known){
+      const data=await read(g.manifest,load);
+      const bytes=data?await Promise.resolve(bytesOf(data)).catch(()=>null):null;
+      m=bytes?readManifest(bytes):null;
+      /* (kept for the match, as a picture's own read of it is; one that did not come is not held against it) */
+      if(m&&!(MANIFESTS.get(g.manifest)||{}).data)MANIFESTS.set(g.manifest,{data:m,failedMs:0,unread:false,tries:0,promise:Promise.resolve(m)});
+    }
+    if(!m||job.stopped)return;
+    const two=v=>Array.isArray(v)&&v.length===2?v:null;
+    const plan=planOf({pages:{manifest:g.manifest,table:g.table,rects:Array.isArray(g.rects)?g.rects:null,size:two(g.size)},
+      rects:Array.isArray(o.rects)?o.rects:null,size:two(o.size)},m);
+    if(typeof plan==='string'){await read(url,load);return;}
+    for(const page of plan.urls){if(job.stopped)return;await read(page,load);}
+  };
+  host.begin(job);
+  job.done=(async()=>{
+    for(const o of items){
+      if(job.stopped)break;
+      try{await one(o);}catch(error){host.fault(error);}
+      if(!job.stopped)job.gone++;
+    }
+    host.end(job);
+    return answer();
+  })();
+  return job;
+}
+/* (a list of which nothing is read: why, and every entry left) */
+function aheadNone(list,why){return {stop(){},done:Promise.resolve({asked:0,fetched:0,bytes:0,stopped:why,left:Array.isArray(list)?list.length:0})};}
+/* the list being read ahead with no stage that draws, if one is */
+let AHEAD=null;
+/* (and every one being read, lists asked alongside included) */
+const AHEADS=new Set();
+function aheadStop(why){AHEAD=null;for(const job of [...AHEADS]){AHEADS.delete(job);job.stop(why);}}
+/* ---- D10's FRAME COPIES: a store sheet's frames as pictures a 2D canvas draws ----
+   The one way a performer's pixels reach a real 2D context: a band above or below the board, while the effects carry
+   a figure over the board's edge (plan D10, decided 16:15 UTC 11 Dec). surface.frameCopies(sheet, frames) asks for
+   the frames a carry may show (about 30 frames before its crossing) and answers a hold; surface.frameCopy(sheet, i)
+   answers frame i's copy, an ImageBitmap of the frame's own size with its pixels as the GPU has them, or null while it
+   is not made (the caller skips that draw and counts it); hold.release() lets the hold's copies go when the carry ends.
+   A copy is made in the store's turn, outside any render: the frame drawn alone into a target of its size, one fetch a
+   pixel at the texel's own centre (Stage.copyRect), read back with no wait (WebGL 2: into a pixel buffer behind a
+   fence, collected in a later turn; WebGL 1 has neither: read at once, one frame a turn), un-premultiplied on the
+   picture thread (on the page where there is none), and made a bitmap on the page: Playwright's WebKit hands back a
+   bitmap a worker made from ImageData with another one's pixels now and then. One path for pages and for RGBA
+   sheets. Their bytes are the store's (account 'frameCopies'). A lost context takes every copy, made or on its way,
+   and a frame whose copy was on its way answers null; the holds make them again once their sheet is back. A frame
+   with no drawing has no copy and is no miss.
+   A COPY MADE FROM A STAND-IN STAYS UNTIL ITS OWN COMES (13 Dec 2026, the lifted card's performer:
+   rivals-route-park.js THE LIFTED CARD ON A STORED BOARD): when a sheet's pages take over from its WebP stand-in its
+   copies are made again from the pages, and each one made from the stand-in is kept (`old`) and answered until the
+   page's copy of that frame lands in its place, so a picture a page canvas is showing never goes for the frames in
+   between. Until then renew() closed them at once, and whoever drew one had nothing to draw for the two or three
+   frames its copy took. */
+const COPY_FLY=4,COPY_EMPTY=Object.freeze({b:null,bytes:0}),COPY_LOOK={};
+/* (the thread's own un-premultiply, for the page where there is no thread) */
+function straightCopy(px,n){
+  for(let i=0;i<n;i+=4){
+    const a=px[i+3];
+    if(a===0||a===255)continue;
+    const k=255/a;px[i]=Math.min(255,Math.round(px[i]*k));px[i+1]=Math.min(255,Math.round(px[i+1]*k));px[i+2]=Math.min(255,Math.round(px[i+2]*k));
+  }
+}
+class CopyHold{
+  constructor(set,surface,handle,frames){this._c=set;this.by=surface;this.sheet=handle;this.frames=frames;this.got=new Map();this.fly=new Set();this.gone=false;this.old=0;this.ep=0;}
+  /* every frame asked for is made (or has no drawing; one kept from a stand-in until its own comes is made too) */
+  get ready(){return !this.gone&&this.got.size>=this.frames.length;}
+  get made(){let n=0;for(const c of this.got.values())if(c.b)n++;return n;}
+  /* frame i's copy in this hold, or null (not made yet, let go, or a frame with no drawing): the holder's own look,
+     which counts no miss (surface.frameCopy looks through every hold of the sheet and counts one) */
+  copy(i){const c=this.got.get(i|0);return c&&c.b?c.b:null;}
+  release(){this._c.release(this);}
+}
+class FrameCopies{
+  constructor(store){
+    this.store=store;this.holds=new Set();this.jobs=[];this.seq=0;this.bytes=0;this.peak=0;
+    this.stats={asked:0,made:0,misses:0,reads:0,dropped:0,longestMs:0};
+  }
+  hold(surface,handle,frames){
+    if(!(handle instanceof SheetHandle)||handle._gone)return null;
+    const list=[];
+    for(const i of frames||[]){const k=Number(i);if(Number.isInteger(k)&&k>=0&&!list.includes(k))list.push(k);}
+    const h=new CopyHold(this,surface,handle,list);
+    this.holds.add(h);this.stats.asked+=list.length;
+    this.store._kick();
+    return h;
+  }
+  /* frame i's copy from a live hold of this sheet, or null (counted, unless the frame has no drawing) */
+  get(handle,i){
+    const k=i|0;
+    for(const h of this.holds){
+      if(h.sheet!==handle)continue;
+      const c=h.got.get(k);
+      if(c)return c.b;
+    }
+    /* (a frame the sheet does not have: nothing to draw, so no miss) */
+    if(handle.ready&&!handle.frame(k,COPY_LOOK))return null;
+    this.stats.misses++;
+    return null;
+  }
+  release(h){
+    if(h.gone)return;
+    h.gone=true;this.holds.delete(h);
+    for(const c of h.got.values())if(c.b){closeBitmap(c.b);this.bytes-=c.bytes;}
+    h.got.clear();h.old=0;
+    this._say();
+  }
+  surfaceOff(surface){for(const h of [...this.holds])if(h.by===surface)this.release(h);}
+  /* a sheet's own pictures took over from its WebP stand-in: its copies are made again from them, each one made from
+     the stand-in kept until its own lands in its place (A COPY MADE FROM A STAND-IN STAYS UNTIL ITS OWN COMES; what
+     is on its way is let go when it comes, and a frame the stand-in had no drawing for is looked at again) */
+  renew(f){
+    let n=0;
+    for(const h of this.holds){
+      if(h.sheet._f!==f)continue;
+      for(const [i,c] of [...h.got]){
+        if(!c.b)h.got.delete(i);
+        else if(!c.old){h.got.set(i,{b:c.b,bytes:c.bytes,old:true});h.old++;}
+      }
+      /* (a copy of the stand-in still on its way is no copy of the page: h.ep, read by _live) */
+      h.fly.clear();h.ep++;n++;
+    }
+    if(n)this.store._kick();
+  }
+  /* frame i of hold h takes copy c (COPY_EMPTY: no drawing): the one it kept from a stand-in goes */
+  _put(h,i,c){
+    const was=h.got.get(i);
+    if(was&&was.b){closeBitmap(was.b);this.bytes-=was.bytes;if(was.old)h.old--;}
+    h.got.set(i,c);
+  }
+  /* something to make or on its way: the store's turns go on */
+  busy(){
+    if(this.jobs.length)return true;
+    for(const h of this.holds)if(!h.sheet._gone&&h.got.size-h.old+h.fly.size<h.frames.length)return true;
+    return false;
+  }
+  /* The context went: what was on its way is gone with it (its buffers and fences too), and so are the copies made,
+     which the holds make again once their sheet is back. */
+  lost(){
+    for(const j of this.jobs){j.read=null;if(j.h)j.h.fly.delete(j.i);}
+    this.jobs.length=0;
+    for(const h of this.holds){for(const c of h.got.values())if(c.b)closeBitmap(c.b);h.got.clear();h.fly.clear();h.old=0;}
+    this.bytes=0;
+  }
+  _say(){this.store.account('frameCopies',this.bytes);}
+  /* One turn, in the store's: the reads whose fence has passed are collected, then copies are started while the
+     turn's time lasts (at most COPY_FLY on their way; WebGL 1, one a turn). */
+  turn(t0,limit){
+    const st=this.store.stage;
+    if(!st.renderer||st.fallen||st._gone())return;
+    if(!this.jobs.length&&!this.holds.size)return;
+    const s=performance.now();
+    for(let k=0;k<this.jobs.length;k++){
+      const j=this.jobs[k];
+      if(!j.read)continue;
+      let px=null;
+      try{px=st.readCollect(j.read);}catch(error){st._fault(error);j.read=null;this._end(j,null);this.jobs.splice(k--,1);continue;}
+      if(!px)continue;
+      j.read=null;this.jobs.splice(k--,1);this.stats.reads++;
+      this._bitmap(j,px);
+    }
+    let started=0;
+    for(const h of this.holds){
+      if(h.sheet._gone||!h.sheet.ready)continue;
+      for(const i of h.frames){
+        const g=h.got.get(i);
+        if(g&&!g.old||h.fly.has(i))continue;
+        if(this.jobs.length>=COPY_FLY||started&&(!st.gl2||performance.now()-t0>=limit))break;
+        const fr=h.sheet.frame(i,{});
+        if(!fr){if(g){this._put(h,i,COPY_EMPTY);this._say();}else h.got.set(i,COPY_EMPTY);continue;}
+        const pic=fr.src,src=pic.ready&&!pic.file.dead?pic.src:null;
+        if(!src)continue;
+        const read=st.copyFrame(src,fr.src.width,fr.src.height,fr.x,fr.y,fr.w,fr.h);
+        if(!read)continue;
+        const j={n:++this.seq,h,i,w:fr.w,h_:fr.h,read,gen:this.store.gen,ep:h.ep};
+        h.fly.add(i);this.jobs.push(j);started++;
+        /* (WebGL 1 read at once: its pixels are here) */
+        if(read.px){j.read=null;this.jobs.pop();this.stats.reads++;this._bitmap(j,read.px);}
+      }
+    }
+    const ms=performance.now()-s;
+    if(ms>this.stats.longestMs)this.stats.longestMs=ms;
+  }
+  /* the read-back pixels made straight (on the thread, their buffer handed over and back, or on the page), then a
+     bitmap on the page */
+  _bitmap(j,px){
+    const T=this.store,w=T._thread();
+    if(w){
+      const key='p'+j.n,live=()=>this._live(j);
+      /* (the thread let go: the frame is read again on the next turn, made on the page) */
+      T.threadWait.set(key,{f:null,ticks:0,page:()=>this._end(j,null),live,copy:x=>this._make(j,x)});
+      try{w.postMessage({t:'copy',n:j.n,w:j.w,h:j.h_,px},[px.buffer]);T._threadWatch();return;}
+      catch(_){T.threadWait.delete(key);}
+    }
+    straightCopy(px,j.w*j.h_*4);
+    this._make(j,px);
+  }
+  _make(j,px){
+    if(!this._live(j)){this._end(j,null);return;}
+    let d;
+    try{d=createImageBitmap(new ImageData(new Uint8ClampedArray(px.buffer,px.byteOffset,j.w*j.h_*4),j.w,j.h_));}catch(error){d=Promise.reject(error);}
+    d.then(b=>this._end(j,b),()=>this._end(j,null));
+  }
+  _live(j){return !j.h.gone&&j.gen===this.store.gen&&j.ep===j.h.ep&&j.h.fly.has(j.i);}
+  /* a copy came (or did not: the frame is asked for again on a later turn) */
+  _end(j,b){
+    const h=j.h,live=this._live(j);
+    if(live)h.fly.delete(j.i);
+    if(!b){this.store._kick();return;}
+    if(!live){closeBitmap(b);this.stats.dropped++;return;}
+    const bytes=b.width*b.height*4;
+    this._put(h,j.i,{b,bytes});this.bytes+=bytes;if(this.bytes>this.peak)this.peak=this.bytes;this.stats.made++;
+    this._say();
+  }
+  report(){
+    let frames=0;for(const h of this.holds)frames+=h.made;
+    return {holds:this.holds.size,frames,bytes:this.bytes,peak:this.peak,flying:this.jobs.length,...this.stats};
+  }
+}
+class Textures{
+  constructor(stage){
+    this.stage=stage;this.map=new Map();
+    /* (A PICTURE HELD BY THE PARTS DRAWN: by picture, its parts; their bytes, counted in `bytes`; how many were made,
+       let go, and how many pictures went back to being held whole) */
+    this.parts=new Map();this.partBytes=0;this.partsMade=0;this.partsFreed=0;this.partsLeft=0;
+    /* bytes: the pictures on the GPU; targetBytes: the render targets and the back buffer, as of the last render
+       (deckBytes of it: what THE UPPER DECK's two canvases hold beside the context's buffer); peak: the most of both
+       at once */
+    this.bytes=0;this.targetBytes=0;this.deckBytes=0;this.peak=0;
+    /* what the stage holds in graphics memory beside the pictures and the targets, by its holder's name (account) */
+    this.others=new Map();this.otherBytes=0;
+    this.budget=APPLE_WEBKIT?PIC_BUDGET_APPLE:PIC_BUDGET_BYTES;this.graceMs=PIC_GRACE_MS;this.idleMs=FILE_IDLE_MS;
+    /* the file pictures, by URL; the ones whose bytes are here, waiting or going up; gen moves with every context
+       loss, so bytes asked for before a loss are never uploaded after it */
+    this.files=new Map();this.queue=[];this.gen=0;
+    /* the picture going up, and the one decoded ahead of it */
+    this.cur=null;this.ahead=null;
+    this.task=null;this.timer=0;this.sweeper=0;this.pumped=0;this.rate=0;
+    this.frameMs=UPLOAD_FRAME_MS;this.quietMs=UPLOAD_QUIET_MS;this.frameBytes=UPLOAD_FRAME_BYTES;this.quietBytes=UPLOAD_QUIET_BYTES;
+    this.pace=0;this.waited=0;this.rendersSeen=0;this.frameSeen=0;this.trimmedAt=0;
+    /* what Textures.get last answered: the picture's rectangle inside its texture; for a picture of the store drawn as
+       a picture of its own, its file, which picture of the file it is (PicFile.copies) and the texture it is in, which
+       Textures.level makes its smaller copies from (D9); lastFile is null for anything else */
+    this.rect={x:0,y:0,w:0,h:0};this.lastFile=null;this.lastPart=0;this.lastPic=null;
+    /* what the store's smaller copies hold, all files together (counted in `bytes` as well) */
+    this.copyBytes=0;
+    /* the Surface whose layer is being built, and that build's time (Textures.begin) */
+    this.by=null;this.now=0;
+    /* whether this device draws file pictures from compressed pages: its GPU reads ASTC (asked of the context, and
+       again when a lost one is back) and nothing turned the pages off (`pagesOff`: the lab, a suite). The manifests
+       read so far, by URL: the page's own map (MANIFESTS), so one read ahead before this stage drew is here already.
+       The upload rate of blocks, in texels a millisecond like `rate`. */
+    this.pagesOff=false;this.astc=false;this.manifests=MANIFESTS;this.rateBlocks=0;
+    /* the list being read ahead between matches (prefetch), if one is: the last asked of those being read (pres, the
+       ones asked alongside it included) */
+    this.pre=null;this.pres=new Set();
+    /* the picture thread (null until the first file picture is asked for; threadOff once it is let go, or set by a
+       lab or a suite that wants the page to decode), what the page waits on it for, and the watch on its answers */
+    this.thread=null;this.threadOff=false;this.threadSeq=0;this.threadWait=new Map();this.threadTimer=0;
+    this.frameCopies=new FrameCopies(this);
+    this.threadTickMs=THREAD_TICK_MS;
+    /* the version of the file pictures drawn: '' until one is up, then 'astc' on a device that draws pages (even if
+       some table fell back to its WebP: pageMisses counts those) or 'webp' (today's sheets as RGBA) */
+    this.set='';
+    this.stats={loads:0,uploads:0,bands:0,failed:0,restored:0,longestMs:0,decodedBytes:0,decodedPeak:0,
+      waits:0,turnsPlay:0,turnsQuiet:0,turnsRestore:0,turnsAway:0,evicted:0,overBytes:0,
+      pagesUp:0,pageMisses:0,pageMissWhy:'',pageAgain:0,threadDecodes:0,threadFails:0,handed:0,handedBytes:0,
+      standLooks:0,standIns:0,standSkips:0,standDraws:0,holds:0,holdSkips:0,keeps:0,yields:0,rooms:0,roomShort:0,
+      capped:0,turnBytesTop:0};
+    this.standMax=STAND_MAX_BYTES;this.standWaitMs=STAND_WAIT_MS;this.standGone=[];
+    linkWatch();
+    this._probe();
+    stage.onLost.add(()=>this._lost());
+    stage.onRestored.add(()=>this._restored());
+    stage.onFallback.add(()=>this._lost());
+  }
+  _count(n){this.bytes+=n;const all=this.bytes+this.targetBytes+this.otherBytes;if(all>this.peak)this.peak=all;}
+  /* ROOM FIRST (Integration, 13:21 UTC 12 Dec 2026, from Measurement's read of the shipped mix: on Apple's 80 MiB at 3x
+     on fast 4G the count peaked at 80.3 to 82.6 MiB while one to five module pictures were let go, because every
+     growth was counted after it had gone up and the cache's turn let pictures go only once the count had passed the
+     budget). Before graphics memory grows by n bytes, a page or a WebP going up, a module's picture made or made again
+     or its canvas grown, a smaller copy, the cache's turn runs wherever the count would pass the budget, with those n
+     counted as there already: what may go goes first, the least recently drawn first. What may not (pinned, named, drawn
+     in the last graceMs, and `skip`, the file growing) stays, and the growth goes ahead all the same: a
+     picture a draw needs is never refused, and overBytes says by how much the store passed. Counted: rooms, the turns
+     it ran; roomShort, the times it could not make room enough. One turn a render that falls short: within that render
+     nothing more can go, so the next growth does not look again. Not covered: the render targets, which the engine
+     makes in a render and the store sees after it (rendered()), and the accounts (account()), which say what is
+     already made. */
+  _room(n,skip){
+    if(!(n>0)||this.bytes+this.targetBytes+this.otherBytes+n<=this.budget)return;
+    const renders=this.stage.renders;
+    if(this.roomShortAt===renders)return;
+    this.stats.rooms++;
+    if(this._trim(n,skip)>0){this.stats.roomShort++;this.roomShortAt=renders;}
+  }
+  /* Graphics memory that is neither a picture of the store's nor a render target it sees (the Painter's smaller
+     copies, its coverage and gradient atlases): its holder says what it holds NOW, in bytes, under a name of its own,
+     every time that changes; 0 takes it back. One number a name: a second call replaces the first. It is counted with
+     everything else, in total, in peak (texMb) and against the budget, and the report lists it by name (`others`). A
+     lost context holds nothing: every account is 0 from the loss on, and the holder says again what it has made
+     again. */
+  account(name,bytes){
+    const k=typeof name==='string'?name:'',n=Number.isFinite(bytes)&&bytes>0?Math.round(bytes):0;
+    if(!k||this.stage.lost&&n)return;
+    const was=this.others.get(k)||0;
+    if(n)this.others.set(k,n);else this.others.delete(k);
+    this.otherBytes+=n-was;
+    this._count(0);
+    if(n>was&&this.bytes+this.targetBytes+this.otherBytes>this.budget)this._sweepSoon();
+  }
+  /* whether this context reads ASTC (the extension is the whole test: LDR 5x5 comes with it) */
+  _probe(){
+    let on=false;
+    try{const gl=this.stage.gl;on=!this.pagesOff&&!storeKindWebp()&&!!gl&&!!gl.getExtension('WEBGL_compressed_texture_astc');}catch(_){}
+    this.astc=on;
+  }
+  /* ---- file pictures ---- */
+  /* surface.sheet: see GpuSurface.sheet for the contract. */
+  sheet(surface,url,options){
+    const key=typeof url==='string'?url:'';
+    if(!key){
+      if(surface&&surface.strict){const e=new Error('sheet_arguments: a file picture is asked for by its URL');e.code='sheet_arguments';throw e;}
+      return null;
+    }
+    const o=options||{},g=o.pages;
+    const paged=!!g&&typeof g.manifest==='string'&&!!g.manifest&&typeof g.table==='string'&&TABLE_NAME.test(g.table);
+    /* (the half-size picture of a file is another picture than the file itself where this device draws it from pages of
+       its own. Where it draws WebP there is no half-size file: until the store makes a half copy at upload, the
+       picture is the file itself, held once however many views ask for either) */
+    const half=o.half===true&&paged&&this.astc,name=half?key+'#half':key;
+    let f=this.files.get(name);
+    if(!f){f=new PicFile(this,name,key);f.half=half;this.files.set(name,f);}
+    if(Array.isArray(o.rects)&&!f.rects){
+      f.rects=o.rects;f.size=Array.isArray(o.size)&&o.size.length===2?o.size:null;
+      /* (asked first without its frames, and here already: its frames get their places now) */
+      if(f.pics.length&&f.kind!=='astc')this._map(f);
+    }
+    if(paged&&!f.pages&&f.kind===''&&(half||o.half!==true)){
+      f.pages={manifest:g.manifest,table:g.table,rects:Array.isArray(g.rects)?g.rects:null,
+        size:Array.isArray(g.size)&&g.size.length===2?g.size:null};
+    }
+    if(typeof o.load==='function')f.load=o.load;
+    if(typeof o.have==='function')f.have=o.have;
+    if(o.first===true)f.first=true;
+    const h=new SheetHandle(f,surface||null,o.ready);
+    f.handles.add(h);
+    if(f.state==='new'||f.state==='failed')this._load(f,'first');
+    else if(f.state==='ready'){if(h._ready)Promise.resolve().then(()=>this._tell(h));}
+    else this.want(f);
+    return h;
+  }
+  /* a picture a view holds that a lost context took: its bytes are asked for again (a draw alone never starts a
+     download: a picture no view holds stays away) */
+  want(f){
+    if(f.dead||!f.handles.size||this.stage.lost||this.stage.fallen)return;
+    if(f.state==='lost')this._load(f,'restore');
+  }
+  /* (fresh: past the HTTP cache, a page whose bytes were no page read once more: _unread) */
+  _fetch(url,first,fresh){
+    const o={credentials:'same-origin'};if(first)o.priority='high';if(fresh)o.cache='reload';
+    const once=()=>fetch(url,Object.assign({},o)).then(r=>{
+      if(!r.ok){const e=new Error('picture_http_'+r.status);e.status=r.status;throw e;}
+      return r.blob();
+    });
+    return once().catch(error=>error&&error.status>=400&&error.status<500?Promise.reject(error)
+      :new Promise(resolve=>setTimeout(resolve,STORE_FETCH_RETRY_MS)).then(once));
+  }
+  /* The picture's bytes are asked for (the module's own download, or a fetch) and wait their turn in the queue as
+     they came: a Blob or bytes, not decoded yet, or an ImageBitmap the module decoded on a thread of its own. */
+  _load(f,why){
+    if(f.dead||f.state==='loading'||f.state==='waiting'||f.state==='decoding'||f.state==='uploading')return;
+    if(this.stage.fallen){f.state='lost';return;}
+    const gen=this.gen;
+    f.state='loading';f.error='';f.again=why==='restore';this.stats.loads++;
+    /* (asked before a context loss, or for a picture nobody holds any more: never uploaded) */
+    const live=()=>!f.dead&&gen===this.gen&&f.state==='loading';
+    /* which version this device draws it from is decided here, once, before a byte of either is asked for */
+    if(f.kind===''&&!(f.pages&&this.astc))f.kind='webp';
+    if(f.kind==='astc'&&!this.astc){this._miss(f,why,'gpu');return;}
+    if(f.kind!=='webp'){this._standSoon(f);this._loadPages(f,why,live);return;}
+    this._thread();
+    this._ask(f,f.url,why).then(data=>{
+      if(!live()){closeBitmap(data);return;}
+      const bitmap=isBitmap(data);
+      if(!bitmap&&!(typeof Blob!=='undefined'&&data instanceof Blob)&&!(data instanceof ArrayBuffer)&&!ArrayBuffer.isView(data)){this._failed(f,'picture_bytes');return;}
+      f.data=data;f.state='waiting';
+      /* (a bitmap is a decoded copy from the moment it is handed over) */
+      if(bitmap)this._decoded(f,data.width*data.height*4);
+      this.queue.push(f);this._kick();
+    },error=>{
+      if(!live())return;
+      const code=error&&error.code,text=error&&error.message;
+      this._failed(f,typeof code==='string'&&code?code:typeof text==='string'&&text?text.slice(0,80):'load');
+    }).catch(error=>{this._failed(f,'store');this.stage._fault(error);});
+  }
+  /* a download: the module's own (the URL, why, and whether a board waits on it; fresh, past the HTTP cache) or a
+     fetch */
+  _ask(f,url,why,fresh){
+    try{return Promise.resolve(f.load?f.load(url,why,fresh?{first:f.first,fresh:true}:{first:f.first}):this._fetch(url,f.first,fresh));}catch(error){return Promise.reject(error);}
+  }
+  /* A picture with pages, on a device that draws pages: its size's manifest (read once), then where its frames stand
+     (pagesOf, held to the page sizes the manifest gives), then its pages' bytes, all of them before any goes up.
+     Whatever does not hold ends in its WebP (_miss). */
+  _loadPages(f,why,live){
+    const miss=reason=>{if(live())this._miss(f,why,reason);};
+    const pages=plan=>{
+      Promise.all(plan.urls.map((url,i)=>this._page(f,url,why,live).then(bytes=>readPage(bytes,plan.sizes[i][0],plan.sizes[i][1])||this._unread(f,url,why,live,plan.sizes[i])))).then(all=>{
+        if(!live())return;
+        const blocks=[];let n=0;
+        for(const b of all){
+          if(!b){miss('page');return;}
+          blocks.push(b);n+=b.byteLength;
+        }
+        f.data=blocks;f.state='waiting';
+        /* (a page's bytes are what the GPU will hold: here they count as a decoded copy does, until they are up) */
+        this._decoded(f,n);
+        this.queue.push(f);this._kick();
+      },()=>miss('page')).catch(error=>{this._failed(f,'store');this.stage._fault(error);});
+    };
+    if(f.plan){pages(f.plan);return;}
+    this._manifest(f).then(m=>{
+      if(!live())return;
+      if(!m){miss('manifest');return;}
+      const plan=this._plan(f,m);
+      if(typeof plan==='string'){miss(plan);return;}
+      f.plan=plan;f.kind='astc';
+      pages(plan);
+    }).catch(error=>{this._failed(f,'store');this.stage._fault(error);});
+  }
+  /* A page's bytes. A READ THAT DID NOT COME (no answer, a stall the module's line let go, a server's 5xx) is read
+     again at once and, if that one does not come either, once more PAGE_AGAIN_MS on, before its sheet goes to its WebP
+     (park-board 3m on a store board, 13 Dec 2026: a page whose read missed once sent its sheet to its WebP at once, at
+     about six times its pages' graphics memory; the manifest's case, MANIFEST_AGAIN_MS). An answer of 400 to 499 (the
+     page is not there) goes to the WebP at once; bytes that came and are no page (readPage) are read once more first
+     (_unread). Each read asked again is counted (pageAgain); a picture let go meanwhile asks nothing more. */
+  _page(f,url,why,live){
+    const came=error=>!!error&&error.status>=400&&error.status<500;
+    const read=()=>this._ask(f,url,why).then(bytesOf);
+    const again=error=>{if(came(error)||!live())return Promise.reject(error);this.stats.pageAgain++;return read();};
+    return read().catch(again).catch(error=>came(error)||!live()?Promise.reject(error)
+      :new Promise(resolve=>setTimeout(resolve,PAGE_AGAIN_MS)).then(()=>again(error)));
+  }
+  /* A page whose bytes came and are no page (short, another format: an answer cut short, a cache's bad copy): read
+     once more at once, past the HTTP cache (the module's download asked with fresh, the store's own fetch with cache
+     'reload'), before its sheet goes to its WebP (the store thread's read of park-board 3m on a store board, 13 Dec
+     2026: the Lifeguard Capybara's page answered once with bytes that do not decode sent its sheet to its WebP at once).
+     Its blocks, or null where that read is no page either or does not come. Counted as a read asked again (pageAgain). */
+  _unread(f,url,why,live,size){
+    if(!live())return Promise.resolve(null);
+    this.stats.pageAgain++;
+    return this._ask(f,url,why,true).then(bytesOf).then(bytes=>readPage(bytes,size[0],size[1]),()=>null);
+  }
+  /* a size's manifest, read once for every picture that names it. One that came and is not one this store reads (an
+     answer of 400 to 499, bytes that are no manifest) is asked for again after MANIFEST_RETRY_MS, by the next picture
+     that names it. A READ THAT DID NOT COME (a stall the module's line let go, the link gone for a moment, a server's
+     5xx: the phone round's Galaxy A50, 13 Dec 2026, a busy opening's manifest read failing once sent 12 and 13 of its
+     sheets to their WebP for the whole 30 s, at about six times their pages' graphics memory) is read once more at
+     once, for every picture waiting on it; and if that one does not come either, asked for again by the next picture
+     MANIFEST_AGAIN_MS on. */
+  _manifest(f){
+    const url=f.pages.manifest;
+    let m=this.manifests.get(url);
+    if(m&&m.failedMs&&performance.now()-m.failedMs>(m.unread?MANIFEST_RETRY_MS:MANIFEST_AGAIN_MS))m=null;
+    if(!m){
+      const e={data:null,failedMs:0,unread:false,tries:0,promise:null};m=e;this.manifests.set(url,e);
+      const came=error=>!!error&&error.status>=400&&error.status<500;
+      const read=()=>{e.tries++;return this._ask(f,url,'first').then(bytesOf).then(bytes=>{
+        e.data=readManifest(bytes);
+        if(!e.data){e.failedMs=performance.now();e.unread=true;}
+        return e.data;
+      });};
+      e.promise=read().catch(error=>came(error)?Promise.reject(error):read())
+        .catch(error=>{e.failedMs=performance.now();e.unread=came(error);return null;});
+    }
+    return m.promise;
+  }
+  _plan(f,m){return planOf(f,m);}
+  /* WOULD IT FIT, AND A HOLD (Scenery's g2, Integration 07:59 UTC 12 Dec 2026: a new player's first figures up as
+     pictures in the lobby, before Play). fits(url, options): whether this sheet, up as this store would upload it here,
+     keeps what is up and what is on its way (_coming) within the budget; a sheet already up or on its way adds nothing
+     and fits. Read-only. hold(url, options): the sheet asked with no Surface (sheet(null, ...)), pinned while its
+     handle is held and given back by its release(); null where it would not fit (counted, holdSkips), else counted
+     (holds). options as a Surface's sheet(). */
+  fits(url,options){
+    const key=typeof url==='string'?url:'';if(!key)return false;
+    const o=options||{},g=o.pages,paged=!!g&&typeof g.manifest==='string'&&!!g.manifest&&typeof g.table==='string'&&TABLE_NAME.test(g.table);
+    const half=o.half===true&&paged&&this.astc,f=this.files.get(half?key+'#half':key);
+    if(f&&!f.dead){
+      if(f.state==='loading'||f.state==='waiting'||f.state==='decoding'||f.state==='uploading')return true;
+      if(f.state==='ready'&&f.pics.some(p=>p.live))return true;
+    }
+    const need=this._upBytes(key,o,paged,half);
+    return need>0&&this.bytes+this.targetBytes+this.otherBytes+this._coming(null)+need<=this.budget;
+  }
+  hold(url,options){
+    if(!this.fits(url,options)){this.stats.holdSkips++;return null;}
+    const h=this.sheet(null,url,options);
+    if(h)this.stats.holds++;
+    return h;
+  }
+  /* (what a sheet not up would hold in graphics memory once up: its pages where this GPU reads ASTC, the manifest's
+     plan of them where the store has read its size's manifest and its size's pages otherwise; else four bytes a
+     pixel; 0 where its size is not known) */
+  _upBytes(key,o,paged,half){
+    const g=o.pages,sz=s=>Array.isArray(s)&&s.length===2&&s[0]>0&&s[1]>0?s:null,size=sz(o.size);
+    if(paged&&this.astc){
+      const e=this.manifests.get(g.manifest),m=e&&e.data;
+      if(m){
+        const plan=planOf({pages:{table:g.table,rects:Array.isArray(g.rects)?g.rects:null,size:sz(g.size)},rects:Array.isArray(o.rects)?o.rects:null,size},m);
+        if(typeof plan!=='string'){let w=0;for(const s of plan.sizes)w+=pageBytes(s[0],s[1]);return w;}
+        /* (a manifest that does not list it or lays it out otherwise: its WebP, as the store would draw it) */
+        if(!half)return size?size[0]*size[1]*4:0;
+      }
+      const s=sz(g.size)||size,w=s?pagesBytes(Array.isArray(g.rects)?g.rects:o.rects,s):0;
+      return w>0?w:s?pageBytes(s[0],s[1]):0;
+    }
+    return size?size[0]*size[1]*4:0;
+  }
+  /* The GPU bytes of the pictures on their way (asked, not all up yet) as each will stand there: its pages, a WebP four
+     bytes a pixel, a file whose version is not chosen yet as its pages (what a store sheet becomes); what is up of
+     them is in `bytes` already. */
+  _coming(skip){
+    let n=0;
+    for(const f of this.files.values()){
+      if(f===skip||f.dead||f.state!=='loading'&&f.state!=='waiting'&&f.state!=='decoding'&&f.state!=='uploading')continue;
+      let w=0;
+      if(f.kind==='astc'&&f.plan){for(const s of f.plan.sizes)w+=pageBytes(s[0],s[1]);}
+      else{
+        const paged=f.kind===''&&!!f.pages&&this.astc,s=paged?f.pages.size||f.size:f.size;
+        /* (pages not planned yet: as pagesOf lays them out, kept on the file while its rectangles stand) */
+        if(s&&paged){
+          const r=f.pages.rects||f.rects;
+          if(f.layoutOf!==r){f.layoutOf=r;f.layoutBytes=pagesBytes(r,s);}
+          w=f.layoutBytes>0?f.layoutBytes:pageBytes(s[0],s[1]);
+        }else if(s)w=s[0]*s[1]*4;
+      }
+      for(const p of f.pics)if(p.live)w-=p.bytes;
+      if(w>0)n+=w;
+    }
+    return n;
+  }
+  /* A picture with pages is drawn from its WebP after all: counted, with the reason, and loaded as any file picture.
+     (Pages it had before a context loss went with the context: their textures are let go.) */
+  _miss(f,why,reason){
+    const S=this.stats;
+    S.pageMisses++;S.pageMissWhy=reason;
+    if(this._standKeep(f,reason))return;
+    this._standDrop(f);
+    f.why=reason;f.kind='webp';f.plan=null;
+    this._unlevel(f);
+    for(const p of f.pics){if(p.live){p.live=false;this.bytes-=p.bytes;}if(p.src){this._destroy(p.src);p.src=null;}}
+    f.pics=[];f.map=null;f.cuts=null;f.w=0;f.h=0;
+    f.state='new';
+    this._load(f,why);
+  }
+  _decoded(f,bytes){
+    const s=this.stats;
+    s.decodedBytes+=bytes-f.decoded;f.decoded=bytes;
+    if(s.decodedBytes>s.decodedPeak)s.decodedPeak=s.decodedBytes;
+  }
+  /* A waiting picture's turn: decoded by the browser (off the page's thread in Chromium; WebKit decodes at the
+     bitmap's first use, on the page, which is the first band's cost there), or the module's own bitmap as it is. */
+  _open(f){
+    const data=f.data,gen=this.gen;
+    f.data=null;f.state='decoding';
+    if(Array.isArray(data)){this._paged(f,data);return;}
+    if(isBitmap(data)){this._arrived(f,data);return;}
+    const live=()=>!f.dead&&gen===this.gen&&f.state==='decoding';
+    let blob=null;
+    try{blob=typeof Blob!=='undefined'&&data instanceof Blob?data:new Blob([data]);}catch(_){}
+    /* on the page. `unfit`: the thread could not decode this file; if the page can, the thread is the one at fault */
+    const page=unfit=>{
+      let d;
+      try{d=createImageBitmap(blob);}catch(error){d=Promise.reject(error);}
+      d.then(bitmap=>{if(unfit)this._threadFail();if(live())this._arrived(f,bitmap);else closeBitmap(bitmap);this._kick();},
+        ()=>{if(live())this._failed(f,'decode');this._kick();})
+        .catch(error=>{this._failed(f,'store');this.stage._fault(error);});
+    };
+    const w=blob?this._thread():null;
+    if(!w){page(false);return;}
+    const id=++this.threadSeq;
+    this.threadWait.set(id,{f,ticks:0,page,live});
+    try{w.postMessage({t:'open',id,data:blob});}catch(_){this.threadWait.delete(id);page(false);return;}
+    /* (the file stays with the page until every row is up: where the thread cannot go on, the page decodes it) */
+    f.kept=blob;
+    this._threadWatch();
+  }
+  /* ---- the picture thread, from the page's side ---- */
+  _thread(){
+    if(this.threadOff)return null;
+    if(this.thread)return this.thread;
+    try{
+      if(typeof Worker!=='function'||typeof Blob!=='function'||typeof URL!=='function'||typeof URL.createObjectURL!=='function'){this.threadOff=true;return null;}
+      THREAD_URL=THREAD_URL||URL.createObjectURL(new Blob(['"use strict";('+pictureThread.toString()+')(self);'],{type:'text/javascript'}));
+      const w=new Worker(THREAD_URL);
+      w.onmessage=ev=>{try{if(w===this.thread)this._heard(ev.data);}catch(error){this.stage._fault(error);}};
+      w.onerror=ev=>{try{ev.preventDefault();}catch(_){}if(w===this.thread)this._threadFail();};
+      w.onmessageerror=()=>{if(w===this.thread)this._threadFail();};
+      this.thread=w;
+    }catch(_){this.thread=null;this.threadOff=true;}
+    return this.thread;
+  }
+  _heard(d){
+    if(!d)return;
+    /* (the thread answers: whatever else waits on it starts its wait again) */
+    for(const q of this.threadWait.values())q.ticks=0;
+    if(d.t==='open'){
+      const q=this.threadWait.get(d.id);
+      if(!q)return;
+      this.threadWait.delete(d.id);
+      /* (the page tries the same file: one neither can decode is a failed picture, one only the thread could not is
+         a thread to let go) */
+      if(d.fail){if(q.live()){q.f.kept=null;q.page(true);}return;}
+      if(!q.live()){this._threadClose(d.id);this._kick();return;}
+      this.stats.threadDecodes++;
+      /* (the decoded picture stays on the thread: the page holds its size and its name there) */
+      this._arrived(q.f,{width:d.w|0,height:d.h|0,wid:d.id});
+      this._kick();
+    }else if(d.t==='copy'){
+      const q=this.threadWait.get('p'+d.n);
+      if(!q)return;
+      /* (pixels the thread could not make straight: the thread is let go, the frame read again) */
+      if(d.fail||!(d.px instanceof Uint8Array)){this._threadFail();return;}
+      this.threadWait.delete('p'+d.n);
+      q.copy(d.px);
+    }else if(d.t==='cut'){
+      const q=this.threadWait.get('c'+d.n);
+      if(!q)return;
+      this.threadWait.delete('c'+d.n);
+      const f=q.f;
+      if(f.dead||q.gen!==this.gen||f.state!=='uploading'||f.bitmap!==q.bitmap){closeBitmap(d.b);return;}
+      if(!isBitmap(d.b)){this._threadFail();return;}
+      f.cutting=false;f.band=d.b;f.bandMs=q.ms;
+      this._kick();
+    }
+  }
+  _threadClose(id){const w=this.thread;if(w)try{w.postMessage({t:'close',id});}catch(_){}}
+  /* a decoded picture is let go: the page's own bitmap, or the thread's by its name there */
+  _let(b){if(b&&b.wid)this._threadClose(b.wid);else closeBitmap(b);}
+  /* One timer while the page waits on the thread. An answer that does not come ends the thread, not the picture. A
+     look that came late itself says the page was held or asleep, not the thread: that wait is not counted. */
+  _threadWatch(){
+    if(this.threadTimer||!this.threadWait.size)return;
+    const set=performance.now(),tick=this.threadTickMs;
+    this.threadTimer=setTimeout(()=>{
+      this.threadTimer=0;
+      const late=performance.now()-set>2*tick;
+      for(const q of this.threadWait.values()){
+        if(late)q.ticks=0;
+        else if(++q.ticks>=THREAD_TICKS){this._threadFail();return;}
+      }
+      this._threadWatch();
+    },tick);
+  }
+  _threadEnd(){
+    this.threadOff=true;
+    const w=this.thread;this.thread=null;
+    try{if(w)w.terminate();}catch(_){}
+    clearTimeout(this.threadTimer);this.threadTimer=0;
+    this.threadWait.clear();
+  }
+  /* The thread is let go for the page's life. What waited for its decode is decoded on the page; a picture that was
+     going up from a copy the thread held is decoded again on the page, from the file the page kept, and goes up
+     again from its first row (nothing is asked of the network, and what it holds in graphics memory stays counted). */
+  _threadFail(){
+    if(this.threadOff)return;
+    this.stats.threadFails++;
+    const wait=[...this.threadWait.values()];
+    this._threadEnd();
+    for(const q of wait)if(q.page&&q.live()){if(q.f)q.f.kept=null;q.page(false);}
+    for(const f of this.files.values()){
+      const held=f.bitmap;
+      if(!held||!held.wid)continue;
+      f.bitmap=null;
+      if(f.band){closeBitmap(f.band);f.band=null;}
+      f.cutting=false;f.at=0;
+      for(const pic of f.pics){pic.rows=0;pic.ready=false;}
+      this._decoded(f,0);
+      if(!f.kept){this._failed(f,'decode');continue;}
+      f.data=f.kept;f.kept=null;f.state='waiting';
+      if(!this.queue.includes(f))this.queue.push(f);
+    }
+    this._kick();
+  }
+  _failed(f,why){
+    this._shed(f);
+    this._unqueue(f);
+    f.state='failed';f.error=String(why||'load');f.again=false;this.stats.failed++;
+  }
+  _unqueue(f){
+    const i=this.queue.indexOf(f);if(i>=0)this.queue.splice(i,1);
+    if(this.cur===f)this.cur=null;
+    if(this.ahead===f)this.ahead=null;
+  }
+  /* a picture's bytes as they came, its decoded copy and the band cut from it are let go */
+  _shed(f){
+    closeBitmap(f.data);f.data=null;f.blocks=null;f.kept=null;
+    if(f.bitmap){this._let(f.bitmap);f.bitmap=null;}
+    if(f.band){closeBitmap(f.band);f.band=null;}
+    if(f.decoded)this._decoded(f,0);
+    f.cutting=false;
+  }
+  /* A picture's pages are here: its textures are laid out the first time (one a page, its frames' places from the
+     plan); they go up when its turn comes. There is nothing to decode: the bytes are what the GPU holds. */
+  _paged(f,blocks){
+    const plan=f.plan;
+    if(!f.pics.length){
+      f.w=plan.size[0];f.h=plan.size[1];f.cuts=null;
+      f.pics=plan.sizes.map(s=>new Pic(f,0,s[0],s[1],true));
+      const F=plan.frames,m=new Int32Array(5*F.length);
+      for(let i=0;i<F.length;i++){
+        const r=F[i],k=5*i;
+        if(!r){m[k]=-1;continue;}
+        m[k]=r[0];m[k+1]=r[1];m[k+2]=r[2];m[k+3]=r[3];m[k+4]=r[4];
+      }
+      f.map=m;
+    }
+    f.bitmap=null;f.band=null;f.cutting=false;f.blocks=blocks;f.at=0;f.state='uploading';
+  }
+  /* The decoded picture is here: laid out as textures the first time (its pieces, its frames' places); it goes up
+     when its turn comes. */
+  _arrived(f,bitmap){
+    const w=bitmap.width|0,h=bitmap.height|0;
+    if(f.owner&&!this._standRoom(w*h*4)){this._let(bitmap);this.stats.standSkips++;this._standDrop(f.owner);this._kick();return;}
+    if(!(w>0&&h>0)){this._let(bitmap);this._failed(f,'decode');return;}
+    if(!f.pics.length||f.w!==w||f.h!==h){
+      if(f.pics.length){this._let(bitmap);this._failed(f,'size');return;}
+      /* (a picture with no frames named is drawn whole, so it is one texture or none) */
+      const cuts=w>PIC_MAX_SIDE?null:h<=PIC_MAX_SIDE?[0]:f.rects?sheetCuts(f.rects,h,PIC_MAX_SIDE):null;
+      if(!cuts){this._let(bitmap);f.w=0;f.h=0;this._failed(f,'oversize');return;}
+      f.w=w;f.h=h;f.cuts=cuts;
+      f.pics=cuts.map((y,i)=>new Pic(f,y,w,(i+1<cuts.length?cuts[i+1]:h)-y));
+      if(f.rects)this._map(f);
+    }
+    f.bitmap=bitmap;f.band=null;f.cutting=false;f.at=0;f.state='uploading';
+    this._decoded(f,w*h*4);
+  }
+  /* each named rectangle's place: five numbers a row (piece, x, y, w, h; piece -1 for a row with no drawing) */
+  _map(f){
+    const R=f.rects,cuts=f.cuts,n=R.length,m=new Int32Array(5*n);
+    for(let i=0;i<n;i++){
+      const r=R[i],k=5*i;
+      m[k]=-1;
+      if(!r||!(r[2]>0&&r[3]>0)||r[0]<0||r[1]<0||r[0]+r[2]>f.w||r[1]+r[3]>f.h)continue;
+      let p=0;
+      while(p+1<cuts.length&&cuts[p+1]<=r[1])p++;
+      if(r[1]+r[3]>(p+1<cuts.length?cuts[p+1]:f.h))continue;
+      m[k]=p;m[k+1]=r[0];m[k+2]=r[1]-cuts[p];m[k+3]=r[2];m[k+4]=r[3];
+    }
+    f.map=m;
+  }
+  /* A piece's texture: a source with no picture of its own, so the engine only makes its storage (empty, at its first
+     bind, and again after a context loss) and the store fills it, rows at a time. */
+  _alloc(pic){
+    const P=this.stage.P;
+    pic.src=new P.TextureSource({width:pic.width,height:pic.height,resolution:1,format:pic.blocks?PAGE_ENGINE_FORMAT:'rgba8unorm',
+      alphaMode:'premultiplied-alpha',autoGenerateMipmaps:false,addressMode:'clamp-to-edge',scaleMode:'linear',antialias:false});
+    /* (a page: the engine would make RGBA storage for a source it knows no upload for; as a compressed source with no
+       level to upload it makes none, and the store makes the page's own, _putBlocks) */
+    if(pic.blocks){pic.src.uploadMethodId='compressed';pic.src.resource=[];}
+    pic.rows=0;pic.ready=false;pic.stored=false;
+  }
+  /* One band of a page: whole rows of blocks from the page's next row on, a view of the file's own bytes. WebGL 2
+     makes the page's storage once and fills it rows at a time; WebGL 1 has no call that makes compressed storage
+     without its bytes, so there a page goes up in one. */
+  _putBlocks(pic,blocks,ms,room){
+    const st=this.stage,gl=st.gl,ts=st.renderer.texture,W=pic.width,H=pic.height;
+    const s=performance.now();
+    ts._activateLocation(0);ts.bindSource(pic.src,0);
+    let h=H-pic.rows;
+    if(st.gl2){
+      if(!pic.stored){gl.texStorage2D(gl.TEXTURE_2D,1,GL_COMPRESSED_RGBA_ASTC_5x5,W,H);pic.stored=true;}
+      const row=pageRowBytes(W),from=pic.rows/PAGE_BLOCK*row;
+      /* (no more block rows than the turn's bytes left hold: BYTES A TURN; one at least) */
+      const want=Math.min(bandRows(this.rateBlocks,ms,W,h),room>0?Math.max(1,Math.floor(room/row))*PAGE_BLOCK:Infinity);
+      if(want<h)h=Math.max(PAGE_BLOCK,want-want%PAGE_BLOCK);
+      gl.compressedTexSubImage2D(gl.TEXTURE_2D,0,0,pic.rows,W,h,GL_COMPRESSED_RGBA_ASTC_5x5,blocks.subarray(from,from+Math.ceil(h/PAGE_BLOCK)*row));
+    }else{
+      gl.compressedTexImage2D(gl.TEXTURE_2D,0,GL_COMPRESSED_RGBA_ASTC_5x5,W,H,0,blocks);
+      pic.stored=true;
+    }
+    pic.rows+=h;this.stats.bands++;
+    const took=performance.now()-s;
+    if(took>0){const r=W*h/took;this.rateBlocks=this.rateBlocks>0?(this.rateBlocks+r)/2:r;}
+  }
+  /* A whole bitmap (a band, or a small picture) into a piece from its row y on: the same upload a picture's own
+     texture gets (premultiplied, no colour conversion), so the texels are the same bytes. */
+  _put(pic,from,y){
+    const gl=this.stage.gl,ts=this.stage.renderer.texture;
+    ts._activateLocation(0);ts.bindSource(pic.src,0);
+    if(!ts._premultiplyAlpha){ts._premultiplyAlpha=true;gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);}
+    gl.texSubImage2D(gl.TEXTURE_2D,0,0,y,gl.RGBA,gl.UNSIGNED_BYTE,from);
+  }
+  /* The next band of the picture that is going up, cut into a bitmap of its own, sized to take about `ms`. */
+  _cut(f,ms){
+    const pic=f.pics[f.at],gen=this.gen,bitmap=f.bitmap;
+    /* (a picture no larger than a first band is one band, as it is one upload when the page holds its bitmap) */
+    const small=!!bitmap.wid&&f.pics.length===1&&pic.rows===0&&pic.width*pic.height<=UPLOAD_FIRST_TEXELS;
+    const rows=small?pic.height:Math.min(bandRows(this.rate,ms,pic.width,pic.height-pic.rows),Math.max(UPLOAD_MIN_ROWS,Math.floor(this.frameBytes/(pic.width*4))));
+    f.cutting=true;
+    const s=performance.now();
+    if(bitmap.wid){
+      /* (cut on the thread: the band comes back the page's own, and the cut costs the page its two messages) */
+      const w=this.thread,n=++this.threadSeq,q={f,gen,bitmap,ticks:0,ms:0};
+      if(!w){this._failed(f,'cut');return;}
+      this.threadWait.set('c'+n,q);
+      try{w.postMessage({t:'cut',id:bitmap.wid,n,y:pic.y0+pic.rows,rows});}catch(_){this.threadWait.delete('c'+n);this._threadFail();return;}
+      q.ms=performance.now()-s;
+      this._threadWatch();
+      return;
+    }
+    let p;
+    try{p=createImageBitmap(bitmap,0,pic.y0+pic.rows,pic.width,rows);}catch(error){p=Promise.reject(error);}
+    /* (what the cut costs the page inside the call is part of what the band costs) */
+    const cutMs=performance.now()-s;
+    p.then(band=>{
+      if(f.dead||gen!==this.gen||f.state!=='uploading'||f.bitmap!==bitmap){closeBitmap(band);return;}
+      f.cutting=false;f.band=band;f.bandMs=cutMs;
+      this._kick();
+    },()=>{if(!f.dead&&gen===this.gen&&f.bitmap===bitmap){this._failed(f,'cut');this._kick();}});
+  }
+  /* The picture to take next: one a draw asked for just now (or one the board showed when the context was lost: back)
+     before one that is only held, the one already decoded ahead before one still waiting, then first come first. */
+  _next(){
+    const now=performance.now();
+    let best=null,most=-1;
+    for(const f of this.queue){
+      if(f.dead||f===this.cur)continue;
+      const score=(f.first||f.back||now-f.askedMs<UPLOAD_URGENT_MS?2:0)+(f===this.ahead?1:0);
+      if(score>most){most=score;best=f;}
+    }
+    return best;
+  }
+  /* The stage's frame, as the uploads see it (their task in the stage's loop): none in a frame that came late, a
+     small share of a frame the board drew in, more of a frame it did not. */
+  _frame(gap){
+    const st=this.stage,S=this.stats;
+    const drew=st.renders!==this.rendersSeen;this.rendersSeen=st.renders;this.frameSeen=st.frame;
+    const woke=!(gap>0)||gap>=UPLOAD_WAKE_MS;
+    if(!woke){
+      const late=gap>UPLOAD_LATE*Math.max(FRAME_MS,this.pace);
+      this.pace=this.pace>0?this.pace+(Math.min(gap,UPLOAD_WAKE_MS)-this.pace)*0.1:Math.min(gap,UPLOAD_WAKE_MS);
+      if(late&&this.waited<UPLOAD_WAIT_FRAMES){this.waited++;S.waits++;this.pumped=performance.now();return;}
+    }
+    this.waited=0;
+    let again=false;
+    for(const f of this.queue)if(f.again){again=true;break;}
+    if(again){S.turnsRestore++;this._pump(UPLOAD_AWAY_MS,this.quietBytes);}
+    else if(drew){S.turnsPlay++;this._pump(this.frameMs,this.frameBytes);}
+    else{S.turnsQuiet++;this._pump(this.quietMs,this.quietBytes);}
+  }
+  /* One turn of the uploads: the band that is ready goes up and the next one is asked for; one picture at a time.
+     budget: its time on the page; bytes: what it may send (BYTES A TURN). */
+  _pump(budget,bytes){
+    const t0=performance.now(),limit=budget||this.frameMs,cap=bytes>0?bytes:this.frameBytes;
+    let sent=0;
+    this.pumped=t0;
+    if(this.stage.fallen||!this.stage.renderer){this._lost();return;}
+    if(this.stage._gone()){this._kick();return;}
+    for(;;){
+      let f=this.cur;
+      if(f&&(f.dead||f.state!=='waiting'&&f.state!=='decoding'&&f.state!=='uploading'))f=this.cur=null;
+      if(!f){
+        f=this.cur=this._next();
+        if(!f)break;
+        if(f===this.ahead)this.ahead=null;
+      }
+      if(f.state==='waiting')this._open(f);
+      /* (being decoded, or its next band being cut: nothing to do until it is here) */
+      if(f.state!=='uploading'||f.cutting)break;
+      try{
+        const pic=f.pics[f.at];
+        if(sent>0&&this._capped(f,pic,cap-sent)){this.stats.capped++;break;}
+        if(!pic.live)this._room(pic.bytes,f);
+        if(!pic.src)this._alloc(pic);
+        if(!pic.live){pic.live=true;this._count(pic.bytes);}
+        if(pic.blocks){
+          /* (a page's bytes are here whole and a band is a view of them: a turn takes as many as its time holds) */
+          const r0=pic.rows;
+          this._putBlocks(pic,f.blocks[f.at],limit-(performance.now()-t0),cap-sent);
+          sent+=Math.ceil((pic.rows-r0)/PAGE_BLOCK)*pageRowBytes(pic.width);
+          if(pic.rows>=pic.height){pic.ready=true;f.at++;}
+          if(f.at>=f.pics.length){this._unqueue(f);this._up(f);}
+          if(performance.now()-t0>=limit)break;
+          if(sent>=cap){this.stats.capped++;break;}
+          continue;
+        }
+        const band=f.band,whole=!band&&isBitmap(f.bitmap)&&f.pics.length===1&&pic.width*pic.height<=UPLOAD_FIRST_TEXELS;
+        if(band||whole){
+          const s=performance.now(),n=band?band.height:pic.height;
+          this._put(pic,band||f.bitmap,pic.rows);
+          sent+=pic.width*n*4;
+          const ms=performance.now()-s+(band?f.bandMs:0);
+          if(band){closeBitmap(band);f.band=null;}
+          pic.rows+=n;this.stats.bands++;
+          if(band&&ms>0){const r=pic.width*n/ms;this.rate=this.rate>0?(this.rate+r)/2:r;}
+          if(pic.rows>=pic.height){pic.ready=true;f.at++;}
+          if(f.at>=f.pics.length){
+            this._unqueue(f);this._up(f);
+            if(performance.now()-t0>=limit)break;
+            if(sent>=cap){this.stats.capped++;break;}
+            continue;
+          }
+        }
+        this._cut(f,limit);
+      }catch(error){this._failed(f,'upload');this.stage._fault(error);continue;}
+      break;
+    }
+    /* the next picture is decoded while this one goes up */
+    const c=this.cur;
+    if(c&&c.state==='uploading'&&!this.ahead){
+      const n=this._next();
+      if(n&&n.state==='waiting'&&!c.owner&&!n.owner){this.ahead=n;this._open(n);}
+    }
+    /* D10's frame copies take what is left of the turn (one at least) */
+    try{this.frameCopies.turn(t0,limit);}catch(error){this.stage._fault(error);}
+    const took=performance.now()-t0;
+    if(took>this.stats.longestMs)this.stats.longestMs=took;
+    if(sent>this.stats.turnBytesTop)this.stats.turnBytesTop=sent;
+    this._kick();
+  }
+  /* (BYTES A TURN) whether picture pic of file f waits for the next turn, `room` bytes being left in this one: none
+     left, or a page's next row of blocks (its whole on WebGL 1: one call), a small picture (one band) or a band
+     already cut, larger than what is left */
+  _capped(f,pic,room){
+    if(!(room>0))return true;
+    if(pic.blocks)return (this.stage.gl2?pageRowBytes(pic.width):f.blocks[f.at].byteLength)>room;
+    if(f.band)return f.band.width*f.band.height*4>room;
+    return isBitmap(f.bitmap)&&f.pics.length===1&&pic.rows===0&&pic.width*pic.height<=UPLOAD_FIRST_TEXELS&&pic.width*pic.height*4>room;
+  }
+  /* every row of a picture is up: its decoded copy goes, the layers that drew from it before are built again, and
+     the views that hold it are told (never inside the call that asked for it: from the frame's own task) */
+  _up(f){
+    this._shed(f);
+    const again=f.uploads>0;
+    f.uploads++;f.state='ready';f.again=false;f.back=false;f.seenMs=f.drawnMs=performance.now();this.stats.uploads++;
+    if(again)this.stats.restored++;
+    if(f.kind==='astc'){this.set='astc';this.stats.pagesUp+=f.pics.length;}else if(!this.set&&!f.owner)this.set='webp';
+    if(again||f.missed){f.missed=false;this._rebuild();}
+    this.stage.invalidate();
+    const o=f.owner;
+    if(o){this.stats.standIns++;this._rebuild();for(const h of [...o.handles])this._tell(h);return;}
+    if(f.stand)this._standOff(f);
+    for(const h of [...f.handles])this._tell(h);
+  }
+  _tell(h){
+    if(!h._ready||!h.ready)return;
+    try{h._ready(h);}catch(error){this.stage._fault(error);}
+  }
+  _rebuild(){for(const s of this.stage.surfaces)for(const l of s.layers)l.changed=true;this.stage.invalidate();}
+  _kick(){
+    const busy=this.queue.length>0||this.frameCopies.busy();
+    if(busy&&!this.task){this.frameSeen=this.stage.frame;this.task=this.stage.add((now,gap)=>this._frame(gap));}
+    else if(!busy&&this.task){const stop=this.task;this.task=null;stop();}
+    /* (the stage's loop sleeps while the page is out of view and while no board is up: a timer goes on meanwhile; and
+       while the stage holds its board back for the pictures coming back after a context loss, the timer is their turns,
+       one after another: WHEN, IN NUMBERS) */
+    if(busy&&!this.timer)this.timer=setTimeout(()=>{
+      this.timer=0;
+      if(this._backing()){this.stats.turnsRestore++;this._pump(UPLOAD_AWAY_MS,this.quietBytes);return;}
+      if(performance.now()-this.pumped<UPLOAD_TIMER_MS){this._kick();return;}
+      /* (no turn for UPLOAD_TIMER_MS. Either no frame runs, or the stage's frames run and pass its tasks by: then this
+         turn falls inside a frame of the board's) */
+      const st=this.stage,running=st.frame!==this.frameSeen;
+      this.frameSeen=st.frame;
+      if(running){this.stats.turnsPlay++;this._pump(this.frameMs,this.frameBytes);}
+      else{this.stats.turnsAway++;this._pump(UPLOAD_AWAY_MS,this.quietBytes);}
+    },this._backing()?UPLOAD_BACK_MS:UPLOAD_TIMER_MS);
+  }
+  /* whether the stage holds its board back for pictures coming back after a context loss, one of them in the queue
+     (THE BOARD WHILE THE GRAPHICS ARE AWAY) */
+  _backing(){
+    const st=this.stage;
+    if(st.away!==true||st.lost||st.fallen)return false;
+    for(const f of this.queue)if(f.again)return true;
+    return false;
+  }
+  /* How many pictures a view holds that the board showed when the context was lost (up, and named by a display list:
+     back, marked in _lost and kept through a loss again before they are up) and that are not up again yet: what the
+     board showed. One that failed meanwhile is no longer waited for, nor one only held ahead (an act's next pose: the
+     lab's WebKit 3x waited 0.3 s more for those, and the held clock's replay 50 frames). The stage holds its board
+     back while any is (Stage.away). (Not the files a draw asked for lately: no render asks while the board is held,
+     so after half a second none was, and the cloud's WebKit 2x showed the park board 274 ms after the restore with its
+     performers blank 1.1 s more.) */
+  restoring(){
+    let n=0;
+    for(const f of this.files.values())if(f.back&&!f.dead&&f.handles.size&&f.state!=='ready'&&f.state!=='failed')n++;
+    return n;
+  }
+  /* The context went: nothing is on the GPU, so nothing is counted, and nothing decoded for the old context goes up.
+     The pictures no view holds (kept for their idle time) are let go at once: there is nothing of them left to keep.
+     The smaller copies of every file go (made again at a draw once the file is back up).
+     A module-handed picture is uploaded again by the engine, from the module's own bytes, when a draw next names it,
+     and counted again then; after a fallback to today's canvases none comes back, and all go. */
+  _lost(){
+    this.gen++;
+    this.frameCopies.lost();
+    this.standGone.length=0;
+    for(const f of this.files.values())if(f.standAt){clearTimeout(f.standAt);f.standAt=0;}
+    this.queue.length=0;this.cur=null;this.ahead=null;
+    /* (what the board showed: back, restoring) */
+    let named=null;try{named=this._named().files;}catch(_){named=null;}
+    for(const f of [...this.files.values()]){
+      if(!f.handles.size){this._drop(f);continue;}
+      if(f.state==='ready'&&named&&named.has(f))f.back=true;
+      this._shed(f);
+      this._unlevel(f);
+      f.at=0;
+      for(const p of f.pics){p.ready=false;p.rows=0;p.stored=false;if(p.live){p.live=false;this.bytes-=p.bytes;}}
+      if(f.state!=='new'&&f.state!=='failed')f.state='lost';
+    }
+    const fallen=this.stage.fallen;
+    for(const [img,e] of [...this.map]){
+      if(e.live){e.live=false;this.bytes-=e.w*e.h*4;}
+      if(fallen){this.map.delete(img);this._destroy(e.src);}
+    }
+    this._partsGone();
+    this.targetBytes=0;this.deckBytes=0;this.others.clear();this.otherBytes=0;
+    if(fallen)this._threadEnd();
+    this._kick();
+  }
+  /* The context is back: every picture a view holds is asked for again (the browser's cache has the bytes). */
+  _restored(){
+    this._probe();
+    for(const f of this.files.values())if(f.state==='lost'&&f.handles.size)this._load(f,'restore');
+  }
+  /* ---- the stand-in (STAND_WAIT_MS has the whole of it) ---- */
+  _standSoon(f){
+    if(f.stand||f.standAt||f.owner||f.dead)return;
+    f.standAt=setTimeout(()=>{f.standAt=0;this._standLook(f);},this.standWaitMs);
+  }
+  _standBytes(){let n=0;for(const f of this.files.values())if(f.owner)for(const p of f.pics)if(p.live)n+=p.bytes;return n;}
+  /* under the stand-ins' own ceiling and the budget, with `more` bytes */
+  _standRoom(more){
+    return this._standBytes()+more<=this.standMax&&this.bytes+this.targetBytes+this.otherBytes+more<=this.budget;
+  }
+  _standLook(f){
+    const st=this.stage;
+    if(f.dead||!f.handles.size||f.kind==='webp'||f.state==='ready'||f.state==='failed'||f.stand||st.lost||st.fallen)return;
+    /* (made on the picture thread only) */
+    if(!this._thread())return;
+    const z=f.size,est=z&&z[0]>0&&z[1]>0?z[0]*z[1]*4:0;
+    if(!this._standRoom(est)){this.stats.standSkips++;return;}
+    this.stats.standLooks++;
+    const gen=this.gen;
+    this._standFind(f).then(data=>{
+      if(!data||f.dead||gen!==this.gen||f.kind==='webp'||f.state==='ready'||f.state==='failed'||f.stand||!f.handles.size)return;
+      const s=new PicFile(this,f.key+'#stand',f.url);
+      s.owner=f;s.kind='webp';s.rects=f.rects;s.size=f.size;s.first=f.first;s.askedMs=f.askedMs;
+      s.data=data;s.state='waiting';
+      this.files.set(s.key,s);f.stand=s;
+      this.queue.push(s);this._kick();
+    }).catch(error=>this.stage._fault(error));
+  }
+  /* the WebP's bytes from the device, with no request: the module's look, or the browser's cache where it keeps to it */
+  _standFind(f){
+    const ok=d=>d&&((typeof Blob!=='undefined'&&d instanceof Blob)||d instanceof ArrayBuffer||ArrayBuffer.isView(d))?d:null;
+    if(f.have)return Promise.resolve().then(()=>f.have(f.url)).then(ok,()=>null);
+    if(typeof fetch!=='function')return Promise.resolve(null);
+    return cacheOnly(f.pages&&f.pages.manifest||f.url).then(yes=>{
+      if(!yes)return null;
+      let t0=0;
+      try{t0=globalThis.performance.now();}catch(_){}
+      return fetch(f.url,{cache:'only-if-cached',mode:'same-origin',credentials:'same-origin'})
+        .then(r=>!r.ok?null:r.blob().then(b=>new Promise(go=>setTimeout(go,0)).then(()=>cameOver(r.url,t0)?null:b)),()=>null);
+    });
+  }
+  /* the pages are up: the stand-in goes after the next render, when no list names it */
+  _standOff(f){
+    const s=f.stand;
+    f.stand=null;
+    if(f.standAt){clearTimeout(f.standAt);f.standAt=0;}
+    if(!s)return;
+    this.frameCopies.renew(f);
+    s.owner=null;
+    if(s.state==='ready'){this.standGone.push(s);this._rebuild();}else this._drop(s);
+  }
+  _standDrop(f){
+    if(f.standAt){clearTimeout(f.standAt);f.standAt=0;}
+    const s=f.stand;
+    if(!s)return;
+    f.stand=null;s.owner=null;
+    this._drop(s);
+  }
+  /* pages that fail while the stand-in is up: the stand-in is the picture (nothing is downloaded twice) */
+  _standKeep(f,reason){
+    const s=f.stand;
+    if(!s||s.state!=='ready')return false;
+    f.stand=null;s.owner=null;
+    if(f.standAt){clearTimeout(f.standAt);f.standAt=0;}
+    for(const p of f.pics){if(p.live){p.live=false;this.bytes-=p.bytes;}if(p.src){this._destroy(p.src);p.src=null;}}
+    this._shed(f);this._unqueue(f);
+    this.files.delete(s.key);s.dead=true;
+    for(const p of s.pics)p.file=f;
+    f.why=reason;f.kind='webp';f.plan=null;
+    f.pics=s.pics;f.map=s.map;f.cuts=s.cuts;f.w=s.w;f.h=s.h;s.pics=[];s.map=null;
+    /* (D9's smaller copies made of the stand-in's parts are the picture's now; any of its pages' go with them) */
+    this._unlevel(f);
+    f.copies=s.copies;f.copyBytes=s.copyBytes;s.copies=null;s.copyBytes=0;
+    f.uploads++;f.state='ready';f.back=false;f.seenMs=f.drawnMs=performance.now();this.stats.uploads++;
+    if(!this.set)this.set='webp';
+    this._rebuild();
+    for(const h of [...f.handles])this._tell(h);
+    return true;
+  }
+  /* a view gave a file picture back: once no view holds it, it is the cache's (its idle time starts again; its grace
+     does not: THE GRACE COUNTS FROM THE DRAW) */
+  gaveBack(f){
+    if(f.handles.size||f.dead)return;
+    this._standDrop(f);
+    f.seenMs=performance.now();f.keptIdle=false;
+    this._sweepSoon();
+  }
+  /* one timer, set for the first picture no view holds that is due to go: its idle time, or (over the budget) the
+     last moment it was drawn plus graceMs */
+  _sweepSoon(){
+    const over=this.bytes+this.targetBytes+this.otherBytes>this.budget;
+    let first=Infinity;
+    /* (a file a Surface keeps is due only while the count is over the budget: THE FILES KEPT) */
+    for(const f of this.files.values()){
+      if(f.handles.size||f.owner)continue;
+      const due=over?Math.min(f.drawnMs+this.graceMs,f.seenMs+this.idleMs):f.seenMs+this.idleMs;
+      if(due<first&&(over||!this._kept(f)))first=due;
+    }
+    clearTimeout(this.sweeper);this.sweeper=0;
+    if(first<Infinity)this.sweeper=setTimeout(()=>{this.sweeper=0;this._trim();},Math.max(0,first-performance.now())+20);
+  }
+  sweepFiles(){this._trim();}
+  sweep(){this._trim();}
+  /* every picture a display list names now, with the Surface whose layer names it, and the files of those that are
+     file pictures: what the scene draws from, whether or not a layer was built lately. A layer drawn once and not
+     again (the ground, a still prop) is built once, so the last build's time says nothing about it; its list does. */
+  _named(){
+    const by=new Map(),files=new Set();
+    for(const s of this.stage.surfaces)for(const l of s.layers)for(let i=0;i<l.n;i++){
+      const img=l.srcs[i];
+      if(!img)continue;
+      by.set(img,s);
+      if(img instanceof Pic)files.add(img.file);
+      else if(img instanceof PicPart){if(!img._h._gone)files.add(img._h._f);}
+      else if(img instanceof SheetHandle){if(!img._gone)files.add(img._f);}
+    }
+    return {by,files};
+  }
+  /* THE FILES KEPT (Integration, 08:40 UTC 12 Dec 2026, from the store's trace of a busy minute: 11 re-uploads of
+     about 260 KB each, clips of figures still on the board let go by the idle rule and asked again): whether a live
+     Surface keeps file f (surface.keep: a figure of its card stands on that board) */
+  _kept(f){for(const s of this.stage.surfaces)if(!s.disposed&&s.keeps&&s.keeps.has(f.url))return true;return false;}
+  /* The cache's turn (see WHAT STAYS at the head of this section): what is past its idle time goes, but a file a live
+     Surface keeps (counted once a time it outlasts its idle time: keeps), and while the count is over the budget the
+     least recently drawn of the rest goes too, the kept files last (each one counted: yields), save what was drawn in
+     the last graceMs (a file given back since counts from its draw: THE GRACE COUNTS FROM THE DRAW). Nothing a view holds and nothing a display list names is ever a candidate that
+     goes. */
+  _trim(more,skip){
+    const st=this.stage,now=performance.now(),renders=st.renders;
+    this.trimmedAt=renders;
+    let over=this.bytes+this.targetBytes+this.otherBytes+(more>0?more:0)-this.budget,named=null;
+    if(this.parts.size)over-=this._partsTrim(over>0);
+    const can=[];
+    for(const [img,e] of this.map){
+      /* (the whole of a picture held by its parts, which a draw read after all, goes as a part goes: e.users, wholeBy) */
+      const idle=e.users?e.users.size===0&&renders-e.lastRender>PART_IDLE_RENDERS:renders-e.lastRender>RESIDENT_IDLE_RENDERS&&now-e.lastMs>RESIDENT_IDLE_MS;
+      if(idle||over>0&&now-e.lastMs>=this.graceMs)can.push({at:e.lastMs,idle,img,e,f:null});
+    }
+    for(const f of this.files.values()){
+      if(f.handles.size||f.owner||f===skip)continue;
+      const past=now-f.seenMs>=this.idleMs,kept=past||over>0?this._kept(f):false,idle=past&&!kept;
+      if(past&&kept&&!f.keptIdle){f.keptIdle=true;this.stats.keeps++;}
+      if(idle||over>0&&now-f.drawnMs>=this.graceMs)can.push({at:f.seenMs,idle,img:null,e:null,f,kept});
+    }
+    if(can.length){
+      can.sort((a,b)=>(a.kept?1:0)-(b.kept?1:0)||a.at-b.at);
+      for(const c of can){
+        if(!c.idle&&over<=0)continue;
+        if(!named)named=this._named();
+        if(c.f){
+          const f=c.f;
+          if(named.files.has(f)){f.seenMs=f.drawnMs=now;continue;}
+          let b=f.copyBytes;for(const p of f.pics)if(p.live)b+=p.bytes;
+          if(c.kept)this.stats.yields++;
+          this._drop(f);over-=b;
+        }else{
+          if(c.e.users?c.e.users.size>0:named.by.has(c.img)){c.e.lastRender=renders;c.e.lastMs=now;continue;}
+          if(c.e.live)over-=c.e.w*c.e.h*4;
+          this._free(c.img,c.e);
+        }
+        if(!c.idle)this.stats.evicted++;
+      }
+    }
+    /* (what is pinned alone passes the budget: the store passes it, and says by how much) */
+    if(over>this.stats.overBytes)this.stats.overBytes=over;
+    this._sweepSoon();
+    return over;
+  }
+  /* After each render: what the render targets and the back buffer hold now (they change with the layers), the most
+     held so far, and the cache's turn every TRIM_EVERY_RENDERS renders (TRIM_TIGHT_RENDERS while over the budget). */
+  rendered(){
+    if(this.standGone.length)for(const s of this.standGone.splice(0))if(!s.dead)this._drop(s);
+    const all=this.bytes+this._targets()+this.otherBytes;
+    if(all>this.peak)this.peak=all;
+    const since=this.stage.renders-this.trimmedAt;
+    if(since>=TRIM_EVERY_RENDERS||all>this.budget&&since>=TRIM_TIGHT_RENDERS)this._trim();
+  }
+  _targets(){
+    const st=this.stage;
+    let t=0,deck=0;
+    if(!st.lost&&st.renderer){
+      if(st.canvas)t+=st.canvas.width*st.canvas.height*4;
+      /* THE UPPER DECK's buffers (the final review, 13 Dec 2026: with a deck up the count read low by one to two
+         buffers of the stage's size, about 12 MB each at a 3x iPhone's full screen, and with it texMb and what the
+         budget is held against). The line above is the context's own buffer: the stage canvas's, or on the bitmap
+         path the OffscreenCanvas's, kept at the stage canvas's size (_size). Beside it, on the copy path the deck's
+         2D canvas is a second buffer of that size from its first pass on; on the bitmap path the deck's canvas holds
+         the bitmap of its last pass and the stage canvas the bitmap of the last lower pass. Each is counted from the
+         pass that filled it (_deckOut, _lowOut) until the lobby gives it back (_deckEmpty) or a new size empties it
+         (_size); a deck whose layers show nothing is hidden and still holds its last pass. */
+      const D=st.deck;
+      /* (and THE UPPER DECK'S PATCH WAY's strip) */
+      if(D){deck=D.bytes+st.outBytes+(D.patch?D.patch.stripBytes():0);t+=deck;}
+      const low=st.lowRT;
+      if(low)t+=low.source.pixelWidth*low.source.pixelHeight*4;
+      /* (the knockout's target, THE CELEBRATIONS: from a knockout decided to the end of its window) */
+      const ko=st.cel?.rt;
+      if(ko)t+=ko.source.pixelWidth*ko.source.pixelHeight*4;
+      for(const s of st.surfaces)for(const l of s.layers){const rt=l.rt;if(rt)t+=rt.source.pixelWidth*rt.source.pixelHeight*4;}
+    }
+    this.targetBytes=t;this.deckBytes=deck;
+    return t;
+  }
+  /* A Surface went (a match's board, a card's replay): the pictures its modules handed its draws go with it at once,
+     save one a layer of another Surface names, which becomes that Surface's. Until 11 Dec they waited for the sweep,
+     which runs from a render: between two matches nothing renders, so a match's pictures stayed until the next match
+     had drawn for 30 seconds (a lab run of 20 matches held two matches' pictures from the second match on). */
+  surfaceOff(surface){
+    this.frameCopies.surfaceOff(surface);
+    let named=null;
+    for(const [img,e] of [...this.map]){
+      if(e.by!==surface)continue;
+      if(!named)named=this._named();
+      const other=named.by.get(img);
+      if(other){e.by=other;continue;}
+      this._free(img,e);
+    }
+    this._targets();
+    this._sweepSoon();
+  }
+  _drop(f){
+    f.dead=true;f.state='new';this.files.delete(f.key);
+    if(f.owner){if(f.owner.stand===f)f.owner.stand=null;f.owner=null;}
+    this._standDrop(f);
+    this._shed(f);
+    this._unqueue(f);
+    this._unlevel(f);
+    let had=false;
+    for(const p of f.pics){
+      p.ready=false;p.stored=false;
+      if(p.live){p.live=false;this.bytes-=p.bytes;}
+      if(!p.src)continue;
+      had=true;
+      this._destroy(p.src);
+      p.src=null;
+    }
+    /* (a display list that still names one of its textures is built again without it; with the context lost every
+       list is built again when it is back) */
+    if(had&&!this.stage.lost)this._rebuild();
+    this._kick();
+  }
+  /* the texture of a file picture a draw names: null while it is not on the GPU (the draw draws nothing) */
+  _pic(pic){
+    const f=pic.file;
+    if(f.dead)return null;
+    f.seenMs=f.drawnMs=this.now;
+    if(f.state==='ready'&&pic.ready)return pic.src;
+    /* (a display list names it before it is here: built again when it is, and it goes up before what is only held) */
+    f.missed=true;f.askedMs=this.now;
+    this.want(f);
+    return null;
+  }
+  /* ---- downloads ahead (D19): MatchRenderer.prefetch(list) on a stage that draws; readAhead has the contract ---- */
+  prefetch(list,options){
+    if(!(options&&options.alongside===true))this.prefetchStop('again');
+    const st=this.stage;
+    if(st.fallen||!st.renderer)return aheadNone(list,'off');
+    if(st.surfaces.length)return aheadNone(list,'match');
+    const job=readAhead(list,{astc:this.astc,
+      /* (here already, or on its way) */
+      here:key=>{const f=this.files.get(key);return !!f&&f.state!=='new'&&f.state!=='failed'&&f.state!=='lost';},
+      fault:error=>st._fault(error),begin:j=>{this.pre=j;this.pres.add(j);},
+      end:j=>{this.pres.delete(j);if(this.pre===j){this.pre=null;for(const o of this.pres)this.pre=o;}}});
+    return {stop(){job.stop('stopped');},done:job.done};
+  }
+  prefetchStop(why){this.pre=null;for(const job of [...this.pres]){this.pres.delete(job);job.stop(why);}}
+  /* What the store holds, for the report, the lab and the suites. */
+  report(){
+    let files=0,pics=0,fileBytes=0,held=0,heldBytes=0,ready=0,pageBytesHeld=0,copies=0;
+    for(const f of this.files.values()){
+      const h=f.handles.size>0;
+      files++;if(h)held++;if(f.state==='ready')ready++;
+      for(const p of f.pics)if(p.live){const b=p.bytes;pics++;fileBytes+=b;if(h)heldBytes+=b;if(p.blocks)pageBytesHeld+=b;}
+      if(f.copies)for(const L of f.copies.values())for(const c of L)if(c&&c.rt)copies++;
+    }
+    /* (bytes counts the store's smaller copies too: copyBytes of it, in `copies` textures) */
+    return {bytes:this.bytes,targets:this.targetBytes,deck:this.deckBytes,other:this.otherBytes,others:Object.fromEntries(this.others),
+      total:this.bytes+this.targetBytes+this.otherBytes,peak:this.peak,budget:this.budget,
+      files,held,ready,pics,fileBytes,heldBytes,pageBytes:pageBytesHeld,copies,copyBytes:this.copyBytes,
+      queued:this.queue.length,texSet:this.set,astc:this.astc,
+      thread:this.threadOff?'off':this.thread?'on':'',frameCopies:this.frameCopies.report(),parts:this._partsReport(),standBytes:this._standBytes(),cacheOnly:CACHE_ONLY===true?'yes':CACHE_ONLY===false?'no':'',
+      linkKBps:Math.round(linkRate()*1000/1024),...this.stats};
+  }
+  /* ---- pictures a draw names ---- */
+  /* a layer's build begins: the pictures it names are this Surface's, drawn now */
+  begin(surface){this.by=surface;this.now=performance.now();}
+  /* The texture of the picture a draw names, null while it has none (the draw draws nothing). Sets this.rect, the
+     picture's rectangle inside that texture (the whole of it for a picture that has a texture to itself), and, for a
+     picture of the store drawn as a picture of its own, what Textures.level needs to make its smaller copy: all
+     stand until the next call. */
+  get(img,frame){
+    const R=this.rect;
+    this.lastFile=null;this.lastPic=null;
+    if(img instanceof Pic){
+      const src=this._pic(img);
+      if(src){R.x=0;R.y=0;R.w=img.width;R.h=img.height;}
+      return src;
+    }
+    if(img instanceof PicPart){
+      const h=img._h,k=5*img._i,s=h._f.stand;
+      /* (its WebP stands in while its pages are on their way) */
+      const f=h._f.state!=='ready'&&s&&s.state==='ready'?s:h._f,m=f.map;
+      if(h._gone||f.dead)return null;
+      /* (its file is not decoded yet, so it has no place yet: built again when the file is up) */
+      if(!m){f.missed=true;f.askedMs=this.now;this.want(f);return null;}
+      if(k>=m.length||m[k]<0)return null;
+      const pic=f.pics[m[k]],src=this._pic(pic);
+      if(src){R.x=m[k+1];R.y=m[k+2];R.w=m[k+3];R.h=m[k+4];this.lastFile=f;this.lastPart=img._i;this.lastPic=pic;}
+      return src;
+    }
+    if(img instanceof SheetHandle){
+      const f=img._f;
+      if(img._gone||f.pics.length!==1)return null;
+      const pic=f.pics[0],src=this._pic(pic);
+      if(src){R.x=0;R.y=0;R.w=pic.width;R.h=pic.height;this.lastFile=f;this.lastPart=-1;this.lastPic=pic;}
+      return src;
+    }
+    const P=this.stage.P;
+    let e=this.map.get(img);
+    const size=sourceSize(img);
+    if(!size){
+      if(e){R.x=0;R.y=0;R.w=e.w;R.h=e.h;}
+      return e?.src||null;
+    }
+    const [w,h]=size;
+    R.x=0;R.y=0;R.w=w;R.h=h;
+    const isCanvas=(typeof HTMLCanvasElement!=='undefined'&&img instanceof HTMLCanvasElement)||(typeof OffscreenCanvas!=='undefined'&&img instanceof OffscreenCanvas);
+    if(!e){
+      this._room(w*h*4,null);
+      const options={resource:img,alphaMode:'premultiply-alpha-on-upload',autoGenerateMipmaps:false,
+        addressMode:'clamp-to-edge',scaleMode:'linear',antialias:false};
+      const src=isCanvas?new P.CanvasSource({...options,autoDensity:false,resolution:1}):new P.ImageSource(options);
+      e={src,w,h,version:isCanvas?OFFSCREEN_VERSION.get(img):0,uploadedFrame:frame,lastRender:this.stage.renders,lastMs:this.now,live:true,by:this.by};
+      this.map.set(img,e);
+      this._count(w*h*4);
+      this._handed(w,h);
+      return src;
+    }
+    e.lastRender=this.stage.renders;e.lastMs=this.now;e.by=this.by;
+    /* (a lost context took its texture: the engine uploads it again at this draw) */
+    let again=false;
+    if(!e.live){this._room(e.w*e.h*4,null);e.live=true;this._count(e.w*e.h*4);again=true;}
+    if(isCanvas){
+      if(e.w!==w||e.h!==h){this._room((w*h-e.w*e.h)*4,null);this._count((w*h-e.w*e.h)*4);e.w=w;e.h=h;e.src.resize(w,h,1);e.src.update();again=true;}
+      const v=OFFSCREEN_VERSION.get(img);
+      if(v===undefined){if(e.uploadedFrame!==frame){e.uploadedFrame=frame;e.src.update();again=true;}}
+      else if(v!==e.version){e.version=v;e.src.update();again=true;}
+    }
+    if(again)this._handed(w,h);
+    return e.src;
+  }
+  /* ---- A PICTURE HELD BY THE PARTS DRAWN (Integration, 08:38 UTC 13 Dec 2026, from the memory read of the effects'
+     upper layers at 3x on the Lab's iPhone profile) ----
+     The effects draw from one atlas, 2048 by 1219. A busy match drew 9 of its frames in 60 renders, 4.2% of it, and
+     as a picture a module hands a draw it was held whole: 9.5 MB, and a half copy of 2.5 MB beside it. A picture the
+     module names so (surface.byParts: an image or a bitmap, whose pixels never change) is held by the rectangles its
+     draws read instead. A part is one draw's source rectangle and a margin round it, in a texture of its own, cut
+     from the picture the page holds (partCut: one to one, so the same texels).
+     THE SAME PIXELS. What a draw reads is decided on the WHOLE picture, as before: its level by the whole picture's
+     size and the browser's history of it (levelOf, Levels.drawn, both asked as the draw is recorded and untouched
+     here), the filter's reach by sourceBleeds. A part holds that level's texels, from the rectangle scaled onto the
+     level out to the margin. Where the browser filters across a rectangle's edge into the rest of the picture
+     (Chromium), the margin is what the draw's quad, grown by its one layer pixel, and the filter can reach: the
+     texels a layer pixel spans there and one more, up to the next of PART_MARGINS. Where it keeps to the rectangle
+     (WebKit), none. A draw that reaches further than the widest margin reads the whole picture, which is then held
+     as before, for as long as a built list reads it (wholeBy). A level above the full picture is the browser's one
+     bilinear resample of the whole (Stage.copyLevel) made over the part's texels alone, from a cut of the full
+     picture that goes as soon as it is made: the same fetch at the same place, counted from another corner. The
+     sampler places a fetch to 1/256 of a texel, and from another corner that last step can fall the other way: a
+     smoothed draw from a part is the whole picture's to one step of 255 in a few pixels of a thousand (two where
+     both axes fall so), and never more; a draw that does not smooth would show another texel there, so it reads
+     the whole picture.
+     WHAT STAYS. A part is kept while a built list draws it (users: a layer's build names the parts it took and gives
+     them back when it builds again or goes) and PART_IDLE_RENDERS renders after, PART_TIGHT_RENDERS over the
+     budget. The parts of a picture may hold PART_SHARE of its texels: past
+     that it is held whole from then on (a sheet drawn nearly whole gains nothing by parts). Their bytes are
+     pictures' (`bytes`; partBytes of it). A lost context takes them all, and the lists built again cut them again.
+     Answers the part ({src, x0, y0, qx, qy}: its texture, its corner on the level it holds, that level's size over
+     the picture's), PART_SKIP for a draw with no area, or null where the draw reads the whole picture (get()).
+     Sets this.rect: the level's whole rectangle counted from the part's corner, which is where the build clamps a
+     fetch that may cross the source rectangle (past the part's own texels the texture's edge holds it). */
+  part(img,o,k,l,bleeds,grow){
+    const st=this.stage,size=sourceSize(img);
+    if(!size||st.lost||st.fallen||!st.renderer)return null;
+    const W=size[0],H=size[1];
+    if(W>PART_SIDE_MAX||H>PART_SIDE_MAX)return null;
+    const a=o[k+2],b=o[k+3],c=o[k+4],d=o[k+5],dw=o[k+10],dh=o[k+11],sx=o[k+12],sy=o[k+13],sw=o[k+14],sh=o[k+15];
+    const Ux=a*dw,Uy=b*dw,Vx=c*dh,Vy=d*dh,area=Math.abs(Ux*Vy-Uy*Vx);
+    if(!(area>0))return PART_SKIP;
+    /* (a draw that does not smooth shows one texel a pixel, the nearest, and the sampler places a pixel to 1/256 of a
+       texel: from a part's corner a pixel that falls on a texel's edge can land on the other side of it than from
+       the picture's, and show the next texel whole. So it reads the whole picture, as before.) */
+    if((o[k+19]&1)===0)return null;
+    /* the level the draw reads, as the build finds it for the whole picture (D9 as amended, the browser's history) */
+    let lk=0,larger=false,full=false;
+    if(heldInMemory(img)){
+      lk=levelOf(W,H,a,b,c,d,sx,sy,sw,sh,o[k+8],o[k+9],dw,dh);
+      const was=(o[k+19]>>3)-1;
+      if(was>=0&&was<lk){lk=was;larger=true;}
+      if(lk>0&&(o[k+19]&7)!==1){lk=0;full=true;}
+    }
+    const wk=levelSide(W,lk),hk=levelSide(H,lk);
+    let ci=0;
+    if(bleeds){
+      /* the level's texels a layer pixel spans along each side of the draw, and one for the filter */
+      const m=grow*Math.max(sw*wk/W*Math.hypot(Vx,Vy),sh*hk/H*Math.hypot(Ux,Uy))/area+1;
+      while(ci<PART_MARGINS.length&&PART_MARGINS[ci]<m)ci++;
+      if(ci===PART_MARGINS.length)return null;
+    }
+    let ps=this.parts.get(img);
+    if(!ps)ps={W,H,rects:new Map(),px:0};
+    else if(ps.W!==W||ps.H!==H)return null;
+    const X0=Math.floor(sx),Y0=Math.floor(sy),X1=Math.ceil(sx+sw),Y1=Math.ceil(sy+sh);
+    const key=X0+Y0*8192+X1*67108864+Y1*549755813888;
+    const R=ps.rects.get(key)||[],L=R[lk]||(R[lk]=[]);
+    let p=null;
+    for(let j=ci;j<PART_MARGINS.length&&!p;j++)if(L[j])p=L[j];
+    if(!p){
+      p=this._partMake(img,ps,X0,Y0,X1,Y1,lk,ci,wk,hk);
+      if(!p)return null;
+      L[ci]=p;p.at=L;
+      /* (making room may have let the picture's last part go, and its record with it: it stands again) */
+      this.parts.set(img,ps);ps.rects.set(key,R);
+    }
+    p.lastRender=st.renders;
+    if(p.users.get(l)!==l.partsBuild){p.users.set(l,l.partsBuild);l.parts.push(p);}
+    if(larger)st.stats.larger++;
+    if(lk>0)st.stats.small++;else if(full)st.stats.smallFull++;
+    const T=this.rect;T.x=-p.x0;T.y=-p.y0;T.w=wk;T.h=hk;
+    this.lastFile=null;this.lastPic=null;
+    return p;
+  }
+  _partMake(img,ps,X0,Y0,X1,Y1,k,ci,wk,hk){
+    const st=this.stage,P=st.P,W=ps.W,H=ps.H,M=PART_MARGINS[ci];
+    /* its texels of level k: the rectangle scaled onto the level, the margin round it, inside the level */
+    const x0=Math.max(0,Math.floor(X0*wk/W)-M),y0=Math.max(0,Math.floor(Y0*hk/H)-M);
+    const x1=Math.min(wk,Math.ceil(X1*wk/W)+M),y1=Math.min(hk,Math.ceil(Y1*hk/H)+M),w=x1-x0,h=y1-y0;
+    if(!(w>0&&h>0))return null;
+    if(ps.px+w*h>PART_SHARE*W*H){
+      /* (the parts no longer save enough: from here on it is a module's picture like any other, kept by the lists
+         that name it) */
+      BY_PARTS.delete(img);PARTS_LEFT.add(img);this.partsLeft++;
+      const e=this.map.get(img);if(e)e.users=null;
+      return null;
+    }
+    /* the full picture's texels a level's texels read: each one bilinear fetch at its own centre mapped back, so from
+       the texel before the first one's place to the texel after the last one's (a cut that goes as soon as the copy
+       is made: room is made for it with the part) */
+    const fx=W/wk,fy=H/hk;
+    const a0=Math.max(0,Math.floor(x0*fx)-1),b0=Math.max(0,Math.floor(y0*fy)-1),a1=Math.min(W,Math.ceil(x1*fx)+1),b1=Math.min(H,Math.ceil(y1*fy)+1);
+    this._room(w*h*4+(k===0?0:(a1-a0)*(b1-b0)*4),null);
+    const options={alphaMode:'premultiply-alpha-on-upload',autoGenerateMipmaps:false,addressMode:'clamp-to-edge',scaleMode:'linear',antialias:false,autoDensity:false,resolution:1};
+    let src=null,rt=null,canvas=null;
+    try{
+      if(k===0){
+        /* (the cut stays in the page's memory beside its texture, as the texture's source: the engine uploads it at
+           the part's first draw, not here) */
+        canvas=partCut(img,x0,y0,w,h);
+        src=new P.CanvasSource({...options,resource:canvas});
+      }else{
+        /* (a fetch that falls midway between texels, as every one does where the picture's side divides by the
+           level's, rounds by the last bit of the place it reads, and that place is another number here than in the
+           whole picture's copy. So a draw from a part's level and one from the whole's can differ by one step of
+           255, and by no more: foundation's 'levels' scene, all such draws, counts about one lit pixel in six. A cut
+           held in a texture of power-of-two sides was tried and did not make them agree.) */
+        const cut=partCut(img,a0,b0,a1-a0,b1-b0),full=new P.CanvasSource({...options,resource:cut});
+        rt=P.RenderTexture.create({width:w,height:h,resolution:1,antialias:false});
+        const ok=st.copyLevel(rt,full,a1-a0,b1-b0,w,h,{x:x0*fx-a0,y:y0*fy-b0,w:w*fx,h:h*fy},true);
+        this._destroy(full);cut.width=cut.height=0;
+        if(!ok){st.unbind(rt.source);try{rt.destroy(true);}catch(_){}return null;}
+        src=rt.source;st.stats.levels++;
+      }
+    }catch(_){
+      /* (a picture that cannot be read, a bitmap its module closed: the draw reads what get() answers for it) */
+      if(rt){st.unbind(rt.source);try{rt.destroy(true);}catch(_2){}}
+      return null;
+    }
+    const p={src,rt,canvas,x0,y0,w,h,qx:wk/W,qy:hk/H,users:new Map(),lastRender:st.renders,ps,at:null,ci};
+    ps.px+=w*h;this.partBytes+=w*h*4;this._count(w*h*4);this.partsMade++;
+    return p;
+  }
+  /* (a draw of a picture held by its parts read the whole picture after all: the layer's build is its user, and the
+     whole goes like a part once no built list reads it, _trim) */
+  wholeBy(img,l){
+    const e=this.map.get(img);if(!e)return;
+    const u=e.users||(e.users=new Map());
+    if(u.get(l)!==l.partsBuild){u.set(l,l.partsBuild);l.parts.push(e);}
+  }
+  /* A LAYER'S BUILD AND WHAT ITS LAST ONE READ (the Store thread's read of this rule, 13 Dec 2026). What a layer's
+     last build read of the pictures held by parts stays the layer's until the new build has ended: a build that
+     gave it all back as it began left the whole picture it still draws with no user while it built, and a trim that
+     same build asked for (room for a new part, over the budget, the picture's last draw past the grace) let it go,
+     to be uploaded again whole a few draws later. So: as a build begins its last list is set aside and a new one
+     started (users: each layer with the count of the build of it that read the entry, so a part read again is
+     listed once a build); as it ends, the layer is no longer the user of what the last list has and the new one
+     does not. (A build that did not end leaves its lists; the next one takes both for its last.) */
+  partsBegin(l){
+    const was=l.partsWas;
+    if(was.length){for(let i=0;i<was.length;i++)l.parts.push(was[i]);was.length=0;}
+    l.partsWas=l.parts;l.parts=was;l.partsBuild++;
+  }
+  partsEnd(l){
+    const A=l.partsWas,n=l.partsBuild;
+    for(let i=0;i<A.length;i++){const u=A[i].users;if(u&&u.get(l)!==n)u.delete(l);}
+    A.length=0;
+  }
+  /* (a layer goes: nothing it read is its any more) */
+  partsOff(l){
+    for(let j=0;j<2;j++){
+      const A=j?l.partsWas:l.parts;
+      for(let i=0;i<A.length;i++){const u=A[i].users;if(u)u.delete(l);}
+      A.length=0;
+    }
+  }
+  /* (a module named a picture: the whole of it, where the store holds it already, is kept from now on by the builds
+     that read it, so every list is built again and says which) */
+  byParts(img){
+    const e=this.map.get(img);
+    if(e&&!e.users){e.users=new Map();if(!this.stage.lost)this._rebuild();}
+  }
+  _partFree(p){
+    if(!p.src)return 0;
+    const n=p.w*p.h*4;
+    this.stage.unbind(p.src);
+    try{if(p.rt)p.rt.destroy(true);else p.src.destroy();}catch(_){}
+    if(p.canvas){p.canvas.width=p.canvas.height=0;p.canvas=null;}
+    p.src=null;p.rt=null;p.users.clear();
+    if(p.at&&p.at[p.ci]===p)p.at[p.ci]=undefined;
+    p.ps.px-=p.w*p.h;this.partBytes-=n;this.bytes-=n;this.partsFreed++;
+    return n;
+  }
+  /* The parts' turn: one no built list draws goes after PART_IDLE_RENDERS renders, over the budget (tight) after
+     PART_TIGHT_RENDERS (a part is a few kilobytes: on a board that stays over its budget, cutting a frame again each
+     time its effect plays cost more than holding it for half a second; a layer that builds every frame gives its
+     parts back as its build begins and takes them again as it draws, so those never go). Answers the bytes let go. */
+  _partsTrim(tight){
+    const renders=this.stage.renders,idle=tight?PART_TIGHT_RENDERS:PART_IDLE_RENDERS;
+    let n=0;
+    for(const [img,ps] of this.parts){
+      for(const R of ps.rects.values())for(const L of R)if(L)for(const p of L)if(p&&p.src&&p.users.size===0&&renders-p.lastRender>idle)n+=this._partFree(p);
+      if(ps.px<=0)this.parts.delete(img);
+    }
+    return n;
+  }
+  /* (every part of one picture, or of all: given back by its module, the store cleared, the context lost) */
+  _partsDrop(img){
+    const ps=this.parts.get(img);if(!ps)return;
+    for(const R of ps.rects.values())for(const L of R)if(L)for(const p of L)if(p)this._partFree(p);
+    this.parts.delete(img);
+  }
+  _partsGone(){for(const img of [...this.parts.keys()])this._partsDrop(img);}
+  _partsReport(){
+    let n=0;
+    for(const ps of this.parts.values())for(const R of ps.rects.values())for(const L of R)if(L)for(const p of L)if(p&&p.src)n++;
+    return {pictures:this.parts.size,parts:n,bytes:this.partBytes,made:this.partsMade,freed:this.partsFreed,left:this.partsLeft};
+  }
+  /* (D9 as amended) Level k of the picture of the store the last get() answered, a part of a sheet or a page asked for
+     through handle.picture(i) or a file drawn whole through its handle: {source, x, y, w, h}, or null when it cannot
+     be made now (the draw then reads the full picture and is counted). The copy is the one Effects' Levels makes of a
+     picture a module hands: ONE bilinear resample of the picture alone (its rectangle, never a neighbour on the same
+     texture) to ceil(w / 2^k) by ceil(h / 2^k), one draw into a texture of that size (Stage.copyLevel), never
+     generateMipmap. A store picture's pixels never change while it is up, so a copy is made once, at the first draw
+     that takes it, and kept on the file (PicFile.copies), where every view of the file finds it. Its bytes are the
+     store's (`bytes`, `copyBytes`, against the budget like the picture's own), and it goes with the file's textures:
+     the file dropped (swept, cleared), its pages exchanged for its WebP, the context lost or fallen (made again at the
+     next draw that takes it once the file is back up). */
+  level(k){
+    const f=this.lastFile,pic=this.lastPic,st=this.stage;
+    if(!f||!pic||!pic.src||f.dead||st.lost||st.fallen||!st.renderer||!(k>0))return null;
+    const all=f.copies||(f.copies=new Map());
+    let L=all.get(this.lastPart);
+    if(!L){L=[];all.set(this.lastPart,L);}
+    const had=L[k];
+    if(had&&had.source)return had;
+    const R=this.rect,w=levelSide(R.w,k),h=levelSide(R.h,k);
+    this._room(w*h*4,f);
+    if(f.dead||!pic.src)return null;
+    const rt=st.P.RenderTexture.create({width:w,height:h,resolution:1,antialias:false});
+    if(!st.copyLevel(rt,pic.src,pic.width,pic.height,w,h,R)){st.unbind(rt.source);try{rt.destroy(true);}catch(_){}return null;}
+    const c=L[k]={rt,source:rt.source,x:0,y:0,w,h},n=w*h*4;
+    f.copyBytes+=n;this.copyBytes+=n;this._count(n);st.stats.levels++;
+    if(this.bytes+this.targetBytes+this.otherBytes>this.budget)this._sweepSoon();
+    return c;
+  }
+  /* (a file's smaller copies go: their textures destroyed, their bytes taken off the count; answers the bytes) */
+  _unlevel(f){
+    const all=f.copies,b=f.copyBytes;
+    f.copies=null;f.copyBytes=0;
+    if(!all)return 0;
+    for(const L of all.values())for(const c of L){
+      if(!c||!c.rt)continue;
+      this.stage.unbind(c.source);
+      try{c.rt.destroy(true);}catch(_){}
+      c.rt=null;c.source=null;
+    }
+    this.copyBytes-=b;this.bytes-=b;
+    return b;
+  }
+  /* (one upload the engine makes of a module-handed picture: whole, inside the draw that names it) */
+  _handed(w,h){const S=this.stats;S.handed++;S.handedBytes+=w*h*4;}
+  /* A module gives a picture back. A display list that still names it is built again (and brings it back, from the
+     module's own canvas or image, if the module draws it after all): a batch never keeps a texture that is gone. */
+  release(img){
+    const e=this.map.get(img),parted=this.parts.has(img);if(!e&&!parted)return;
+    if(e)this._free(img,e);
+    if(parted)this._partsDrop(img);
+    if(!this.stage.lost&&this._named().by.has(img))this._rebuild();
+  }
+  /* (every way a module-handed picture's texture goes passes here: given back, swept, its Surface gone, cleared. The
+     smaller copies Effects' Levels keeps of it, where the stage has them, go with it: a copy lives only while the
+     store holds the picture.) */
+  _free(img,e){
+    this.map.delete(img);if(e.live)this.bytes-=e.w*e.h*4;
+    if(this.stage.levels)this.stage.levels.drop(img);
+    this._destroy(e.src);
+  }
+  /* (a texture is taken off the shader before it is destroyed: the last batch drawn leaves its picture bound there,
+     and the engine warns about one destroyed while bound) */
+  _destroy(src){this.stage.unbind(src);try{src.destroy();}catch(_){}}
+  clear(){
+    for(const [img,e] of [...this.map])this._free(img,e);
+    this._partsGone();
+    for(const f of [...this.files.values()])this._drop(f);
+    if(!this.stage.lost)this._rebuild();
+  }
+}
+
+/* ---- the smaller copies of the pictures a module hands a draw (plan D9 as amended) ----
+   Level k of a picture today's board holds in memory, as the browser makes it (levelOf): made the first time a draw
+   takes it, by one draw of the full picture into a texture of the level's size (Stage.copyLevel), and again when the
+   picture's pixels moved (a canvas's version; a canvas with none, every frame, as its own texture is uploaded). A
+   copy lives beside its picture's own texture and goes with it (Textures._free), and all go with the context. Their
+   bytes are counted here and said to the store (_say), whose count, peak and budget they are part of. A picture of
+   the store (Pic, PicPart, SheetHandle) takes none here: its copies are the store's (Textures.level), made by the
+   same draw.
+   THE BROWSER'S HISTORY (D9: "unless a larger copy is cached because the same picture was drawn larger earlier").
+   The browser's decode cache is one for every GPU canvas of the page, and it keeps one copy of a picture between
+   frames: the last one it made. A canvas's draws are drawn when the canvas is flushed (once a frame), in order, and
+   each takes (measured, Chromium's GPU canvas path, 12 Dec 2026, a fresh canvas and bitmap a case):
+   - the copy of its own level, if a draw of the same flush already used that copy;
+   - else the kept copy, if it is the full picture or no smaller than its own level asks;
+   - else a new copy of its own level, which is kept from then on.
+   So a picture drawn small, then larger, then small again in one flush is drawn small from its own copy the second
+   time too; from the next flush on, and on any other canvas, every small draw of it reads the larger copy. `seen` is
+   that, by picture (a canvas's: by its pixels' version, as Levels.get takes it): the level kept, and the levels each
+   layer used this frame (a layer's draws of one frame are one flush). Painter.drawImage asks it as it records each
+   draw, in the order the module made them, and writes the level read into the draw, so a layer built again later
+   draws what the browser drew then. It is the page's, as the browser's is: neither a lost context nor a fallback
+   takes it. (Integration, 12 Dec 2026: the painted screens' zones at 1x. Each zone draws its sheet of 2048 by 1185
+   at 0.43, level 1, and 1.54 pixel slivers of it into one pixel, 0.65 of its size, level 0: from the next frame on
+   the browser drew the whole zone from the full sheet, and the Surface from the half one, up to 87 levels apart.) */
+class Levels{
+  constructor(stage){
+    this.stage=stage;this.map=new Map();this.bytes=0;this.peak=0;this.seen=new WeakMap();
+    /* a lost context or a fallback takes every copy, whatever the store does with the pictures themselves: the
+       layers are built again when the context is back and take new copies then */
+    stage.onLost.add(()=>this.clear());
+    stage.onFallback.add(()=>this.clear());
+  }
+  /* the level, or null when it cannot be made now: the draw then reads the full picture and is counted */
+  get(img,src,W,H,k,frame){
+    let L=this.map.get(img);
+    if(!L){L=[];this.map.set(img,L);}
+    const w=levelSide(W,k),h=levelSide(H,k);
+    let ver=0;
+    if((typeof HTMLCanvasElement!=='undefined'&&img instanceof HTMLCanvasElement)||(typeof OffscreenCanvas!=='undefined'&&img instanceof OffscreenCanvas)){
+      const n=OFFSCREEN_VERSION.get(img);
+      ver=n===undefined?-1-frame:n;
+    }
+    let v=L[k];
+    if(v&&v.fresh&&v.ver===ver&&v.W===W&&v.H===H)return v;
+    if(!v)v=L[k]={rt:null,src:null,w:0,h:0,W:0,H:0,ver:0,fresh:false};
+    if(!v.rt){
+      v.rt=this.stage.P.RenderTexture.create({width:w,height:h,resolution:1,antialias:false});
+      v.src=v.rt.source;v.w=w;v.h=h;
+      this.bytes+=w*h*4;if(this.bytes>this.peak)this.peak=this.bytes;this._say();
+    }else if(v.w!==w||v.h!==h){
+      /* the picture changed size: the same texture at the new size, so a list built earlier names no dead texture */
+      this.bytes+=(w*h-v.w*v.h)*4;if(this.bytes>this.peak)this.peak=this.bytes;this._say();
+      v.rt.resize(w,h,1);v.w=w;v.h=h;
+    }
+    v.fresh=this.stage.copyLevel(v.rt,src,W,H,w,h);
+    if(!v.fresh)return null;
+    v.ver=ver;v.W=W;v.H=H;this.stage.stats.levels++;
+    return v;
+  }
+  _free(v){
+    if(!v.rt)return;
+    this.bytes-=v.w*v.h*4;this.stage.unbind(v.src);
+    try{v.rt.destroy(true);}catch(_){}
+    v.rt=null;v.src=null;v.fresh=false;
+    this._say();
+  }
+  /* (the store counts them: one absolute number, again whenever it changes; see MaskAtlas.say) */
+  _say(){this.stage.textures?.account?.('levels',this.bytes);}
+  /* A draw of img on layer l recorded now, whose own size asks for level k: the level the browser reads (see THE
+     BROWSER'S HISTORY above), never deeper than k. A canvas's history is its pixels' (its version; a canvas with none
+     changes every frame, as Levels.get takes it). */
+  drawn(img,k,l){
+    const f=this.stage.frame;
+    let ver=0;
+    if((typeof HTMLCanvasElement!=='undefined'&&img instanceof HTMLCanvasElement)||(typeof OffscreenCanvas!=='undefined'&&img instanceof OffscreenCanvas)){
+      const n=OFFSCREEN_VERSION.get(img);
+      ver=n===undefined?-1-f:n;
+    }
+    let h=this.seen.get(img);
+    if(!h||h.ver!==ver){h={kept:-1,ver,frame:f,used:new Map()};this.seen.set(img,h);}
+    if(h.frame!==f){h.frame=f;h.used.clear();}
+    /* (the levels layer l's flush used: a bit a level) */
+    const used=h.used.get(l)|0;
+    let got;
+    if(used&(1<<k))got=k;
+    else if(h.kept>=0&&h.kept<=k)got=h.kept;
+    else got=h.kept=k;
+    h.used.set(l,used|(1<<got));
+    return got;
+  }
+  drop(img){const L=this.map.get(img);if(!L)return;this.map.delete(img);for(const v of L)if(v)this._free(v);}
+  clear(){for(const img of [...this.map.keys()])this.drop(img);}
+  report(){let n=0;for(const L of this.map.values())for(const v of L)if(v&&v.rt)n++;return {copies:n,bytes:this.bytes,peak:this.peak};}
+}
+
+/* ---- THE LAYERS (D2, D5, D6) ----
+   A layer is one visible canvas of a module. Its display list lives in typed arrays and is turned into triangles only
+   when it changed. A layer that used only source-over in its list draws straight into the frame (source-over is
+   associative, so that equals the canvas as its own compositing group); a layer that used any other composite, or
+   whose canvas has an opacity below 1, is drawn into a render texture of what it drew and composited source-over,
+   which is what the browser does with a canvas today (D5). */
+/* A vertex: position (layer pixels), picture coordinates, colour (four premultiplied bytes), the slopes of the draw's
+   edges and of its clip's (four bytes each), the rectangle the picture may be read in, the draw's edge coordinates
+   (the fragment's distance in layer pixels from the draw's left and top edges, and the draw's width and height
+   measured across them) and the clip's. They give each fragment the share of its pixel the draw covers inside its
+   clip, so the edges of draws and of rectangle clips are antialiased as a 2D context antialiases them (Painter v1
+   contract, "edges"). */
+const VERT_FLOATS=19;
+const VERT_BYTES=VERT_FLOATS*4;
+const NO_EDGE=16384;
+const POLY_FLOATS=6;
+function vertexLayout(P,buffer){
+  return {
+    aPosition:{buffer,format:'float32x2',stride:VERT_BYTES,offset:0},
+    aUV:{buffer,format:'float32x2',stride:VERT_BYTES,offset:8},
+    aColor:{buffer,format:'unorm8x4',stride:VERT_BYTES,offset:16},
+    aSlope:{buffer,format:'unorm8x4',stride:VERT_BYTES,offset:20},
+    aClipSlope:{buffer,format:'unorm8x4',stride:VERT_BYTES,offset:24},
+    aClamp:{buffer,format:'float32x4',stride:VERT_BYTES,offset:28},
+    aEdge:{buffer,format:'float32x4',stride:VERT_BYTES,offset:44},
+    aClip:{buffer,format:'float32x4',stride:VERT_BYTES,offset:60},
+  };
+}
+/* The slopes of a draw's two pairs of edges, as the shader reads them: for each pair, the larger and the smaller of
+   the two components of the edges' unit normal (1 and 0 for an edge along an axis), in bytes. */
+const AXIS_SLOPES=(255|(255<<16))>>>0;
+function packSlopes(Ux,Uy,Vx,Vy){
+  const lv=Math.hypot(Vx,Vy),lu=Math.hypot(Ux,Uy);
+  const sx=Math.abs(Vy)/lv,sy=Math.abs(Vx)/lv,tx=Math.abs(Uy)/lu,ty=Math.abs(Ux)/lu;
+  const a0=Math.round(255*Math.max(sx,sy)),b0=Math.round(255*Math.min(sx,sy)),a1=Math.round(255*Math.max(tx,ty)),b1=Math.round(255*Math.min(tx,ty));
+  return (a0|(b0<<8)|(a1<<16)|(b1<<24))>>>0;
+}
+/* a quad with no edges of its own to soften and no clip (an isolated layer's composite, the warm-up) */
+function plainQuad(V,U,pts,colour,clamp){
+  for(let j=0;j<4;j++){
+    const q=j*VERT_FLOATS;
+    V[q]=pts[4*j];V[q+1]=pts[4*j+1];V[q+2]=pts[4*j+2];V[q+3]=pts[4*j+3];U[q+4]=colour;U[q+5]=AXIS_SLOPES;U[q+6]=AXIS_SLOPES;
+    V[q+7]=clamp[0];V[q+8]=clamp[1];V[q+9]=clamp[2];V[q+10]=clamp[3];
+    V[q+11]=NO_EDGE;V[q+12]=NO_EDGE;V[q+13]=2*NO_EDGE;V[q+14]=2*NO_EDGE;
+    V[q+15]=NO_EDGE;V[q+16]=NO_EDGE;V[q+17]=2*NO_EDGE;V[q+18]=2*NO_EDGE;
+  }
+}
+/* A HELD CANVAS IS OUT OF THE COMPOSITOR (Integration, 12 Dec 2026). A canvas the Surface holds draws nothing of its
+   own (its layer's pixels are the stage's), yet it stays in the page: the modules size, place, show and hide it by its
+   own style, and the stage reads its box and that style to place its layer (_measure). Left as it was, Chromium still
+   gave it a layer of its own, over the stage's canvas for Overlap (the lab speed thread's layer reading at 2x:
+   pk-ground and pk-fig, 1.1 Mpx each). So while it is held it carries data-hr-held, and one rule of the page's
+   (heldRule: visibility hidden, important, so it wins over the style the modules give it without changing that style)
+   takes it out of painting and so out of compositing, while its box still measures where today's does. Given back
+   (unshadow: a fallback, a kill, its board gone) it loses the mark and shows exactly as today's. */
+const HELD_ATTR='data-hr-held';
+function heldRule(doc){
+  try{
+    if(!doc||doc.getElementById('hr-held-rule'))return;
+    const st=doc.createElement('style');st.id='hr-held-rule';
+    st.textContent='canvas['+HELD_ATTR+']{visibility:hidden!important}';
+    (doc.head||doc.documentElement).appendChild(st);
+  }catch(_){}
+}
+/* THE PART OF AN ISOLATED LAYER THAT HOLDS SOMETHING (Layer.isoCells): the cell's side in layer pixels; the fewest
+   cells worth cutting and the most a grid holds (a larger target is laid whole); the most rectangles (each is one
+   draw); the pixels of blending one more draw is worth (a cut along an empty band is made where it saves more, and
+   the rectangles are used where their pixels and this much a rectangle come to less than the share below of the
+   whole target); and that share. The grid, the columns and rows that hold something and the cuts' stack are
+   scratch. */
+const ISO_CELL=64,ISO_CELLS_MIN=6,ISO_CELLS_MAX=16384,ISO_RECTS_MAX=16,ISO_RECT_PX=32768,ISO_FULL=0.85;
+/* AN ISOLATED LAYER'S TARGET, ITS SIZE (13 Dec 2026, after the over step's memory read at 3x: the effects' target, a
+   few glows and sparks spread over the board, 12 to 15 MB there, was kept for good at up to twice its box, and no
+   target was ever let go while its layer lived; it was also made again as its box grew, each time at the box's
+   own size on a grid of 64). Each side alone:
+   - grows to its box's side on the grid of 64 when the box outgrows it, as before. (On the ladder instead, the
+     sides of ISO_LADDER, multiples of 64 about 1.25 apart and never past the layer's own side on the grid, where
+     a lab asks, Stage.isoLadder: measured at 3x on the lab's iPhone profile, the effects' target was then made
+     once instead of six times in 24 renders and held 14.8 MB instead of 12.4, its layer's whole size. On a phone
+     that counts every megabyte against 80 the grid stays; the lab can price the other.)
+   - comes down to the widest box of the last ISO_SHRINK_AFTER isolations, on the grid, once every one of them was
+     two rungs of the ladder or more under it (before: at once, and only past twice the box, so a burst and its
+     quiet tail made it again and again, and a target one and a half times its box stayed).
+   And the target goes when its layer has had nothing to isolate for ISO_IDLE_RENDERS renders (an effects layer
+   between two effects, a layer whose canvas left the page), to be made again at the next. The target's size is
+   not the scene's concern: laid by its cells every pixel reads one texel at its centre. It is the edge's, by the
+   last bit, on one engine: the cloud's WebKit draws a half-covered edge one level apart in a few pixels of a
+   thousand in a target of another size (foundation's isoSize; Chromium's are the same to the byte), as it did
+   before this rule whenever a target had kept a size from an earlier box. */
+const ISO_SHRINK_AFTER=30,ISO_IDLE_RENDERS=120;
+const ISO_LADDER=(()=>{const L=[64];while(L[L.length-1]<32768)L.push(Math.ceil(L[L.length-1]*1.25/64)*64);return L;})();
+function isoRung(n){let i=0;while(i<ISO_LADDER.length-1&&ISO_LADDER[i]<n)i++;return i;}
+let ISO_GRID=new Uint8Array(1024),ISO_COLS=new Uint8Array(128),ISO_ROWS=new Uint8Array(128);
+const ISO_STACK=new Int32Array(4*(ISO_RECTS_MAX+1));
+/* THE CELLS OF AN ISOLATED LAYER THAT NEED A TARGET (13 Dec 2026, the iPhone's count at 3x in the lab's busy match: the
+   layers that composite held 19.5 MiB of targets, the effects' over the figures alone 11.3, each the box of every
+   draw of its layer, where 5.5 needed holding). A layer is isolated because one of its draws composites with what
+   the SAME layer drew before it; where nothing of the layer lies under such a draw there is nothing to isolate:
+   - 'lighter' onto nothing is source-over: the target's pixel is the draw's own, and laid over the scene it gives
+     the scene times one less the draw's alpha, plus the draw, which is the draw drawn source-over on the scene;
+   - 'destination-out' onto nothing takes nothing away;
+   - one source-over draw on the scene is that draw laid from a target, to a level of 255 (the target rounds it
+     once more).
+   A run of source-over draws laid as one is the same run drawn one by one in exact numbers only, not in a target's
+   eight bits: each draw is rounded where it lands, and a faint draw (a level of 255 or less a pixel) that adds up
+   in a clear target is lost, draw after draw, on a scene's mid tone. A haze of many faint draws drawn one by one
+   on the scene was levels darker than the same haze laid as one (13 Dec 2026, a Blizzard at 2x, the same frame
+   both ways: up to 6 levels over 41,294 pixels), and two draws to a cell still left pixels two levels apart (698
+   in sixty frames of five Trick scenes, against 2 with one). So a cell goes straight only while ONE draw has
+   reached it.
+   So the layer is cut into cells of PK_CELL pixels, counted from its own corner, and the draws are read in order
+   (Layer._pkPlan, by their boxes, a pixel of room round each as isoCells takes): a cell NEEDS a target once a
+   draw meets a cell an earlier draw reached ('destination-out' onto nothing reaches none), or once a composite
+   that is neither source-over, 'lighter' nor 'destination-out' reaches it. The
+   build then writes two lists (_pkOp, _pkRect, _pkPoly): a draw's part in a cell that needs none goes straight
+   into the pass ('lighter' as source-over, 'destination-out' not at all), cut at the cells' edges, whole where it
+   meets no cell that needs one (then the vertices are the ones a layer that never composites has); its part in a
+   cell that needs one goes, with its own composite, into the layer's target, which is now an atlas of those cells
+   alone: the cells in reading order, PK_ROW (or more) to a row, PK_CELL pixels each. A cut is along a line between
+   two pixels, so no fragment is lost or drawn twice. The pass draws the straight list, then one draw of quads
+   lays the atlas's cells where they belong (each texel read at its centre, not filtered).
+   A DRAW CUT AS THE GPU READS IT WHOLE (13 Dec 2026). A GPU puts a triangle's corners on a grid of its own before
+   it fills it (a sixteenth of a pixel on the lab's software GL) and reads a vertex's other
+   numbers as given, at the corner it moved: every triangle reads the draw's picture, coverage and clip by its own
+   moved corners, up to a thirty-second of a pixel from where the draw put them. A piece cut at a cell's edge and
+   given the draw's own numbers at the cut has other corners, so it read a turned or scaled picture otherwise: up
+   to 18 levels of 255 from the same draw whole, on a sharp edge, in the same frame (the lab's 19 Trick scenes at
+   2x, the rule on against off: 27,045 pixels of 300 million two levels or more apart). So a draw that is cut is
+   first written whole as its program reads it (_polyVerts, _rectVerts, to PK_SV), its corners are put on the
+   GPU's grid as the GPU would put them (Stage.subpixel: THE GPU'S CORNER GRID, MEASURED at the stage's start,
+   never what the context says of it; a tie to the even, gridPut), and each piece is
+   the part of one triangle of the draw inside a cell's rectangle: its vertices on the grid (so the GPU moves
+   none) and every number of a vertex read off that triangle as the GPU reads it there (_pkFan); a draw that is
+   a rectangle along the axes is cut as one, from where the GPU puts its sides (_pkQuad). On a GPU whose
+   grid is a 512th or finer the corners stay where the draw put them, and on one whose grid could not be told no
+   layer is built by its cells. A draw that lies
+   in one piece is written as it comes, and so is a rectangle whose corners are on the grid (every one but a
+   hatch's: a cut of it is exact). A draw that is not cut, and a layer not built by its cells, are untouched:
+   the GPU moves their corners as before.
+   Only for a layer laid one to one at full opacity on a stage at its full scale (Stage._packWant); any other is
+   isolated whole, as before, and so is one whose cells that need a target come to most of its box: a layer isolated
+   whole goes by its cells once they come to PK_FULL_IN of the box or less, and one built by its cells goes whole
+   only after ISO_SHRINK_AFTER builds in a row over PK_FULL_OUT (either way is right at any share, a change of way
+   makes the target again, and a small box's share swings by a cell). The atlas grows at once, with PK_GROW of
+   room, and comes down as a whole target does (ISO_SHRINK_AFTER builds two rungs under). A layer with no cell that
+   needs one holds no target at all.
+   THE UPPER DECK'S PATCH WAY: a deck layer's cells that hold something and meet a patch are made to need a target
+   (the stage hands the build the frame's patches, pkForceR), so everything a patch reads is in the atlas: the
+   strip takes those cells, the stage's pass lays the atlas round the patches (THE PATCHES LEFT OUT,
+   Stage._pkLayRound: the atlas stays whole, as a deck layer's whole target does), and no straight draw reaches a
+   patch. A deck layer that never composites then holds a target only for the cells under the page's boxes.
+   PK_CUR is what _batch answers while a layer is built this way: the batch is chosen piece by piece. */
+const PK_CELL=64,PK_CELLS_MAX=16384,PK_ROW=8,PK_ROW_MAX=64,PK_ROWS_MAX=64,PK_RUNS_MAX=1024,PK_GROW=1.25,PK_FULL_IN=0.6,PK_FULL_OUT=0.8;
+const PK_CUR=Object.freeze({pk:true});
+let PK_P=new Float64Array(7*64),PK_OA=new Int32Array(64),PK_OB=new Int32Array(64),PK_F=new Uint8Array(1024);
+class Layer{
+  constructor(surface,el,attrs){
+    this.surface=surface;this.stage=surface.stage;this.el=el;this.attrs=attrs||{};
+    /* D17: a crisp layer (numbers and marks: the level coin, the Show Time bar, Hype boxes) and every layer above it
+       stay at full density under a fallback scale; the module says so when it asks for the context */
+    this.crisp=this.attrs.crisp===true;
+    /* (A PICTURE PAINTED AGAIN BEFORE IT WAS SHOWN: this layer's lists keep the pixels a picture had when drawn) */
+    this.keeps=this.attrs.keep===true;
+    this.name=String(this.attrs.layer||el.className||'layer');
+    const w0=el.width|0,h0=el.height|0;
+    this.w=w0>=0?w0:300;this.h=h0>=0?h0:150;
+    this.ops=new Float64Array(OP_STRIDE*64);this.srcs=[];this.clips=[];this.n=0;
+    /* the vector side: what each op keeps beside its 25 numbers, the points and subpaths of the paths drawn, the
+       dashes, the few things the escape hatch needs of a draw, and the canvases it draws into */
+    this.xo=new Float64Array(XS*64);this.aux=[];
+    /* a shape's Path2D when it was given one, and the calls that built its path (xo 15, 16: where and how many) */
+    this.natives=[];this.calls=new Float64Array(1024);this.cn=0;
+    this.pts=new Float64Array(2048);this.pn=0;this.subs=new Int32Array(128);this.cls=new Uint8Array(128);this.sn=0;
+    this.dashes=new Float64Array(16);this.dn=0;this.list=0;
+    this.masks=new Map();this.hatches=[];this.whole=null;
+    /* (A PICTURE HELD BY THE PARTS DRAWN: what this layer's last build read of such pictures, Textures.part) */
+    this.parts=[];this.partsWas=[];this.partsBuild=0;
+    this.exotic=false;this.usesMask=false;this.usesGrad=false;this.maskEpoch=-1;this.gradEpoch=-1;this.cur=null;
+    /* (how many draws of the list name a picture of the store) */
+    this.files=0;
+    this.isolated=false;this.changed=true;this.built=false;this.shelfMarks=null;this.short=false;
+    /* V_EDGESUM: the layer's table of edges (four floats an edge, EDGE_W edges a row), its texture, the edges this
+       build wrote, and the first vertex of each quad that reads it (told the table's height at the build's end) */
+    this.es=null;this.esSrc=null;this.esN=0;this.esQuads=[];
+    /* (THE TABLE KEPT BETWEEN BUILDS, _esEnd: the edges the texture holds, how many numbers of them, and whether the
+       texture is one made in this build, which goes up whole when it is first drawn) */
+    this.esUp=null;this.esUpN=0;this.esNew=false;
+    this.verts=new Float32Array(VERT_FLOATS*256);this.u32=new Uint32Array(this.verts.buffer);this.vn=0;
+    this.idx=new Uint16Array(384);this.in=0;
+    this.batches=[];this.bn=0;
+    this.geom=null;this.vbuf=null;this.ibuf=null;
+    this.rt=null;this.rtDirty=true;this.iso=[0,0,0,0];
+    /* (its target's size: the render that last wanted it; a run of isolations with the box well under a side, and the
+       widest box of the run) */
+    this.rtAt=0;this.isoUnderW=0;this.isoUnderH=0;this.isoMostW=0;this.isoMostH=0;
+    /* (THE PART OF AN ISOLATED LAYER THAT HOLDS SOMETHING, isoCells: its rectangles, four numbers each, and how many;
+       isoNone: nothing in it shows, so nothing of it is laid over the scene) */
+    this.isoRects=null;this.isoN=0;this.isoNone=false;this.isoWay=false;this.isoAny=false;
+    /* (THE CELLS OF AN ISOLATED LAYER THAT NEED A TARGET. packNext: the stage asks the next build for it; packWas: it
+       asked the last one; pack: the last build went that way. packCells: the cells that need a target; packN: their
+       runs, each one quad of the lay (pkRuns: six numbers a run, its rectangle on the layer and its corner in the
+       atlas; pkBox: the box round them); packWc, packRows: the atlas in cells, packW by packH in pixels, and the
+       builds in a row that needed well under its rows with the most among them; packOver: the builds in a row whose
+       cells came to more than PK_FULL_OUT of the box. The grid: pkCols by pkRows cells,
+       pkSt a cell's bits (1 a draw reached it, 2 it needs a target, 4 a patch made it need one), pkSlot its place in
+       the atlas; pkPlanned: the last build read the grid. pkForceR, pkForceN: the frame's patches in stage pixels,
+       the stage's to give. The batches: [0, isoFrom) straight, [isoFrom, layFrom) into the atlas, [layFrom, bn)
+       the lay. pkS: the second list while a build writes both; pkKey: what _batch was asked; pkPn, pkWhole: the
+       pieces of the draw being written, or the draw whole; pkCap: the vertices the two lists may take; fx: what
+       _fix writes on a rectangle's vertices (1 a gradient's numbers, 2 an edge sum's fxA, fxB, fxC).
+       rtPack: its target is an atlas.) */
+    this.packNext=false;this.packWas=false;this.pack=false;this.packCells=0;this.packN=0;this.pkRuns=null;this.pkBox=[0,0,0,0];
+    /* (pkGen: its builds by its cells, counted; lr: the mesh its atlas is laid round the deck's patches with, kept
+       while the build, its place and the patches are the same: Stage._pkLayMesh) */
+    this.pkGen=0;this.lr=null;
+    this.packWc=0;this.packRows=0;this.packW=0;this.packH=0;this.packUnder=0;this.packMost=0;this.packOver=0;this.pkCov=0;this.coverIso=0;this.coverLay=0;
+    this.pkCols=0;this.pkRows=0;this.pkSt=null;this.pkSlot=null;this.pkPlanned=false;this.pkForceR=null;this.pkForceN=0;
+    this.isoFrom=0;this.layFrom=0;
+    this.pkS={idx:new Uint16Array(384),in:0,batches:[],bn:0,cur:null};
+    this.pkKey={variant:0,src:null,comp:0,smooth:0,i:0};this.pkPn=0;this.pkWhole=false;this.pkCap=65535;
+    this.fx=0;this.fxA=0;this.fxB=0;this.fxC=0;
+    this.rtPack=false;
+    this.css={left:'',top:'',width:'',height:'',visibility:'',display:'',opacity:'',zIndex:'',transform:''};
+    /* (one: drawn one to one, a layer pixel a device pixel, on the stage's grid) */
+    this.place={x:0,y:0,sx:1,sy:1,visible:true,opacity:1,z:0,one:false,dx:0,dy:0};
+    this.order=0;
+    this.painter=new Painter(this);
+    this._shadow();
+  }
+  /* The element's own width, height and getContext answer the layer from now on (D3), and it is out of the compositor
+     while it is held (HELD_ATTR). */
+  _shadow(){
+    const L=this,el=this.el;
+    Object.defineProperty(el,'width',{configurable:true,get(){return L.w;},set(v){L.resize(v,L.h);}});
+    Object.defineProperty(el,'height',{configurable:true,get(){return L.h;},set(v){L.resize(L.w,v);}});
+    el.getContext=function(type){return type==='2d'?L.painter:null;};
+    el.__hrLayer=L;
+    heldRule(el.ownerDocument);try{el.setAttribute(HELD_ATTR,'');}catch(_){}
+  }
+  /* The element is given back its own width, height and getContext, at the size the layer last had: a canvas the board
+     gave back at 0 x 0 stays 0 x 0 (the shadow took those sets, so the element's own size was never set and would
+     otherwise read the default 300 x 150; Tests, 11 Dec). Setting a size makes no pixels where no context was made. It
+     loses the held mark, so it paints as today's canvas again. */
+  unshadow(){
+    const el=this.el,w=this.w,h=this.h;
+    try{delete el.width;delete el.height;delete el.getContext;delete el.__hrLayer;}catch(_){}
+    try{el.removeAttribute(HELD_ATTR);}catch(_){}
+    try{el.width=w;el.height=h;}catch(_){}
+  }
+  resize(w,h){
+    const nw=Math.floor(Number(w)),nh=Math.floor(Number(h));
+    this.w=Number.isFinite(nw)&&nw>=0?nw:300;this.h=Number.isFinite(nh)&&nh>=0?nh:150;
+    /* a canvas that is given a size, even its own, is cleared and its state reset */
+    this.painter._st=newState();this.painter._stack.length=0;
+    this.clearAll();
+    this.stage.placementChanged();
+  }
+  clearAll(){
+    for(let i=0;i<this.n;i++){this.srcs[i]=null;this.clips[i]=null;this.aux[i]=null;this.natives[i]=null;}
+    this.n=0;this.pn=0;this.sn=0;this.dn=0;this.cn=0;this.list++;
+    this.isolated=false;this.exotic=false;this.files=0;this.changed=true;this.stage.invalidate();
+  }
+  /* room for one more op: its number */
+  _op(){
+    if((this.n+1)*OP_STRIDE>this.ops.length){const o=new Float64Array(this.ops.length*2);o.set(this.ops);this.ops=o;}
+    if((this.n+1)*XS>this.xo.length)this.xo=growF64(this.xo,(this.n+1)*XS);
+    const X=this.xo,j=this.n*XS;
+    for(let q=0;q<XS;q++)X[j+q]=0;
+    return this.n;
+  }
+  /* what every op keeps of the state, its bounds (x0..y1, before the clip and the layer cut them) and the composite's
+     consequences; false when nothing of it can show */
+  _keep(i,kind,paint,st,colour,x0,y0,x1,y1,whole){
+    const o=this.ops,k=i*OP_STRIDE,comp=COMPOSITES[st.op],c=st.clip;
+    o[k]=kind;o[k+1]=i;o[k+16]=st.alpha;o[k+17]=colour;o[k+18]=comp;
+    o[k+19]=(st.smooth?1:0)|(QUALITY[st.quality]<<1);
+    this.srcs[i]=paint;this.clips[i]=c;this.aux[i]=null;this.natives[i]=null;
+    o[k+20]=c?i:-1;
+    if(c){const g=c.mask?0:1;x0=Math.max(x0,c.x0-g);y0=Math.max(y0,c.y0-g);x1=Math.min(x1,c.x1+g);y1=Math.min(y1,c.y1+g);}
+    x0=Math.max(x0,0);y0=Math.max(y0,0);x1=Math.min(x1,this.w);y1=Math.min(y1,this.h);
+    if(whole){x0=Math.floor(x0);y0=Math.floor(y0);x1=Math.ceil(x1);y1=Math.ceil(y1);}
+    o[k+21]=x0;o[k+22]=y0;o[k+23]=x1;o[k+24]=y1;
+    let lost=0;
+    if(comp>=BLENDED){if(!this.exotic)lost=this.files;this.exotic=true;}
+    else{
+      if(!(x1>x0&&y1>y0))return false;
+      if(comp!==0)this.isolated=true;
+    }
+    this.n=i+1;this.changed=true;this.stage.invalidate();
+    /* the store pictures already in the list, now that the browser's own context draws it whole: they do not show,
+       counted here, once each (the build passes them by) */
+    for(let q=0;q<lost;q++)this.painter._unsup('replay(file picture)');
+    return true;
+  }
+  /* How far past its own outline a draw under a shadow or a filter can paint: the shadow's blur and offsets, and for
+     a filter the whole layer (a filter says nothing of its reach, and the clip still bounds it). */
+  _reach(st){
+    if(st.filter&&st.filter!=='none')return 1e9;
+    return 2*st.shadowBlur+Math.abs(st.shadowOffsetX)+Math.abs(st.shadowOffsetY)+1;
+  }
+  /* what the escape hatch needs of the state for a draw under a shadow or a filter */
+  _look(st){return {blur:st.shadowBlur,color:st.shadowColor,ox:st.shadowOffsetX,oy:st.shadowOffsetY,filter:st.filter,
+    path:null,text:null,x:0,y:0,maxWidth:undefined,font:'',align:'',baseline:'',direction:''};}
+  /* a picture or a rectangle (how: 0 a colour or a picture, 1 a gradient the scene draws, 2 a paint only the escape
+     hatch draws) */
+  push(kind,img,a,b,c,d,e,f,dx,dy,dw,dh,sx,sy,sw,sh,st,colour,poly,how){
+    /* (A PICTURE PAINTED AGAIN BEFORE IT WAS SHOWN: a Surface canvas remembers the keeping list that draws it) */
+    if(this.keeps&&kind===K_IMAGE&&img&&img.__hrDrawn!==undefined)noteDrawn(img,this);
+    const i=this._op(),o=this.ops,k=i*OP_STRIDE,X=this.xo,j=i*XS;
+    o[k+2]=a;o[k+3]=b;o[k+4]=c;o[k+5]=d;o[k+6]=e;o[k+7]=f;
+    o[k+8]=dx;o[k+9]=dy;o[k+10]=dw;o[k+11]=dh;o[k+12]=sx;o[k+13]=sy;o[k+14]=sw;o[k+15]=sh;
+    const hatch=how===2||(st!==CLEAR_ST&&this.painter._hatched());
+    X[j+13]=hatch?1:0;X[j+14]=how===1?1:0;
+    /* bounds: the quad's, with the pixel of edge coverage on every side (antialiased edges, of the draw and of an
+       axis-aligned clip) */
+    let x0,y0,x1,y1;
+    if(poly){x0=Math.min(poly[0],poly[2],poly[4],poly[6]);x1=Math.max(poly[0],poly[2],poly[4],poly[6]);y0=Math.min(poly[1],poly[3],poly[5],poly[7]);y1=Math.max(poly[1],poly[3],poly[5],poly[7]);}
+    else{
+      const X0=a*dx+c*dy+e,Y0=b*dx+d*dy+f,X1=a*(dx+dw)+c*dy+e,Y1=b*(dx+dw)+d*dy+f,X2=a*(dx+dw)+c*(dy+dh)+e,Y2=b*(dx+dw)+d*(dy+dh)+f,X3=a*dx+c*(dy+dh)+e,Y3=b*dx+d*(dy+dh)+f;
+      x0=Math.min(X0,X1,X2,X3);x1=Math.max(X0,X1,X2,X3);y0=Math.min(Y0,Y1,Y2,Y3);y1=Math.max(Y0,Y1,Y2,Y3);
+    }
+    let g=1;
+    if(hatch&&st!==CLEAR_ST)g+=this._reach(st);
+    if(this._keep(i,kind,img,st,colour,x0-g,y0-g,x1+g,y1+g,hatch)){
+      if(hatch)this.aux[i]=this._look(st);
+      if(kind===K_IMAGE&&isFilePicture(img))this.files++;
+    }
+  }
+  /* a path filled (mode 0) or stroked (mode 1); path null: a Path2D nobody saw being built (native), which only the
+     escape hatch can draw */
+  pushShape(painter,path,mode,rule,native,calls){
+    const st=painter._st;
+    if(!painter._drawable())return;
+    if(path&&path.np<2)return;
+    const C=mode===1?st.strokeC:st.fillC,G=mode===1?st.strokeG:st.fillG,paint=mode===1?st.stroke:st.fill;
+    let how=0,colour;
+    if(C)colour=packPremultiplied(C,st.alpha);
+    else{const kind=G?gradientKind(G):0;if(kind<0)return;how=kind===1?1:2;colour=packAlpha(st.alpha);}
+    const shadowed=painter._hatched(),hatch=how===2||!path||shadowed;
+    const i=this._op(),o=this.ops,k=i*OP_STRIDE,X=this.xo,j=i*XS;
+    o[k+2]=st.a;o[k+3]=st.b;o[k+4]=st.c;o[k+5]=st.d;o[k+6]=st.e;o[k+7]=st.f;
+    for(let q=8;q<16;q++)o[k+q]=0;
+    let x0=0,y0=0,x1=this.w,y1=this.h;
+    if(path){
+      /* its points, once for a fill and a stroke of the same path */
+      if(!(path.snapL===this&&path.snapList===this.list&&path.snapGen===path.gen&&path.snapNp===path.np)){
+        const np=path.np,ns=path.ns;
+        if(2*(this.pn+np)>this.pts.length)this.pts=growF64(this.pts,2*(this.pn+np));
+        if(this.sn+ns>this.subs.length){this.subs=growI32(this.subs,this.sn+ns);this.cls=growU8(this.cls,this.sn+ns);}
+        this.pts.set(path.pts.subarray(0,2*np),2*this.pn);
+        this.subs.set(path.sub.subarray(0,ns),this.sn);this.cls.set(path.cl.subarray(0,ns),this.sn);
+        path.snapL=this;path.snapList=this.list;path.snapGen=path.gen;path.snapNp=np;path.snapAt=this.pn;path.snapSub=this.sn;
+        this.pn+=np;this.sn+=ns;
+      }
+      X[j]=path.snapAt;X[j+1]=path.np;X[j+2]=path.snapSub;X[j+3]=path.ns;
+      x0=path.x0;y0=path.y0;x1=path.x1;y1=path.y1;
+    }
+    X[j+4]=rule;X[j+5]=mode;X[j+13]=hatch?1:0;X[j+14]=how===1?1:0;
+    let g=0;
+    if(mode===1){
+      const cap=CAPS[st.lineCap],join=JOINS[st.lineJoin],dash=st.dash,dl=dash.length;
+      X[j+6]=st.lineWidth;X[j+7]=cap;X[j+8]=join;X[j+9]=st.miterLimit;X[j+10]=this.dn;X[j+11]=dl;X[j+12]=st.dashOffset;
+      if(dl){if(this.dn+dl>this.dashes.length)this.dashes=growF64(this.dashes,this.dn+dl);for(let q=0;q<dl;q++)this.dashes[this.dn+q]=dash[q];this.dn+=dl;}
+      /* how far the pen can reach past the path: half its width, further at a miter or a square cap */
+      g=st.lineWidth/2*maxScale(st.a,st.b,st.c,st.d)*Math.max(1,join===JOIN_MITER?st.miterLimit:1,cap===CAP_SQUARE?1.4143:1);
+    }
+    if(shadowed)g+=this._reach(st);
+    if(!this._keep(i,K_SHAPE,paint,st,colour,x0-g,y0-g,x1+g,y1+g,true))return;
+    if(native)this.natives[i]=native;
+    else if(calls&&calls.n>0){
+      /* its calls, once for a fill and a stroke of the same path */
+      if(!(calls.snapL===this&&calls.snapList===this.list&&calls.snapN===calls.n)){
+        if(this.cn+calls.n>this.calls.length)this.calls=growF64(this.calls,this.cn+calls.n);
+        this.calls.set(calls.v.subarray(0,calls.n),this.cn);
+        calls.snapL=this;calls.snapList=this.list;calls.snapN=calls.n;calls.snapAt=this.cn;
+        this.cn+=calls.n;
+      }
+      X[j+15]=calls.snapAt;X[j+16]=calls.n;X[j+17]=calls.rect===true?1:0;
+    }
+    if(shadowed)this.aux[i]=this._look(st);
+  }
+  pushText(painter,text,x,y,maxWidth,stroke){
+    const st=painter._st;
+    if(!painter._drawable()||!text)return;
+    const i=this._op(),o=this.ops,k=i*OP_STRIDE,X=this.xo,j=i*XS;
+    o[k+2]=st.a;o[k+3]=st.b;o[k+4]=st.c;o[k+5]=st.d;o[k+6]=st.e;o[k+7]=st.f;
+    for(let q=8;q<16;q++)o[k+q]=0;
+    X[j+5]=stroke?1:0;X[j+13]=1;
+    if(stroke){X[j+6]=st.lineWidth;X[j+7]=CAPS[st.lineCap];X[j+8]=JOINS[st.lineJoin];X[j+9]=st.miterLimit;}
+    /* where the text can reach: what the browser measures, the pen and the shadow added, with room to spare */
+    const m=painter.measureText(text);
+    let g=4+(stroke?st.lineWidth*Math.max(1,st.miterLimit)/2:0);
+    const L=x-m.actualBoundingBoxLeft-g,R=x+m.actualBoundingBoxRight+g,T=y-m.actualBoundingBoxAscent-g,B=y+m.actualBoundingBoxDescent+g;
+    const X0=st.a*L+st.c*T+st.e,Y0=st.b*L+st.d*T+st.f,X1=st.a*R+st.c*T+st.e,Y1=st.b*R+st.d*T+st.f;
+    const X2=st.a*R+st.c*B+st.e,Y2=st.b*R+st.d*B+st.f,X3=st.a*L+st.c*B+st.e,Y3=st.b*L+st.d*B+st.f;
+    g=painter._hatched()?this._reach(st):0;
+    if(!this._keep(i,K_TEXT,stroke?st.stroke:st.fill,st,packAlpha(st.alpha),Math.min(X0,X1,X2,X3)-g,Math.min(Y0,Y1,Y2,Y3)-g,
+      Math.max(X0,X1,X2,X3)+g,Math.max(Y0,Y1,Y2,Y3)+g,true))return;
+    const aux=this.aux[i]=this._look(st);
+    aux.text=text;aux.x=x;aux.y=y;aux.maxWidth=maxWidth;aux.font=st.font;aux.align=st.textAlign;aux.baseline=st.textBaseline;aux.direction=st.direction;
+  }
+  bounds(i,out){
+    const o=this.ops,k=i*OP_STRIDE,r=out||[0,0,0,0];
+    r[0]=o[k+21];r[1]=o[k+22];r[2]=o[k+23];r[3]=o[k+24];return r;
+  }
+  /* Replays draws from..to-1 into a real 2D context, through m (layer pixels to the context's own; identity when
+     omitted). The draws come out as the module made them: same transform, same picture rectangles, same paint, alpha,
+     composite and smoothing, inside the same clip; a path as the points it was flattened to. */
+  replay(ctx,from=0,to=this.n,m=null,quiet=false){
+    const M=m||IDENTITY;
+    for(let i=Math.max(0,from);i<Math.min(to,this.n);i++)this._replayOp(ctx,i,M,false,quiet);
+  }
+  _replayClip(ctx,clip,M){
+    if(!clip)return;
+    const m=clip.mask;
+    if(m)this._replayClip(ctx,m.parent,M);
+    ctx.setTransform(M.a,M.b,M.c,M.d,M.e,M.f);
+    ctx.beginPath();
+    if(m){
+      for(let s=0;s<m.ns;s++){
+        const first=m.sub[s],end=s+1<m.ns?m.sub[s+1]:m.np;
+        ctx.moveTo(m.pts[2*first],m.pts[2*first+1]);
+        for(let q=first+1;q<end;q++)ctx.lineTo(m.pts[2*q],m.pts[2*q+1]);
+        ctx.closePath();
+      }
+      ctx.clip(m.rule===RULE_EVENODD?'evenodd':'nonzero');
+      return;
+    }
+    ctx.moveTo(clip.poly[0],clip.poly[1]);
+    for(let q=1;q<clip.n;q++)ctx.lineTo(clip.poly[2*q],clip.poly[2*q+1]);
+    ctx.closePath();ctx.clip();
+  }
+  /* flat: as the escape hatch draws one op into a canvas of its own (source-over; the scene composites it). quiet: the
+     build's own replay (an exotic layer, the escape hatch), whose store pictures were refused or counted when drawn */
+  _replayOp(ctx,i,M,flat,quiet){
+    const o=this.ops,k=i*OP_STRIDE,X=this.xo,j=i*XS,kind=o[k],paint=this.srcs[i],aux=this.aux[i];
+    /* a file picture of the store has no copy on the page a 2D context could draw (it is in graphics memory only):
+       layer.replay, the escape hatch and an exotic layer all pass here */
+    if(kind===K_IMAGE&&isFilePicture(paint)){if(!quiet)this.painter._unsup('replay(file picture)');return;}
+    ctx.save();
+    this._replayClip(ctx,this.clips[i],M);
+    const a=o[k+2],b=o[k+3],c=o[k+4],d=o[k+5],e=o[k+6],f=o[k+7];
+    ctx.setTransform(M.a*a+M.c*b,M.b*a+M.d*b,M.a*c+M.c*d,M.b*c+M.d*d,M.a*e+M.c*f+M.e,M.b*e+M.d*f+M.f);
+    ctx.globalAlpha=o[k+16];
+    ctx.globalCompositeOperation=flat?'source-over':COMPOSITE_NAMES[o[k+18]];
+    ctx.imageSmoothingEnabled=(o[k+19]&1)===1;ctx.imageSmoothingQuality=QUALITY_NAMES[(o[k+19]>>1)&3];
+    if(aux){ctx.shadowBlur=aux.blur;ctx.shadowColor=aux.color;ctx.shadowOffsetX=aux.ox;ctx.shadowOffsetY=aux.oy;if(aux.filter&&aux.filter!=='none')ctx.filter=aux.filter;}
+    if(kind===K_IMAGE)ctx.drawImage(paint,o[k+12],o[k+13],o[k+14],o[k+15],o[k+8],o[k+9],o[k+10],o[k+11]);
+    else if(kind===K_FILL){ctx.fillStyle=paint;ctx.fillRect(o[k+8],o[k+9],o[k+10],o[k+11]);}
+    else{
+      const stroke=X[j+5]===1;
+      if(stroke){
+        ctx.strokeStyle=paint;ctx.lineWidth=X[j+6];ctx.lineCap=CAP_NAMES[X[j+7]];ctx.lineJoin=JOIN_NAMES[X[j+8]];ctx.miterLimit=X[j+9];
+        ctx.setLineDash(Array.from(this.dashes.subarray(X[j+10],X[j+10]+X[j+11])));ctx.lineDashOffset=X[j+12];
+      }else ctx.fillStyle=paint;
+      const rule=X[j+4]===RULE_EVENODD?'evenodd':'nonzero';
+      if(kind===K_TEXT){
+        ctx.font=aux.font;ctx.textAlign=aux.align;ctx.textBaseline=aux.baseline;ctx.direction=aux.direction;
+        if(aux.maxWidth===undefined){if(stroke)ctx.strokeText(aux.text,aux.x,aux.y);else ctx.fillText(aux.text,aux.x,aux.y);}
+        else if(stroke)ctx.strokeText(aux.text,aux.x,aux.y,aux.maxWidth);else ctx.fillText(aux.text,aux.x,aux.y,aux.maxWidth);
+      }else if(this.natives[i]){if(stroke)ctx.stroke(this.natives[i]);else ctx.fill(this.natives[i],rule);}
+      else if(X[j+17]===1){const v=this.calls,at=X[j+15];ctx.strokeRect(v[at+8],v[at+9],v[at+10],v[at+11]);}
+      else if(X[j+16]>0){
+        /* the calls that built the path, as they were made; then the draw under its own transform, where its pen
+           and its gradient are */
+        replayCalls(ctx,this.calls,X[j+15],X[j+16],M,M.a*a+M.c*b,M.b*a+M.d*b,M.a*c+M.c*d,M.b*c+M.d*d,M.a*e+M.c*f+M.e,M.b*e+M.d*f+M.f);
+        if(stroke)ctx.stroke();else ctx.fill(rule);
+      }else{
+        /* the path's points back in the units of the draw, where its pen and its gradient are */
+        const det=a*d-b*c;
+        if(Math.abs(det)>1e-12){
+          const ia=d/det,ib=-b/det,ic=-c/det,id=a/det,P=this.pts,S=this.subs,base=X[j],np=X[j+1],s0=X[j+2],ns=X[j+3];
+          ctx.beginPath();
+          for(let s=0;s<ns;s++){
+            const first=S[s0+s],end=s+1<ns?S[s0+s+1]:np;
+            for(let q=first;q<end;q++){
+              const LX=P[2*(base+q)]-e,LY=P[2*(base+q)+1]-f,ux=ia*LX+ic*LY,uy=ib*LX+id*LY;
+              if(q===first)ctx.moveTo(ux,uy);else ctx.lineTo(ux,uy);
+            }
+            if(this.cls[s0+s]===1)ctx.closePath();
+          }
+          if(stroke)ctx.stroke();else ctx.fill(rule);
+        }
+      }
+    }
+    ctx.restore();
+  }
+  /* The escape hatch (D4): draw i made by the browser's own 2D context into a canvas of its bounds, which the scene
+     draws as a picture. A canvas a slot of the layer, kept from frame to frame. The canvas starts on a multiple of
+     HATCH_GRID layer pixels: the browser's own edge of a circle moves by up to 10 levels when the drawing is moved
+     by 3 or 13 whole pixels and not at all when it is moved by 16 (Chromium 158, GPU canvas path), so only a canvas
+     that keeps the layer's grid gives the layer's own pixels. */
+  _hatch(slot,i){
+    const o=this.ops,k=i*OP_STRIDE,x0=Math.floor(o[k+21]/HATCH_GRID)*HATCH_GRID,y0=Math.floor(o[k+22]/HATCH_GRID)*HATCH_GRID,w=o[k+23]-x0,h=o[k+24]-y0;
+    if(!(w>0&&h>0))return null;
+    let c=this.hatches[slot];
+    if(!c)c=this.hatches[slot]=versionedCanvas(Math.ceil(w/32)*32,Math.ceil(h/32)*32);
+    else if(c.width<w||c.height<h){const nw=Math.max(c.width,Math.ceil(w/32)*32),nh=Math.max(c.height,Math.ceil(h/32)*32);c.width=nw;c.height=nh;}
+    const ctx=c.getContext('2d');
+    ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,c.width,c.height);
+    HATCH_M.e=-x0;HATCH_M.f=-y0;
+    this._replayOp(ctx,i,HATCH_M,true,true);
+    this.stage.stats.hatched++;
+    return c;
+  }
+  /* A batch that takes n more vertices: the one the last draw used when it has the same program, texture, composite
+     and smoothing, a new one otherwise; null when the layer is full. */
+  _batch(variant,src,comp,smooth,n,i){
+    if(this.pack===true){
+      /* (THE CELLS OF AN ISOLATED LAYER THAT NEED A TARGET: the draw is kept, and each of its pieces takes its batch
+         in its own list, _pkRect and _pkPoly) */
+      if(this.full||this.vn+n>this.pkCap)return this._fullAt(i);
+      const K=this.pkKey;K.variant=variant;K.src=src;K.comp=comp;K.smooth=smooth;K.i=i;
+      return PK_CUR;
+    }
+    return this._batch1(variant,src,comp,smooth,n,i);
+  }
+  /* a layer holds 65,535 vertices (16-bit indices): the draws past them are dropped, and counted, until the list
+     is cleared */
+  _fullAt(i){
+    if(!this.full){this.full=true;const st=this.stage,dropped=this.n-i;st.stats.skipped+=dropped;st.skippedBy['layer(vertices)']=(st.skippedBy['layer(vertices)']||0)+dropped;}
+    return null;
+  }
+  _batch1(variant,src,comp,smooth,n,i){
+    if(this.vn+n>65535)return this._fullAt(i);
+    let cur=this.cur;
+    if(!cur||cur.src!==src||cur.comp!==comp||cur.smooth!==smooth||cur.variant!==variant){
+      cur=this.batches[this.bn]||(this.batches[this.bn]={src:null,comp:0,smooth:1,variant:0,start:0,count:0});
+      cur.src=src;cur.comp=comp;cur.smooth=smooth;cur.variant=variant;cur.start=this.in;cur.count=0;this.bn++;this.cur=cur;
+    }
+    this._room(n);
+    return cur;
+  }
+  /* A rectangle of whole layer pixels read one to one from a picture or from the atlas: (u0, v0) at its corner, ku and
+     kv a pixel. Its clip's strips when it has a rectangle clip. The number of its first vertex. */
+  _rect(cur,X0,Y0,w,h,u0,v0,ku,kv,colour,clip){
+    if(cur===PK_CUR)return this._pkRect(X0,Y0,w,h,u0,v0,ku,kv,colour,clip);
+    return this._rect1(cur,X0,Y0,w,h,u0,v0,ku,kv,colour,clip);
+  }
+  _rect1(cur,X0,Y0,w,h,u0,v0,ku,kv,colour,clip){
+    const base=this.vn;
+    this._rectVerts(this.verts,this.u32,base,X0,Y0,w,h,u0,v0,ku,kv,colour,clip);
+    const I=this.idx;
+    I[this.in++]=base;I[this.in++]=base+1;I[this.in++]=base+2;I[this.in++]=base;I[this.in++]=base+2;I[this.in++]=base+3;
+    this.vn+=4;cur.count+=6;
+    return base;
+  }
+  /* (a rectangle's four vertices as its program reads them, into V from vertex `base` on: the list's, or a list of
+     its own for a draw that _pkFan cuts) */
+  _rectVerts(V,U,base,X0,Y0,w,h,u0,v0,ku,kv,colour,clip){
+    const cf=clip&&!clip.mask?clip.frame:null,cs=cf?cf.slopes:AXIS_SLOPES;
+    for(let q=0;q<4;q++){
+      const p=(base+q)*VERT_FLOATS,x=X0+((q===1||q===2)?w:0),y=Y0+(q>=2?h:0);
+      V[p]=x;V[p+1]=y;V[p+2]=u0+(x-X0)*ku;V[p+3]=v0+(y-Y0)*kv;U[p+4]=colour;U[p+5]=AXIS_SLOPES;U[p+6]=cs;
+      V[p+7]=0;V[p+8]=0;V[p+9]=1;V[p+10]=1;
+      V[p+11]=NO_EDGE;V[p+12]=NO_EDGE;V[p+13]=2*NO_EDGE;V[p+14]=2*NO_EDGE;
+      if(cf){const rx=x-cf.ox,ry=y-cf.oy;V[p+15]=rx*cf.nsx+ry*cf.nsy;V[p+16]=rx*cf.ntx+ry*cf.nty;V[p+17]=cf.w;V[p+18]=cf.h;}
+      else{V[p+15]=NO_EDGE;V[p+16]=NO_EDGE;V[p+17]=2*NO_EDGE;V[p+18]=2*NO_EDGE;}
+    }
+  }
+  /* The display list as triangles: one batch per run of draws with the same program, texture, composite and
+     smoothing. */
+  build(frame){
+    const stage=this.stage,T=stage.textures,M=stage.masks,G=stage.grads,P=stage.P,o=this.ops,X=this.xo;
+    T.begin(this.surface);
+    T.partsBegin(this);
+    const byParts=stage.byPartsOk!==false;
+    this.vn=0;this.in=0;this.bn=0;this.cur=null;this.full=false;
+    this.usesMask=false;this.usesGrad=false;this.maskEpoch=M.epoch;this.gradEpoch=G.epoch;
+    this.esN=0;this.esQuads.length=0;const esOn=edgeSumOn(stage),noClip=NOCLIP_FORCE==='';
+    /* the atlas's shelves this build draws from (one bit each), so a full atlas frees only others; and whether a
+       cell of it found no room (it builds again once room is made) */
+    let MK=this.shelfMarks;
+    if(!MK||MK.length!==M.markWords)MK=this.shelfMarks=new Uint32Array(M.markWords);else MK.fill(0);
+    const RW=M.rows,miss0=M.misses;
+    const quad=Q,bleeds=sourceBleeds();
+    /* the draw is grown so the frame's edge pixels exist: one layer pixel, or more where the stage's backing store is
+       scaled down (D17) and a frame pixel spans more than one layer pixel */
+    const grow1=1/Math.min(1,this.stage.scale||1);
+    let slot=0,cover=0;
+    /* THE CELLS OF AN ISOLATED LAYER THAT NEED A TARGET: asked by the stage, and worth it for this list (_pkPlan) */
+    {const S=this.pkS;S.in=0;S.bn=0;S.cur=null;this.fx=0;this.pkWhole=false;this.pkPn=0;this.pkPlanned=false;this.pkCov=0;}
+    const pk=this.packNext===true&&!this.exotic&&this.n>0&&this._pkPlan();
+    this.packWas=this.packNext===true;this.pack=pk;
+    if(pk)this.pkCap=65535-4*this.packN;
+    else{this.packCells=0;this.packN=0;this.isoFrom=0;this.layFrom=0;}
+    if(this.exotic&&this.n>0&&this.w>0&&this.h>0){
+      /* a composite no blend state draws: the whole list by the browser's own context, as today's board draws it */
+      let c=this.whole;
+      if(!c)c=this.whole=versionedCanvas(this.w,this.h);
+      else if(c.width!==this.w||c.height!==this.h){c.width=this.w;c.height=this.h;}
+      const ctx=c.getContext('2d');
+      ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,c.width,c.height);
+      this.replay(ctx,0,this.n,null,true);
+      stage.stats.exotic++;
+      const src=T.get(c,frame),cur=src?this._batch(V_PLAIN,src,0,1,4,0):null;
+      if(cur)this._rect(cur,0,0,this.w,this.h,0,0,1/this.w,1/this.h,packAlpha(1),null);
+      this._esEnd();
+      this._upload(P);
+      this.cover=cur?this.w*this.h:0;this.coverIso=0;this.coverLay=0;
+      this.short=false;this.changed=false;this.built=true;this.rtDirty=true;
+      T.partsEnd(this);
+      return;
+    }
+    for(let i=0;i<this.n;i++){
+      const k=i*OP_STRIDE,j=i*XS,kind=o[k],comp=o[k+18];
+      const bx0=o[k+21],by0=o[k+22],bx1=o[k+23],by1=o[k+24];
+      if(bx1<=bx0||by1<=by0)continue;
+      /* (THE CELLS ... THAT NEED A TARGET: the draw's pieces; none where it only takes away from cells that hold
+         nothing) */
+      if(pk&&this._pkOp(bx0,by0,bx1,by1,comp,o[k+17])===0)continue;
+      if(X[j+13]===1){
+        const c=this._hatch(slot++,i),src=c?T.get(c,frame):null,cur=src?this._batch(V_PLAIN,src,comp,1,4,i):null;
+        if(cur){this._rect(cur,bx0,by0,bx1-bx0,by1-by0,(bx0-Math.floor(bx0/HATCH_GRID)*HATCH_GRID)/c.width,(by0-Math.floor(by0/HATCH_GRID)*HATCH_GRID)/c.height,1/c.width,1/c.height,packAlpha(1),null);cover+=(bx1-bx0)*(by1-by0);}
+        continue;
+      }
+      const clip=this.clips[i];
+      if(kind===K_SHAPE){
+        if(esOn&&this._edgeSum(i,clip))continue;
+        const cell=M.shape(this,i);
+        this.usesMask=true;
+        if(cell<0)continue;
+        const grad=X[j+14]===1?GRADS.get(this.srcs[i]):null;
+        if(grad){
+          const row=G.row(grad);
+          this.usesGrad=true;
+          if(row<0||!gradSetup(grad,row,o[k+2],o[k+3],o[k+4],o[k+5],o[k+6],o[k+7]))continue;
+        }
+        /* one rectangle for each part of its figure: the part's own bytes, or its one value on the ramp */
+        const p0=M.figs[2*cell]*PART_INTS,p1=p0+M.figs[2*cell+1]*PART_INTS;
+        if(p1===p0)continue;
+        const cur=this._batch(grad?V_GRAD:V_SOLID,M.src,comp,1,4*(p1-p0)/PART_INTS,i);
+        if(!cur)break;
+        const PT=M.parts,colour=o[k+17]>>>0,rc=clipIsCell(clip)?null:clip,iw=1/M.w,ih=1/M.h;
+        /* (a rectangle written in pieces takes the gradient's numbers piece by piece, _fix, and answers -1) */
+        this.fx=grad?1:0;
+        for(let q=p0;q<p1;q+=PART_INTS){
+          const pv=PT[q+6];
+          if(pv<0){const sh=RW[PT[q+5]];MK[sh>>5]|=1<<(sh&31);}
+          const base=pv<0?this._rect(cur,bx0+PT[q],by0+PT[q+1],PT[q+2],PT[q+3],PT[q+4]*iw,PT[q+5]*ih,iw,ih,colour,rc)
+            :this._rect(cur,bx0+PT[q],by0+PT[q+1],PT[q+2],PT[q+3],(M.rx+pv+0.5)*iw,(M.ry+0.5)*ih,0,0,colour,rc);
+          if(grad&&base>=0){const V=this.verts;for(let v=0;v<4;v++){const p=(base+v)*VERT_FLOATS;gradVertex(V,p+7,V[p],V[p+1]);}}
+        }
+        this.fx=0;
+        continue;
+      }
+      let src,W=1,H=1,rx=0,ry=0,rw=1,rh=1,variant=V_PLAIN,cell=-1,grad=null,part=null;
+      if(kind===K_IMAGE){
+        const im=this.srcs[i],parted=BY_PARTS.has(im);
+        /* (A PICTURE HELD BY THE PARTS DRAWN, Textures.part: the part this draw reads; the whole picture where a part
+           cannot hold what it reads, and this build is then one that keeps the whole) */
+        if(parted&&byParts){
+          part=T.part(im,o,k,this,bleeds,grow1);
+          if(part===PART_SKIP)continue;
+        }
+        src=part?part.src:T.get(im,frame);
+        if(!src)continue;
+        if(parted&&!part&&BY_PARTS.has(im))T.wholeBy(im,this);
+        W=src.pixelWidth||src.width;H=src.pixelHeight||src.height;
+        /* the picture's own rectangle inside that texture (the whole of it, or a picture of a sheet or a page:
+           handle.picture(i)); the draw's source rectangle is counted from its corner. Its smaller copies are the
+           store's to make (Textures.level) */
+        const R=T.rect;rx=R.x;ry=R.y;rw=R.w;rh=R.h;
+      }else src=stage.white;
+      const masked=!!clip&&clip.mask!==undefined;
+      if(masked){
+        cell=M.clip(this,clip);
+        this.usesMask=true;
+        if(cell<0)continue;
+        variant=kind===K_IMAGE?V_MASK:V_SOLID;
+      }
+      if(kind===K_FILL&&X[j+14]===1){
+        grad=GRADS.get(this.srcs[i]);
+        const row=grad?G.row(grad):-1;
+        this.usesGrad=true;this.usesMask=true;
+        if(row<0||!gradSetup(grad,row,o[k+2],o[k+3],o[k+4],o[k+5],o[k+6],o[k+7]))continue;
+        variant=V_GRAD;
+      }
+      if(variant===V_SOLID||variant===V_GRAD)src=M.src;
+      const a=o[k+2],b=o[k+3],c=o[k+4],d=o[k+5],e=o[k+6],f=o[k+7];
+      const dx=o[k+8],dy=o[k+9],dw=o[k+10],dh=o[k+11];
+      let u0=0.5,v0=0.5,u1=0.5,v1=0.5,cx0=0.5,cy0=0.5,cx1=0.5,cy1=0.5;
+      if(kind===K_IMAGE){
+        let sx=o[k+12],sy=o[k+13],sw=o[k+14],sh=o[k+15];
+        u0=(sx+rx)/W;v0=(sy+ry)/H;u1=(sx+rx+sw)/W;v1=(sy+ry+sh)/H;
+        /* (D9 as amended) a picture today's board holds in memory, drawn smoothed at half its size or less, is read
+           from its smaller copy: the same place in the picture, the source rectangle scaled onto the copy. This is
+           the rule of quality 'low' (one bilinear resample, then one bilinear fetch), which every draw of the board
+           has; with smoothing off or at 'medium' or 'high' the browser makes other copies (a nearest one; a box one
+           read between two levels): such a draw reads the full picture here and is counted (smallFull).
+           A picture a module handed takes its copy from Levels, which makes it. A picture of the store (a part of
+           a sheet or a page asked through handle.picture(i) is a picture: the level is picked on the PART's own
+           width and height, and its copy resamples the part alone) takes it from the store, which makes it the same
+           way and keeps it on the file (Textures.level: a rectangle {source, x, y, w, h} of a texture); where none
+           can be made the draw reads the full picture and is counted. A frame asked through frame() is a
+           performer's: it has no copies and is not counted (D9: one fetch from the sheet). */
+        const img=this.srcs[i],file=img instanceof Pic||img instanceof PicPart||img instanceof SheetHandle;
+        if(part){
+          /* (its texture holds the level this draw reads, from the part's corner on: the source rectangle scaled onto
+             that level, as below; the level and its counts were part()'s to find) */
+          sx*=part.qx;sy*=part.qy;sw*=part.qx;sh*=part.qy;
+          u0=(sx+rx)/W;v0=(sy+ry)/H;u1=(sx+rx+sw)/W;v1=(sy+ry+sh)/H;
+        }else if(file?!(img instanceof Pic):heldInMemory(img)){
+          let lk=levelOf(file?rw:W,file?rh:H,a,b,c,d,sx,sy,sw,sh,dx,dy,dw,dh);
+          /* (the browser's history, Levels.drawn: the larger copy the browser kept from an earlier draw is the one read) */
+          const was=(o[k+19]>>3)-1;
+          if(was>=0&&was<lk){lk=was;stage.stats.larger++;}
+          if(lk>0){
+            let qx=0,qy=0;
+            if((o[k+19]&7)===1){
+              if(file){
+                const cp=T.level(lk);
+                if(cp){
+                  qx=cp.w/rw;qy=cp.h/rh;src=cp.source;W=src.pixelWidth||src.width;H=src.pixelHeight||src.height;
+                  rx=cp.x;ry=cp.y;rw=cp.w;rh=cp.h;
+                }
+              }else{
+                const lv=stage.levels.get(img,src,W,H,lk,frame);
+                if(lv){qx=lv.w/W;qy=lv.h/H;src=lv.src;W=lv.w;H=lv.h;rw=lv.w;rh=lv.h;}
+              }
+            }
+            if(qx>0){
+              sx*=qx;sy*=qy;sw*=qx;sh*=qy;stage.stats.small++;
+              if(file){u0=(sx+rx)/W;v0=(sy+ry)/H;u1=(sx+rx+sw)/W;v1=(sy+ry+sh)/H;}
+            }else stage.stats.smallFull++;
+          }
+        }
+        sx+=rx;sy+=ry;
+        /* where filtering may read: the whole picture (the canvas specification: a pixel outside the source rectangle
+           but inside the picture is the picture's own; never past the picture's rectangle into a neighbour on the
+           same texture), or, in a browser whose own drawImage keeps to the source rectangle, that rectangle
+           (sourceBleeds) */
+        if(bleeds){cx0=(rx+0.5)/W;cy0=(ry+0.5)/H;cx1=(rx+rw-0.5)/W;cy1=(ry+rh-0.5)/H;}
+        else{cx0=Math.min(sx+0.5,sx+sw/2)/W;cy0=Math.min(sy+0.5,sy+sh/2)/H;cx1=Math.max(sx+sw-0.5,sx+sw/2)/W;cy1=Math.max(sy+sh-0.5,sy+sh/2)/H;}
+      }
+      /* The draw is the parallelogram X0 + s U + t V (s and t from 0 to 1), grown by one layer pixel on every side so
+         the pixels its edges cross get their share; the edge coordinates give each fragment its distance from the
+         edges, and the shader its coverage. */
+      const Ux=a*dw,Uy=b*dw,Vx=c*dh,Vy=d*dh,area=Math.abs(Ux*Vy-Uy*Vx);
+      if(!(area>0))continue;
+      const Ws=area/Math.hypot(Vx,Vy),Ht=area/Math.hypot(Ux,Uy),es=grow1/Ws,et=grow1/Ht,slopes=packSlopes(Ux,Uy,Vx,Vy);
+      const X0=a*dx+c*dy+e,Y0=b*dx+d*dy+f;
+      for(let v=0;v<4;v++){
+        const s=(v===1||v===2)?1+es:-es,t=v>=2?1+et:-et,q=v*POLY_FLOATS;
+        quad[q]=X0+s*Ux+t*Vx;quad[q+1]=Y0+s*Uy+t*Vy;quad[q+2]=u0+s*(u1-u0);quad[q+3]=v0+t*(v1-v0);quad[q+4]=s*Ws;quad[q+5]=t*Ht;
+      }
+      let poly=quad,n=4;
+      /* the layer's own rectangle, then the clip: a rectangle clip (a parallelogram in layer pixels) is cut one pixel
+         wider and its edges softened by the shader like the draw's own; a mask is cut at the rectangle of its cell,
+         which holds its coverage; any other clip polygon is cut exactly */
+      const cf=clip&&!masked?clip.frame:null,grow=cf?grow1:0,pad=masked?0:grow1;
+      let inside=true;
+      for(let v=0;v<4&&inside;v++){
+        const x=quad[POLY_FLOATS*v],y=quad[POLY_FLOATS*v+1];
+        if(x<0||x>this.w||y<0||y>this.h)inside=false;
+        else if(clip&&(!clip.axis||x<clip.x0-pad||x>clip.x1+pad||y<clip.y0-pad||y>clip.y1+pad))inside=false;
+      }
+      if(!inside){
+        let s=quad,t=QA;
+        const S=POLY_FLOATS;
+        n=clipEdge(s,n,t,0,0,this.w,0,S);s=t;t=QB;
+        n=clipEdge(s,n,t,this.w,0,this.w,this.h,S);s=t;t=QA;
+        n=clipEdge(s,n,t,this.w,this.h,0,this.h,S);s=t;t=QB;
+        n=clipEdge(s,n,t,0,this.h,0,0,S);s=t;t=QA;
+        if(clip){
+          for(let v=0;v<clip.n&&n>0;v++){
+            const q=(v+1)%clip.n,ax=clip.poly[2*v],ay=clip.poly[2*v+1],bx=clip.poly[2*q],by=clip.poly[2*q+1];
+            /* moved out by a pixel along its inward normal (-ey, ex) when the shader softens it */
+            const ex=bx-ax,ey=by-ay,len=Math.hypot(ex,ey)||1,mx=grow*ey/len,my=-grow*ex/len;
+            n=clipEdge(s,n,t,ax+mx,ay+my,bx+mx,by+my,S);
+            const tmp=s;s=t;t=tmp;
+          }
+        }
+        poly=s;
+      }
+      if(n<3)continue;
+      const smooth=variant===V_SOLID||variant===V_GRAD?1:o[k+19]&1;
+      const E=EMIT;
+      E.colour=o[k+17]>>>0;E.slopes=slopes;E.cf=cf;E.cx0=cx0;E.cy0=cy0;E.cx1=cx1;E.cy1=cy1;E.Ws=Ws;E.Ht=Ht;E.variant=variant;E.grad=grad;
+      if(cell<0){
+        /* no clip of any shape: the mask, where a program reads one, is the block of full coverage; a plain draw with no
+           clip at all leaves out the clip's factor, which is 1.0 for it (V_NOCLIP) */
+        const nc=noClip&&variant===V_PLAIN&&!clip,cur=this._batch(nc?V_NOCLIP:variant,src,comp,smooth,n,i);
+        if(!cur)break;
+        if(nc)stage.stats.noClip++;
+        E.mu=MASK_ONE[0];E.mv=MASK_ONE[1];E.ku=0;E.kv=0;E.mx=0;E.my=0;
+        this._poly(cur,poly,n);
+        cover+=polyArea(poly,n);
+        continue;
+      }
+      /* inside a clip of any shape: one polygon for each part of the clip's figure the draw reaches, cut at the
+         part's rectangle; a vertex reads the mask at its own place in the part's bytes, or at the part's one value */
+      const mx0=Math.floor(Math.max(0,clip.x0)),my0=Math.floor(Math.max(0,clip.y0)),PT=M.parts,iw=1/M.w,ih=1/M.h;
+      let bx=Infinity,by=Infinity,ex=-Infinity,ey=-Infinity,full=false;
+      for(let v=0;v<n;v++){const x=poly[v*POLY_FLOATS],y=poly[v*POLY_FLOATS+1];if(x<bx)bx=x;if(x>ex)ex=x;if(y<by)by=y;if(y>ey)ey=y;}
+      for(let q=M.figs[2*cell]*PART_INTS,qe=q+M.figs[2*cell+1]*PART_INTS;q<qe;q+=PART_INTS){
+        const X0=mx0+PT[q],Y0=my0+PT[q+1],X1=X0+PT[q+2],Y1=Y0+PT[q+3];
+        if(X1<=bx||X0>=ex||Y1<=by||Y0>=ey)continue;
+        let pp=poly,pn=n;
+        if(!(bx>=X0&&ex<=X1&&by>=Y0&&ey<=Y1)){
+          const S=POLY_FLOATS;
+          pn=clipEdge(poly,n,QC,X0,Y0,X1,Y0,S);
+          pn=clipEdge(QC,pn,QD,X1,Y0,X1,Y1,S);
+          pn=clipEdge(QD,pn,QC,X1,Y1,X0,Y1,S);
+          pn=clipEdge(QC,pn,QD,X0,Y1,X0,Y0,S);
+          if(pn<3)continue;
+          pp=QD;
+        }
+        const cur=this._batch(variant,src,comp,smooth,pn,i);
+        if(!cur){full=true;break;}
+        const pv=PT[q+6];
+        if(pv<0){E.mu=(PT[q+4]-X0)*iw;E.mv=(PT[q+5]-Y0)*ih;E.ku=iw;E.kv=ih;const sh=RW[PT[q+5]];MK[sh>>5]|=1<<(sh&31);}
+        else{E.mu=(M.rx+pv+0.5)*iw;E.mv=(M.ry+0.5)*ih;E.ku=0;E.kv=0;}
+        this._poly(cur,pp,pn);
+        cover+=polyArea(pp,pn);
+      }
+      if(full)break;
+    }
+    if(pk)this._pkEnd();
+    this._esEnd();
+    this._upload(P);
+    /* the layer pixels its draws cover, counted once for each draw over them (the frame report's overdraw); for a
+       layer built by its cells, coverIso of them in its atlas and coverLay the cells its lay covers (_pkEnd) */
+    this.cover=cover;this.coverIso=pk?this.pkCov:0;if(!pk)this.coverLay=0;
+    this.short=M.misses!==miss0;
+    this.changed=false;this.built=true;this.rtDirty=true;
+    T.partsEnd(this);
+  }
+  /* one convex polygon of a draw as a fan of triangles: what EMIT says of the draw, and where its vertices read the
+     mask (mu + x * ku, mv + y * kv) */
+  _poly(cur,poly,n){
+    if(cur===PK_CUR)this._pkPoly(poly,n);else this._poly1(cur,poly,n);
+  }
+  _poly1(cur,poly,n){
+    const base=this.vn;
+    this._polyVerts(this.verts,this.u32,base,poly,n);
+    for(let v=1;v<n-1;v++){this.idx[this.in++]=base;this.idx[this.in++]=base+v;this.idx[this.in++]=base+v+1;}
+    this.vn+=n;cur.count+=3*(n-2);
+  }
+  /* (a polygon's vertices as the draw's program reads them, into V from vertex `base` on: the list's, or a list of
+     its own for a draw that _pkFan cuts) */
+  _polyVerts(V,U,base,poly,n){
+    const E=EMIT,cf=E.cf,clipSlopes=cf?cf.slopes:AXIS_SLOPES,variant=E.variant;
+    for(let v=0;v<n;v++){
+      const p=(base+v)*VERT_FLOATS,q=v*POLY_FLOATS,x=poly[q],y=poly[q+1];
+      V[p]=x;V[p+1]=y;V[p+2]=poly[q+2];V[p+3]=poly[q+3];U[p+4]=E.colour;U[p+5]=E.slopes;U[p+6]=clipSlopes;
+      V[p+7]=E.cx0;V[p+8]=E.cy0;V[p+9]=E.cx1;V[p+10]=E.cy1;
+      V[p+11]=poly[q+4];V[p+12]=poly[q+5];V[p+13]=E.Ws;V[p+14]=E.Ht;
+      if(cf){const rx=x-cf.ox,ry=y-cf.oy;V[p+15]=rx*cf.nsx+ry*cf.nsy;V[p+16]=rx*cf.ntx+ry*cf.nty;V[p+17]=cf.w;V[p+18]=cf.h;}
+      else{V[p+15]=NO_EDGE;V[p+16]=NO_EDGE;V[p+17]=2*NO_EDGE;V[p+18]=2*NO_EDGE;}
+      if(variant!==V_PLAIN){
+        const um=E.mu+x*E.ku,vm=E.mv+y*E.kv;
+        if(variant===V_MASK){V[p+15]=um;V[p+16]=vm;}
+        else{V[p+2]=um;V[p+3]=vm;if(E.grad)gradVertex(V,p+7,x,y);}
+      }
+    }
+  }
+  /* ---- THE CELLS OF AN ISOLATED LAYER THAT NEED A TARGET ---- */
+  /* The grid read for this list: each cell's bits, the cells that need a target given their places in the atlas,
+     their runs, and the atlas's size. False where the layer is isolated whole instead: more cells or runs than
+     the lists hold, or the cells that need a target come to most of its box. A draw whose colour is nothing (a
+     fill or a picture at no opacity: the tail of a fade) reaches no cell: it writes nothing under any composite a
+     blend state draws, and is not written (_pkOp). */
+  _pkPlan(){
+    const C=PK_CELL,cols=Math.ceil(this.w/C),rows=Math.ceil(this.h/C),cells=cols*rows;
+    if(!(cells>0&&cells<=PK_CELLS_MAX))return false;
+    let st=this.pkSt;
+    if(!st||st.length<cells){st=this.pkSt=new Uint8Array(cells);this.pkSlot=new Int32Array(cells);}else st.fill(0,0,cells);
+    this.pkCols=cols;this.pkRows=rows;
+    const o=this.ops,slot=this.pkSlot;
+    for(let i=0;i<this.n;i++){
+      const k=i*OP_STRIDE,bx0=o[k+21],by0=o[k+22],bx1=o[k+23],by1=o[k+24];
+      if(bx1<=bx0||by1<=by0||o[k+17]===0)continue;
+      const comp=o[k+18];
+      const c0=Math.max(0,Math.floor((bx0-1)/C)),c1=Math.min(cols-1,Math.floor((bx1+1)/C)),r0=Math.max(0,Math.floor((by0-1)/C)),r1=Math.min(rows-1,Math.floor((by1+1)/C));
+      /* (a cell's byte: 1 a draw reached it, 2 it needs a target, 4 a patch made it need one) */
+      for(let r=r0;r<=r1;r++){
+        const at=r*cols;
+        if(comp===0||comp===COMP_LIGHTER)for(let c=c0;c<=c1;c++)st[at+c]|=(st[at+c]&1)?2:1;
+        else if(comp===COMP_OUT){for(let c=c0;c<=c1;c++)if(st[at+c]&1)st[at+c]|=2;}
+        else for(let c=c0;c<=c1;c++)st[at+c]|=3;
+      }
+    }
+    this.pkPlanned=true;
+    /* THE UPPER DECK'S PATCH WAY: the cells that hold something and meet a patch */
+    const FR=this.pkForceR,fn=FR?this.pkForceN|0:0;
+    if(fn>0){
+      const dx=this.place.dx,dy=this.place.dy;
+      for(let q=0;q<fn;q++){
+        const x0=FR[4*q]-dx,y0=FR[4*q+1]-dy,x1=FR[4*q+2]-dx,y1=FR[4*q+3]-dy;
+        if(!(x1>0&&y1>0&&x0<this.w&&y0<this.h))continue;
+        const c0=Math.max(0,Math.floor(x0/C)),c1=Math.min(cols-1,Math.floor((x1-1)/C)),r0=Math.max(0,Math.floor(y0/C)),r1=Math.min(rows-1,Math.floor((y1-1)/C));
+        for(let r=r0;r<=r1;r++){const at=r*cols;for(let c=c0;c<=c1;c++)if(st[at+c]&1)st[at+c]|=6;}
+      }
+    }
+    let need=0;
+    for(let q=0;q<cells;q++){if(st[q]&2)slot[q]=need++;else slot[q]=-1;}
+    this.packCells=need;
+    const B=this.pkBox;B[0]=0;B[1]=0;B[2]=0;B[3]=0;
+    if(need===0){this.packN=0;this.packOver=0;return true;}
+    /* isolated whole where that holds little more: not begun by its cells over PK_FULL_IN of the box, and left
+       after ISO_SHRINK_AFTER builds in a row over PK_FULL_OUT */
+    const b=this.isoBounds(),box=b?Math.ceil(b[2]/64)*64*Math.ceil(b[3]/64)*64:0,px=need*C*C;
+    if(this.pack!==true){this.packOver=0;if(px>PK_FULL_IN*box)return false;}
+    else if(px>PK_FULL_OUT*box){if(++this.packOver>=ISO_SHRINK_AFTER){this.packOver=0;return false;}}
+    else this.packOver=0;
+    /* the atlas: PK_ROW cells to a row, more only where the rows would pass PK_ROWS_MAX, and the width it has
+       while it holds rows; its rows as THE CELLS' note has them */
+    let Wc=this.packWc>0&&this.packRows>0?this.packWc:PK_ROW;
+    while(Wc<PK_ROW_MAX&&Math.ceil(need/Wc)>PK_ROWS_MAX)Wc*=2;
+    const nr=Math.ceil(need/Wc);
+    if(nr>PK_ROWS_MAX)return false;
+    let ra=this.packRows;
+    if(Wc!==this.packWc||!(ra>0)){ra=nr;this.packUnder=0;this.packMost=0;}
+    else if(nr>ra){ra=Math.min(PK_ROWS_MAX,Math.max(nr,Math.ceil(nr*PK_GROW)));this.packUnder=0;this.packMost=0;}
+    else if(isoRung(ra*C)-isoRung(nr*C)>=2){
+      if(nr>this.packMost)this.packMost=nr;
+      if(++this.packUnder>=ISO_SHRINK_AFTER){ra=this.packMost;this.packUnder=0;this.packMost=0;}
+    }else{this.packUnder=0;this.packMost=0;}
+    /* the runs: cells side by side on the layer and in the atlas */
+    let R=this.pkRuns,rn=0;
+    B[0]=Infinity;B[1]=Infinity;B[2]=-Infinity;B[3]=-Infinity;
+    for(let r=0;r<rows;r++){
+      const at=r*cols;
+      for(let c=0;c<cols;c++){
+        if(!(st[at+c]&2))continue;
+        const s=slot[at+c];let e=c;
+        while(e+1<cols&&(st[at+e+1]&2)&&(s+e+1-c)%Wc!==0)e++;
+        if(rn>=PK_RUNS_MAX)return false;
+        if(!R||R.length<6*(rn+1)){const g=new Int32Array(Math.max(96,R?R.length*2:0));if(R)g.set(R);R=this.pkRuns=g;}
+        const a=6*rn++,x0=c*C,y0=r*C,x1=Math.min(this.w,(e+1)*C),y1=Math.min(this.h,(r+1)*C);
+        R[a]=x0;R[a+1]=y0;R[a+2]=x1;R[a+3]=y1;R[a+4]=(s%Wc)*C;R[a+5]=Math.floor(s/Wc)*C;
+        if(x0<B[0])B[0]=x0;if(y0<B[1])B[1]=y0;if(x1>B[2])B[2]=x1;if(y1>B[3])B[3]=y1;
+        c=e;
+      }
+    }
+    this.packWc=Wc;this.packRows=ra;this.packW=Wc*C;this.packH=ra*C;
+    this.packN=rn;
+    return true;
+  }
+  /* (THE UPPER DECK'S PATCH WAY: whether these patches, n rectangles of the stage, make other cells need a target
+     than the last build's did; that build read the grid, and the list is the one it read) */
+  pkForceDiffers(FR,n){
+    if(!this.pkPlanned)return false;
+    const C=PK_CELL,cols=this.pkCols,rows=this.pkRows,cells=cols*rows,st=this.pkSt,dx=this.place.dx,dy=this.place.dy;
+    if(PK_F.length<cells)PK_F=new Uint8Array(cells);
+    const F=PK_F;F.fill(0,0,cells);
+    for(let q=0;q<n;q++){
+      const x0=FR[4*q]-dx,y0=FR[4*q+1]-dy,x1=FR[4*q+2]-dx,y1=FR[4*q+3]-dy;
+      if(!(x1>0&&y1>0&&x0<this.w&&y0<this.h))continue;
+      const c0=Math.max(0,Math.floor(x0/C)),c1=Math.min(cols-1,Math.floor((x1-1)/C)),r0=Math.max(0,Math.floor(y0/C)),r1=Math.min(rows-1,Math.floor((y1-1)/C));
+      for(let r=r0;r<=r1;r++){const at=r*cols;for(let c=c0;c<=c1;c++)if(st[at+c]&1)F[at+c]=4;}
+    }
+    for(let q=0;q<cells;q++)if((st[q]&4)!==F[q])return true;
+    return false;
+  }
+  /* The pieces of the draw whose box is bx0..by1 (PK_P, seven numbers a piece: its rectangle on the layer, how far
+     its cells are in the atlas from where they are on the layer, and 1 where they need a target): how many; 0
+     where nothing of it is written. pkWhole: it meets no cell that needs a target and is written whole, as it
+     comes. A straight piece runs down the rows while its columns stay the same. */
+  _pkOp(bx0,by0,bx1,by1,comp,colour){
+    const C=PK_CELL,cols=this.pkCols,st=this.pkSt;
+    this.pkPn=0;this.pkWhole=false;
+    if(colour===0)return 0;
+    const c0=Math.max(0,Math.floor((bx0-1)/C)),c1=Math.min(cols-1,Math.floor((bx1+1)/C)),r0=Math.max(0,Math.floor((by0-1)/C)),r1=Math.min(this.pkRows-1,Math.floor((by1+1)/C));
+    if(c1<c0||r1<r0)return 0;
+    let any=false;
+    for(let r=r0;r<=r1&&!any;r++){const at=r*cols;for(let c=c0;c<=c1;c++)if(st[at+c]&2){any=true;break;}}
+    const out=comp===COMP_OUT;
+    if(!any){if(out)return 0;this.pkWhole=true;return this.pkPn=1;}
+    const wide=c1-c0+1,most=wide*(r1-r0+1);
+    if(PK_P.length<7*most)PK_P=new Float64Array(7*Math.max(most,2*(PK_P.length/7)));
+    if(PK_OA.length<wide){PK_OA=new Int32Array(2*wide);PK_OB=new Int32Array(2*wide);}
+    const P=PK_P,slot=this.pkSlot,Wc=this.packWc;
+    let n=0,open=PK_OA,on=0,next=PK_OB;
+    for(let r=r0;r<=r1;r++){
+      const at=r*cols,y0=r*C,y1=y0+C;
+      let nn=0;
+      for(let c=c0;c<=c1;c++){
+        let e=c;
+        if(st[at+c]&2){
+          const s=slot[at+c];
+          while(e<c1&&(st[at+e+1]&2)&&(s+e+1-c)%Wc!==0)e++;
+          const p=7*n++;
+          P[p]=c*C;P[p+1]=y0;P[p+2]=(e+1)*C;P[p+3]=y1;P[p+4]=(s%Wc-c)*C;P[p+5]=Math.floor(s/Wc)*C-y0;P[p+6]=1;
+        }else{
+          while(e<c1&&!(st[at+e+1]&2))e++;
+          if(!out){
+            let m=-1;
+            for(let q=0;q<on;q++){const p=7*open[q];if(P[p]===c*C&&P[p+2]===(e+1)*C){m=open[q];break;}}
+            if(m>=0)P[7*m+3]=y1;
+            else{m=n++;const p=7*m;P[p]=c*C;P[p+1]=y0;P[p+2]=(e+1)*C;P[p+3]=y1;P[p+4]=0;P[p+5]=0;P[p+6]=0;}
+            next[nn++]=m;
+          }
+        }
+        c=e;
+      }
+      const t=open;open=next;next=t;on=nn;
+    }
+    return this.pkPn=n;
+  }
+  /* (the build's two lists change places: the indices, the batches and the batch being written; the vertices are one
+     array for both) */
+  _pkSwap(){
+    const S=this.pkS;
+    let t=this.idx;this.idx=S.idx;S.idx=t;
+    t=this.in;this.in=S.in;S.in=t;
+    t=this.batches;this.batches=S.batches;S.batches=t;
+    t=this.bn;this.bn=S.bn;S.bn=t;
+    t=this.cur;this.cur=S.cur;S.cur=t;
+  }
+  /* what a rectangle's four vertices carry beside the rectangle's own numbers (fx): a gradient's, from where the
+     vertex is on the layer; an edge sum's, and its place among the quads told the table's height (_esEnd) */
+  _fix(base){
+    const fx=this.fx;
+    if(fx===0)return;
+    const V=this.verts;
+    if(fx===1){for(let v=0;v<4;v++){const p=(base+v)*VERT_FLOATS;gradVertex(V,p+7,V[p],V[p+1]);}return;}
+    for(let v=0;v<4;v++){const p=(base+v)*VERT_FLOATS;V[p+7]=this.fxA;V[p+8]=this.fxB;V[p+9]=this.fxC;}
+    this.esQuads.push(base);
+  }
+  /* _rect for a layer built in pieces: the rectangle cut at each piece of its draw, straight (source-over) or into
+     the atlas (its own composite, moved to its cells' place there once its vertices are written). Answers -1: the
+     caller has no one quad to write on. */
+  _pkRect(X0,Y0,w,h,u0,v0,ku,kv,colour,clip){
+    const K=this.pkKey;
+    if(this.pkWhole){
+      if(this.full||this.vn+4>this.pkCap){this._fullAt(K.i);return -1;}
+      this._fix(this._rect1(this._batch1(K.variant,K.src,0,K.smooth,4,K.i),X0,Y0,w,h,u0,v0,ku,kv,colour,clip));
+      return -1;
+    }
+    const P=PK_P,X1=X0+w,Y1=Y0+h,G=this.stage.subpixel,F=VERT_FLOATS;
+    /* (A DRAW CUT AS THE GPU READS IT WHOLE: a rectangle with a corner off the GPU's grid, a hatch's, is cut from
+       where the GPU puts it (_pkQuad); an edge sum's corners are whole pixels, and a GPU with no grid to speak of
+       reads a rectangle cut where it lies as it reads it whole) */
+    const fan=G<GRID_FINE&&this.fx!==2&&!(Number.isInteger(X0*G)&&Number.isInteger(Y0*G)&&Number.isInteger(X1*G)&&Number.isInteger(Y1*G));
+    let src=false;
+    for(let q=0;q<this.pkPn;q++){
+      const p=7*q,x0=Math.max(X0,P[p]),y0=Math.max(Y0,P[p+1]),x1=Math.min(X1,P[p+2]),y1=Math.min(Y1,P[p+3]);
+      if(!(x1>x0&&y1>y0))continue;
+      if(fan&&!(x0===X0&&y0===Y0&&x1===X1&&y1===Y1)){
+        if(!src){
+          src=true;
+          this._rectVerts(PK_SV,PK_SU,0,X0,Y0,w,h,u0,v0,ku,kv,colour,clip);
+          for(let v=0;v<4;v++){
+            if(this.fx===1)gradVertex(PK_SV,v*F+7,PK_SV[v*F],PK_SV[v*F+1]);
+            PK_GX[v]=gridPut(PK_SV[v*F],G);PK_GY[v]=gridPut(PK_SV[v*F+1],G);
+          }
+        }
+        if(!this._pkQuad(q,1,3))return -1;
+        continue;
+      }
+      if(this.full||this.vn+4>this.pkCap){this._fullAt(K.i);return -1;}
+      const iso=P[p+6]===1;
+      if(iso)this._pkSwap();
+      const base=this._rect1(this._batch1(K.variant,K.src,iso?K.comp:0,K.smooth,4,K.i),x0,y0,x1-x0,y1-y0,u0+(x0-X0)*ku,v0+(y0-Y0)*kv,ku,kv,colour,clip);
+      this._fix(base);
+      if(iso){
+        const V=this.verts,dx=P[p+4],dy=P[p+5];
+        for(let v=0;v<4;v++){const a=(base+v)*VERT_FLOATS;V[a]+=dx;V[a+1]+=dy;}
+        this._pkSwap();this.pkCov+=(x1-x0)*(y1-y0);
+      }
+    }
+    return -1;
+  }
+  /* _poly for a layer built in pieces: the polygon whole in the piece that holds all of it, and cut at each piece's
+     rectangle otherwise: as a rectangle where it is one (_pkQuad), else triangle by triangle (_pkFan) */
+  _pkPoly(poly,n){
+    const K=this.pkKey,S=POLY_FLOATS;
+    if(this.pkWhole){
+      if(this.full||this.vn+n>this.pkCap){this._fullAt(K.i);return;}
+      this._poly1(this._batch1(K.variant,K.src,0,K.smooth,n,K.i),poly,n);
+      return;
+    }
+    let bx=Infinity,by=Infinity,ex=-Infinity,ey=-Infinity;
+    for(let v=0;v<n;v++){const x=poly[v*S],y=poly[v*S+1];if(x<bx)bx=x;if(x>ex)ex=x;if(y<by)by=y;if(y>ey)ey=y;}
+    const P=PK_P,G=this.stage.subpixel,F=VERT_FLOATS;
+    let src=false,qx=0;
+    for(let q=0;q<this.pkPn;q++){
+      const p=7*q,X0=P[p],Y0=P[p+1],X1=P[p+2],Y1=P[p+3];
+      if(X1<=bx||X0>=ex||Y1<=by||Y0>=ey)continue;
+      if(!(bx>=X0&&ex<=X1&&by>=Y0&&ey<=Y1)){
+        /* A DRAW CUT AS THE GPU READS IT WHOLE: the draw written once as its program reads it, its corners where
+           the GPU puts them, then its part in this piece */
+        if(!src){
+          src=true;
+          this._polyVerts(PK_SV,PK_SU,0,poly,n);
+          for(let v=0;v<n;v++){PK_GX[v]=gridPut(PK_SV[v*F],G);PK_GY[v]=gridPut(PK_SV[v*F+1],G);}
+          qx=n===4?pkQuadWay(PK_SV,PK_GX,PK_GY):0;
+        }
+        if(!(qx>0?this._pkQuad(q,qx,4-qx):this._pkFan(n,q)))return;
+        continue;
+      }
+      if(this.full||this.vn+n>this.pkCap){this._fullAt(K.i);return;}
+      const iso=P[p+6]===1;
+      if(iso)this._pkSwap();
+      const cur=this._batch1(K.variant,K.src,iso?K.comp:0,K.smooth,n,K.i),base=this.vn;
+      this._poly1(cur,poly,n);
+      if(iso){
+        const V=this.verts,dx=P[p+4],dy=P[p+5];
+        for(let v=0;v<n;v++){const a=(base+v)*F;V[a]+=dx;V[a+1]+=dy;}
+        this._pkSwap();this.pkCov+=polyArea(poly,n);
+      }
+    }
+  }
+  /* A DRAW CUT AS THE GPU READS IT WHOLE, a rectangle along the axes: piece q's part of the four vertices in PK_SV
+     (ix: the one beside the first across, iy: the one down from it; PK_GX, PK_GY: where the GPU puts them, still
+     a rectangle). Its two triangles read one plane (every number of a vertex goes evenly across the rectangle:
+     pkQuadWay), so the part is the rectangle of the piece and of the draw as the GPU holds it, its corners on the
+     grid already and each number the plane's there: four vertices a piece, as before the rule, and where the
+     draw's numbers are whole parts of a pixel the cut is exact. False when the layer is full. */
+  _pkQuad(q,ix,iy){
+    const K=this.pkKey,P=PK_P,F=VERT_FLOATS,SV=PK_SV,SU=PK_SU;
+    const p=7*q,iso=P[p+6]===1,dx=iso?P[p+4]:0,dy=iso?P[p+5]:0;
+    const xa=PK_GX[0],xb=PK_GX[ix],ya=PK_GY[0],yb=PK_GY[iy];
+    if(xa===xb||ya===yb)return true;
+    const x0=Math.max(Math.min(xa,xb),P[p]),x1=Math.min(Math.max(xa,xb),P[p+2]),y0=Math.max(Math.min(ya,yb),P[p+1]),y1=Math.min(Math.max(ya,yb),P[p+3]);
+    if(!(x1>x0&&y1>y0))return true;
+    if(this.full||this.vn+4>this.pkCap){this._fullAt(K.i);return false;}
+    if(iso)this._pkSwap();
+    const cur=this._batch1(K.variant,K.src,iso?K.comp:0,K.smooth,4,K.i),base=this.vn,V=this.verts,U=this.u32,I=this.idx;
+    const a1=ix*F,a2=iy*F,kx=1/(xb-xa),ky=1/(yb-ya);
+    for(let v=0;v<4;v++){
+      const x=v===1||v===2?x1:x0,y=v>=2?y1:y0,o=(base+v)*F,tx=(x-xa)*kx,ty=(y-ya)*ky;
+      for(let f=2;f<F;f++){const s=SV[f];V[o+f]=s+tx*(SV[a1+f]-s)+ty*(SV[a2+f]-s);}
+      U[o+4]=SU[4];U[o+5]=SU[5];U[o+6]=SU[6];
+      V[o]=x+dx;V[o+1]=y+dy;
+    }
+    I[this.in++]=base;I[this.in++]=base+1;I[this.in++]=base+2;I[this.in++]=base;I[this.in++]=base+2;I[this.in++]=base+3;
+    this.vn+=4;cur.count+=6;
+    if(iso){this._pkSwap();this.pkCov+=(x1-x0)*(y1-y0);}
+    return true;
+  }
+  /* A DRAW CUT AS THE GPU READS IT WHOLE: piece q's part of the draw in PK_SV (n vertices as its program reads them,
+     a fan from the first, as _poly1 and _rect1 index one; PK_GX, PK_GY: its corners on the GPU's grid). Of each
+     triangle of the fan, as the GPU holds it, the part inside the piece's rectangle: a vertex of that part is
+     put on the grid and takes, for every number the GPU reads between a triangle's corners, the triangle's own
+     value at that place; what a draw says the same at every vertex comes out the same to the bit, and the packed
+     ones are copied. Into the atlas where the piece needs a target, moved to its cells' place there. False when
+     the layer is full.
+     THE CUT HAS ROOM. A GPU that reads a vertex's numbers where the draw put them works a triangle's numbers out
+     in single precision from its three corners, and a part with two corners a hundredth of a pixel apart (a
+     corner of the draw just past a cell's edge, an edge of it just by a cell's corner) reads its far end a
+     thirtieth of a texel off. A pixel is filled where its middle is, half a pixel from any cell's edge, so the
+     part is cut PK_ROOM outside the piece's rectangle instead (no pixel's middle is there, and the next piece's
+     part, cut the same way, fills none of this one's), and a corner within PK_NEAR of that line is left where it
+     is, the line taken to pass through it (pkCut): no two corners of a part then come nearer than PK_NEAR
+     unless the draw's own do, and a part reaches at most PK_ROOM + PK_NEAR and a step of the grid, under half a
+     pixel, past its cells. */
+  _pkFan(n,q){
+    const K=this.pkKey,P=PK_P,F=VERT_FLOATS,SV=PK_SV,SU=PK_SU,GX=PK_GX,GY=PK_GY,T=PK_T,C=PK_CB,G=this.stage.subpixel;
+    const p=7*q,X0=P[p],Y0=P[p+1],X1=P[p+2],Y1=P[p+3],iso=P[p+6]===1,dx=iso?P[p+4]:0,dy=iso?P[p+5]:0;
+    const ax=GX[0],ay=GY[0];
+    for(let i=1;i<n-1;i++){
+      const bx=GX[i],by=GY[i],cx=GX[i+1],cy=GY[i+1],det=(bx-ax)*(cy-ay)-(cx-ax)*(by-ay);
+      if(det===0)continue;
+      if(Math.max(ax,bx,cx)<=X0||Math.min(ax,bx,cx)>=X1||Math.max(ay,by,cy)<=Y0||Math.min(ay,by,cy)>=Y1)continue;
+      T[0]=ax;T[1]=ay;T[2]=bx;T[3]=by;T[4]=cx;T[5]=cy;
+      let m=pkCut(T,3,PK_CA,0,X0-PK_ROOM,1);
+      m=pkCut(PK_CA,m,C,0,X1+PK_ROOM,-1);
+      m=pkCut(C,m,PK_CA,1,Y0-PK_ROOM,1);
+      m=pkCut(PK_CA,m,C,1,Y1+PK_ROOM,-1);
+      if(m<3)continue;
+      if(this.full||this.vn+m>this.pkCap){this._fullAt(K.i);return false;}
+      if(iso)this._pkSwap();
+      const cur=this._batch1(K.variant,K.src,iso?K.comp:0,K.smooth,m,K.i),base=this.vn,V=this.verts,U=this.u32,I=this.idx;
+      const a1=i*F,a2=a1+F,inv=1/det;
+      let area=0;
+      for(let v=0;v<m;v++){
+        const x=gridPut(C[2*v],G),y=gridPut(C[2*v+1],G),o=(base+v)*F,w=(v+1)%m;
+        const w1=((x-ax)*(cy-ay)-(cx-ax)*(y-ay))*inv,w2=((bx-ax)*(y-ay)-(x-ax)*(by-ay))*inv;
+        for(let f=2;f<F;f++){const s=SV[f];V[o+f]=s+w1*(SV[a1+f]-s)+w2*(SV[a2+f]-s);}
+        U[o+4]=SU[4];U[o+5]=SU[5];U[o+6]=SU[6];
+        V[o]=x+dx;V[o+1]=y+dy;
+        if(iso){
+          /* (what the piece covers is counted inside its cells: the room round them holds no pixel) */
+          const xa=Math.min(X1,Math.max(X0,C[2*v])),ya=Math.min(Y1,Math.max(Y0,C[2*v+1])),xb=Math.min(X1,Math.max(X0,C[2*w])),yb=Math.min(Y1,Math.max(Y0,C[2*w+1]));
+          area+=xa*yb-xb*ya;
+        }
+      }
+      for(let v=1;v<m-1;v++){I[this.in++]=base;I[this.in++]=base+v;I[this.in++]=base+v+1;}
+      this.vn+=m;cur.count+=3*(m-2);
+      if(iso){this._pkSwap();this.pkCov+=Math.abs(area)/2;}
+    }
+    return true;
+  }
+  /* The end of a build in pieces: the atlas's list after the straight one (its indices and batches moved up), then
+     the lay, one quad a run of cells, each reading its cells' texels at their centres (not filtered: batch smooth
+     0); its texture is the target's, given when the target is made (Stage._isolate). */
+  _pkEnd(){
+    const S=this.pkS,inA=this.in;
+    this.isoFrom=this.bn;this.pkGen=(this.pkGen+1)|0;
+    if(S.in>0){
+      if(this.in+S.in>this.idx.length){const x=new Uint16Array(Math.max(this.idx.length*2,this.in+S.in));x.set(this.idx.subarray(0,this.in));this.idx=x;}
+      this.idx.set(S.idx.subarray(0,S.in),this.in);
+      for(let q=0;q<S.bn;q++){
+        const b=S.batches[q],d=this.batches[this.bn]||(this.batches[this.bn]={src:null,comp:0,smooth:1,variant:0,start:0,count:0});
+        d.src=b.src;d.comp=b.comp;d.smooth=b.smooth;d.variant=b.variant;d.start=b.start+inA;d.count=b.count;this.bn++;
+      }
+      this.in+=S.in;
+    }
+    for(let q=0;q<S.bn;q++)S.batches[q].src=null;
+    S.in=0;S.bn=0;S.cur=null;this.cur=null;
+    this.layFrom=this.bn;this.coverLay=0;
+    const n=this.packN;
+    if(n>0){
+      const cur=this._batch1(V_PLAIN,this.rt&&this.rtPack?this.rt.source:this.stage.white,0,0,4*n,this.n);
+      if(cur){
+        const R=this.pkRuns,iw=1/this.packW,ih=1/this.packH,V=this.verts,U=this.u32,I=this.idx;
+        for(let q=0;q<n;q++){
+          const a=6*q,x0=R[a],y0=R[a+1],x1=R[a+2],y1=R[a+3],u0=R[a+4]*iw,v0=R[a+5]*ih,u1=(R[a+4]+x1-x0)*iw,v1=(R[a+5]+y1-y0)*ih,base=this.vn;
+          for(let v=0;v<4;v++){
+            const p=(base+v)*VERT_FLOATS,right=v===1||v===2,low=v>=2;
+            V[p]=right?x1:x0;V[p+1]=low?y1:y0;V[p+2]=right?u1:u0;V[p+3]=low?v1:v0;U[p+4]=0xffffffff;U[p+5]=AXIS_SLOPES;U[p+6]=AXIS_SLOPES;
+            V[p+7]=u0+0.5*iw;V[p+8]=v0+0.5*ih;V[p+9]=u1-0.5*iw;V[p+10]=v1-0.5*ih;
+            V[p+11]=NO_EDGE;V[p+12]=NO_EDGE;V[p+13]=2*NO_EDGE;V[p+14]=2*NO_EDGE;
+            V[p+15]=NO_EDGE;V[p+16]=NO_EDGE;V[p+17]=2*NO_EDGE;V[p+18]=2*NO_EDGE;
+          }
+          I[this.in++]=base;I[this.in++]=base+1;I[this.in++]=base+2;I[this.in++]=base;I[this.in++]=base+2;I[this.in++]=base+3;
+          this.vn+=4;cur.count+=6;this.coverLay+=(x1-x0)*(y1-y0);
+        }
+      }
+    }
+    this.cur=null;
+  }
+  _room(n){
+    if((this.vn+n)*VERT_FLOATS>this.verts.length){
+      const v=new Float32Array(Math.max(this.verts.length*2,(this.vn+n)*VERT_FLOATS));v.set(this.verts);this.verts=v;this.u32=new Uint32Array(v.buffer);
+    }
+    if(this.in+3*n>this.idx.length){const x=new Uint16Array(Math.max(this.idx.length*2,this.in+3*n));x.set(this.idx);this.idx=x;}
+  }
+  _upload(P){
+    if(!this.geom){
+      this.vbuf=new P.Buffer({data:this.verts,usage:P.BufferUsage.VERTEX|P.BufferUsage.COPY_DST,shrinkToFit:false});
+      this.ibuf=new P.Buffer({data:this.idx,usage:P.BufferUsage.INDEX|P.BufferUsage.COPY_DST,shrinkToFit:false});
+      this.geom=new P.Geometry({attributes:vertexLayout(P,this.vbuf),indexBuffer:this.ibuf,topology:'triangle-list'});
+      return;
+    }
+    if(this.vbuf.data!==this.verts)this.vbuf.data=this.verts;else this.vbuf.update(this.vn*VERT_BYTES);
+    if(this.ibuf.data!==this.idx)this.ibuf.data=this.idx;else this.ibuf.update(this.in*2);
+  }
+  /* The part of the layer an isolated render texture must hold: everything drawn, in whole pixels; a draw that only
+     takes away too (destination-out: a clear of part of the layer, a wipe), though it puts nothing where nothing was
+     drawn: the target's place and size set the last bit of an edge's coverage (WebKit at a density of 2.75 read a
+     half-covered edge one level apart in a target that left the wipe's box out; the foundation suite, 12 Dec
+     2026), so they stay what they were. isoAny: one of its draws can put something there (any but a
+     destination-out; the draws of a list the browser's own context draws are not asked). */
+  isoBounds(){
+    let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity,any=this.exotic===true;
+    const o=this.ops;
+    for(let i=0;i<this.n;i++){const k=i*OP_STRIDE;if(o[k+23]<=o[k+21]||o[k+24]<=o[k+22])continue;
+      if(o[k+18]!==COMP_OUT)any=true;
+      if(o[k+21]<x0)x0=o[k+21];if(o[k+22]<y0)y0=o[k+22];if(o[k+23]>x1)x1=o[k+23];if(o[k+24]>y1)y1=o[k+24];}
+    this.isoAny=any;
+    if(!(x1>x0&&y1>y0))return null;
+    x0=Math.floor(x0);y0=Math.floor(y0);x1=Math.ceil(x1);y1=Math.ceil(y1);
+    this.iso[0]=x0;this.iso[1]=y0;this.iso[2]=x1-x0;this.iso[3]=y1-y0;
+    return this.iso;
+  }
+  /* THE PART OF AN ISOLATED LAYER THAT HOLDS SOMETHING (12 Dec 2026, the over step priced in the lab at 3x: the
+     effects over the figures, a few glows and sparks over three stages and a wipe down a won stage's curtain, were
+     isolated into a target the size of the board on every frame and that whole target laid over the scene, 3.7 million
+     pixels blended for well under one million drawn; 31 ms of 282 a frame on the cloud's software GL, and a full
+     screen of blending on a phone). The target's box (iso, isoBounds) is cut into cells of ISO_CELL pixels; a cell
+     holds something where the box of a draw that can put something there meets it (every draw but a destination-out,
+     a pixel of room round each box). The box round the cells that hold something is cut in two along its widest
+     band of empty columns or rows, and each part again, while a cut saves more blending than a draw costs
+     (ISO_RECT_PX) and the rectangles are few (ISO_RECTS_MAX); the parts never overlap. The scene lays over only
+     those (Stage._drawScene): the same quad as the whole target's, once for each rectangle under a scissor, so each
+     pixel laid is the pixel the whole quad lays there, to the bit, in any engine; and a pixel left out is
+     transparent in the target, which laid over the scene changes nothing. isoN 0 lays the whole box as one, as
+     before: a small target, one whose rectangles save too little, a list the browser's own context draws. */
+  isoCells(){
+    this.isoN=0;
+    const b=this.iso,W=b[2],H=b[3],C=ISO_CELL,cols=Math.ceil(W/C),rows=Math.ceil(H/C),cells=cols*rows;
+    if(this.exotic||cells<ISO_CELLS_MIN||!(cells<=ISO_CELLS_MAX))return;
+    if(ISO_GRID.length<cells)ISO_GRID=new Uint8Array(cells);
+    if(ISO_COLS.length<cols)ISO_COLS=new Uint8Array(cols);
+    if(ISO_ROWS.length<rows)ISO_ROWS=new Uint8Array(rows);
+    const g=ISO_GRID,o=this.ops,bx=b[0],by=b[1],hasC=ISO_COLS,hasR=ISO_ROWS,S=ISO_STACK;
+    g.fill(0,0,cells);
+    for(let i=0;i<this.n;i++){
+      const k=i*OP_STRIDE;if(o[k+23]<=o[k+21]||o[k+24]<=o[k+22]||o[k+18]===COMP_OUT)continue;
+      const c0=Math.max(0,Math.floor((o[k+21]-1-bx)/C)),c1=Math.min(cols-1,Math.floor((o[k+23]+1-bx)/C));
+      const r0=Math.max(0,Math.floor((o[k+22]-1-by)/C)),r1=Math.min(rows-1,Math.floor((o[k+24]+1-by)/C));
+      for(let r=r0;r<=r1;r++)g.fill(1,r*cols+c0,r*cols+c1+1);
+    }
+    const R=this.isoRects||(this.isoRects=new Float32Array(4*ISO_RECTS_MAX));
+    /* (the stack holds parts still to look at, in cells: first column, first row, last column, last row) */
+    let n=0,area=0,sn=1;S[0]=0;S[1]=0;S[2]=cols-1;S[3]=rows-1;
+    while(sn>0){
+      sn--;
+      let c0=S[4*sn],r0=S[4*sn+1],c1=S[4*sn+2],r1=S[4*sn+3];
+      /* the columns and rows of the part that hold something, and the box round them */
+      hasC.fill(0,c0,c1+1);hasR.fill(0,r0,r1+1);
+      for(let r=r0;r<=r1;r++){const at=r*cols;for(let c=c0;c<=c1;c++)if(g[at+c]){hasC[c]=1;hasR[r]=1;}}
+      while(c0<=c1&&!hasC[c0])c0++;
+      if(c0>c1)continue;
+      while(!hasC[c1])c1--;while(!hasR[r0])r0++;while(!hasR[r1])r1--;
+      /* its widest band of empty columns, and of empty rows */
+      let gc=0,gcAt=0,gr=0,grAt=0;
+      for(let c=c0,run=0;c<=c1;c++){if(hasC[c])run=0;else if(++run>gc){gc=run;gcAt=c-run+1;}}
+      for(let r=r0,run=0;r<=r1;r++){if(hasR[r])run=0;else if(++run>gr){gr=run;grAt=r-run+1;}}
+      const saveC=gc*(r1-r0+1)*C*C,saveR=gr*(c1-c0+1)*C*C;
+      if(Math.max(saveC,saveR)>ISO_RECT_PX&&n+sn+2<=ISO_RECTS_MAX){
+        if(saveC>=saveR){
+          S[4*sn]=c0;S[4*sn+1]=r0;S[4*sn+2]=gcAt-1;S[4*sn+3]=r1;sn++;
+          S[4*sn]=gcAt+gc;S[4*sn+1]=r0;S[4*sn+2]=c1;S[4*sn+3]=r1;sn++;
+        }else{
+          S[4*sn]=c0;S[4*sn+1]=r0;S[4*sn+2]=c1;S[4*sn+3]=grAt-1;sn++;
+          S[4*sn]=c0;S[4*sn+1]=grAt+gr;S[4*sn+2]=c1;S[4*sn+3]=r1;sn++;
+        }
+        continue;
+      }
+      const x0=bx+c0*C,y0=by+r0*C,x1=Math.min(bx+W,bx+(c1+1)*C),y1=Math.min(by+H,by+(r1+1)*C);
+      R[4*n]=x0;R[4*n+1]=y0;R[4*n+2]=x1;R[4*n+3]=y1;n++;area+=(x1-x0)*(y1-y0);
+    }
+    /* too little saved: one draw of the whole lays it as well */
+    if(n===0||area+n*ISO_RECT_PX>ISO_FULL*W*H)return;
+    this.isoN=n;
+  }
+  dispose(){
+    this.unshadow();
+    if(this.parts.length||this.partsWas.length)this.stage.textures?.partsOff(this);
+    try{this.geom?.destroy(true);}catch(_){}
+    if(this.lr){try{this.lr.geom?.destroy(true);}catch(_){}this.lr=null;}
+    if(this.rt){this.stage.unbind?.(this.rt.source);try{this.rt.destroy(true);}catch(_){}}
+    this.geom=this.vbuf=this.ibuf=this.rt=null;
+    for(const c of this.hatches)this.stage.textures?.release(c);
+    if(this.whole)this.stage.textures?.release(this.whole);
+    this.hatches.length=0;this.whole=null;this.masks.clear();
+    this.srcs.length=0;this.clips.length=0;this.aux.length=0;this.n=0;
+    this.shelfMarks=null;this.usesMask=false;
+    this._esDrop();
+  }
+  _esDrop(){
+    const s=this.esSrc,st=this.stage;
+    if(s){st.unbind?.(s);try{s.destroy();}catch(_){}st.esBytes-=s.width*s.height*16;st.textures?.account?.('edgesum',st.esBytes);}
+    this.esSrc=null;this.es=null;this.esN=0;this.esQuads.length=0;
+    this.esUp=null;this.esUpN=0;this.esNew=false;
+  }
+  /* A small shape drawn by V_EDGESUM: true when it is drawn so (or draws nothing), false when it takes the atlas (a
+     gradient, a clip of a shape over it, larger than a whole cell, more than EDGESUM_MAX edges). The quad is the cell
+     MaskAtlas.shape would make (the same bounds: a stroke's outline cut to the draw's), its edges the same polygons. */
+  _edgeSum(i,clip){
+    const o=this.ops,k=i*OP_STRIDE,X=this.xo,j=i*XS;
+    if(X[j+14]===1||clipIsCell(clip))return false;
+    const bx0=o[k+21],by0=o[k+22],bw=o[k+23]-bx0,bh=o[k+24]-by0;
+    if(!(bw>0&&bh>0))return true;
+    if(bw*bh>CELL_WHOLE||bh>WHOLE_ROWS||bw>=CELL_PACK)return this._bands(i,clip,bx0,by0,bw,bh);
+    const base=X[j],np=X[j+1],sub0=X[j+2],ns=X[j+3];
+    let P=this.pts,pb=base,pn=np,S=this.subs,sb=sub0,sn=ns,odd=X[j+4]===RULE_EVENODD,tx0=bx0,ty0=by0,w=bw,h=bh;
+    if(X[j+5]===1){
+      /* a stroke's outline has more edges than its path: past half the limit it is the bands', outlined once */
+      if(2*np>EDGESUM_MAX)return this._bands(i,clip,bx0,by0,bw,bh);
+      const out=strokeOutline(P,base,np,S,this.cls,sub0,ns,o[k+2],o[k+3],o[k+4],o[k+5],o[k+6],o[k+7],X[j+6],X[j+7],X[j+8],X[j+9],this.dashes,X[j+10],X[j+11],X[j+12]);
+      P=out.pts;pb=0;pn=out.np;S=out.sub;sb=0;sn=out.ns;odd=false;
+      tx0=Math.max(bx0,Math.floor(out.x0));ty0=Math.max(by0,Math.floor(out.y0));
+      w=Math.min(bx0+bw,Math.ceil(out.x1))-tx0;h=Math.min(by0+bh,Math.ceil(out.y1))-ty0;
+      if(!(w>0&&h>0))return true;
+    }
+    if(pn<3)return true;
+    /* the edges, from the cell's corner, of each contour of three points or more (covPolys); one along a row adds
+       nothing and is left out */
+    let T=this.es,n=this.esN;
+    if(!T||4*(n+pn)>T.length){
+      const t=new Float32Array(Math.max(T?2*T.length:0,Math.ceil((n+pn)/EDGE_W)*4*EDGE_W));
+      if(T)t.set(T.subarray(0,4*n));this.es=T=t;
+    }
+    const start=n;
+    for(let si=0;si<sn;si++){
+      const first=pb+S[sb+si],end=pb+(si+1<sn?S[sb+si+1]:pn);
+      if(end-first<3)continue;
+      let px=P[2*(end-1)]-tx0,py=P[2*(end-1)+1]-ty0;
+      for(let q=first;q<end;q++){
+        const x=P[2*q]-tx0,y=P[2*q+1]-ty0;
+        if(y!==py){
+          if(n-start>=EDGESUM_MAX){this.esN=start;return this._bands(i,clip,bx0,by0,bw,bh);}
+          T[4*n]=px;T[4*n+1]=py;T[4*n+2]=x;T[4*n+3]=y;n++;
+        }
+        px=x;py=y;
+      }
+    }
+    if(n===start)return true;
+    this.esN=n;
+    if(!this.esSrc)this._esTable(T.length/(4*EDGE_W));
+    const cur=this._batch(V_EDGESUM,this.esSrc,o[k+18],0,4,i);
+    if(!cur){this.esN=start;return true;}
+    /* (a rectangle written in pieces takes these numbers piece by piece, _fix, and answers -1) */
+    const cnt=odd?start-n:n-start,size=w+CELL_PACK*h;
+    this.fx=2;this.fxA=start;this.fxB=cnt;this.fxC=size;
+    const vb=this._rect(cur,tx0,ty0,w,h,0,0,1,1,o[k+17]>>>0,clip),V=this.verts;
+    this.fx=0;
+    if(vb>=0){
+      for(let v=0;v<4;v++){const p=(vb+v)*VERT_FLOATS;V[p+7]=start;V[p+8]=cnt;V[p+9]=size;}
+      this.esQuads.push(vb);
+    }
+    this.stage.stats.edgeSum++;
+    return true;
+  }
+  /* A big shape in bands (bandsOf): its edges copied into the layer's table, one quad a band. False: the atlas's. */
+  _bands(i,clip,bx0,by0,bw,bh){
+    if(EDGESUM_FORCE==='small')return false;
+    const st=this.stage,o=this.ops,k=i*OP_STRIDE;
+    const key=shapeKey(this,i,8,null);
+    const C=st.bandCache||(st.bandCache=new Map());
+    let e=C.get(key);
+    if(e===undefined){
+      /* (KEPT FROM A SHAPE'S THIRD SIGHT, bandsOf's note: a first sight's bands go into the arena, a second reads
+         them there, a third copies them out; a shape with no bands, or the atlas's, is kept at once: there is
+         nothing to keep but the answer) */
+      const A=st.bandOnce===false?null:bandArena(st),s=A?A.R.get(key):undefined;
+      if(s!==undefined){
+        if(A.M[s*BAND_SLOT+9]===0){A.M[s*BAND_SLOT+9]=1;e=bandAt(A,s);}
+        else{e=bandOwn(A,s);A.R.delete(key);}
+      }else{
+        st.stats.bandsMade++;
+        e=bandsOf(this,i,bx0,by0,bw,bh,A===null);
+        if(e===BANDS_ONCE&&!bandNote(A,key,e))e=bandsKept(e);
+      }
+      if(e!==BANDS_ONCE){
+        if(C.size>=BAND_KEEP||st.bandFloats>=BAND_FLOATS){C.clear();st.bandFloats=0;}
+        C.set(key,e);if(e)st.bandFloats=(st.bandFloats||0)+(e.T?e.T.length:0)+(e.B?e.B.length:0);
+      }
+    }
+    if(e===null)return false;
+    if(e.nb===0)return true;
+    let T=this.es,n=this.esN;
+    if(!T||4*(n+e.n)>T.length){
+      const t=new Float32Array(Math.max(T?2*T.length:0,Math.ceil((n+e.n)/EDGE_W)*4*EDGE_W));
+      if(T)t.set(T.subarray(0,4*n));this.es=T=t;
+    }
+    if(!this.esSrc)this._esTable(T.length/(4*EDGE_W));
+    const cur=this._batch(V_EDGESUM,this.esSrc,o[k+18],0,4*e.nb,i);
+    if(!cur)return true;
+    const once=e===BANDS_ONCE,b0=once?e.b0:0;
+    if(once){const OT=e.T,t0=e.t0;for(let q=0,m=4*e.n,at=4*n;q<m;q++)T[at+q]=OT[t0+q];}
+    else T.set(e.T,4*n);
+    this.esN=n+e.n;
+    const tx0=bx0+e.ox,ty0=by0+e.oy,size=e.w+CELL_PACK*e.h,colour=o[k+17]>>>0,V=this.verts,B=e.B;
+    for(let q=0;q<e.nb;q++){
+      const a=b0+6*q,qx=B[a],qy=B[a+1],qw=B[a+2],qh=B[a+3];
+      const cnt=e.odd?-B[a+5]:B[a+5];
+      this.fx=2;this.fxA=n+B[a+4];this.fxB=cnt;this.fxC=size;
+      const vb=this._rect(cur,tx0+qx,ty0+qy,qw,qh,qx,qy,1,1,colour,clip);
+      if(vb>=0){
+        for(let v=0;v<4;v++){const p=(vb+v)*VERT_FLOATS;V[p+7]=n+B[a+4];V[p+8]=cnt;V[p+9]=size;}
+        this.esQuads.push(vb);
+      }
+    }
+    this.fx=0;
+    st.stats.bands++;st.stats.bandQuads+=e.nb;
+    return true;
+  }
+  /* the table's texture, rows tall: a new one when the table outgrew the last (this build's batches read the new one) */
+  _esTable(rows){
+    const st=this.stage,old=this.esSrc;
+    const src=new st.P.BufferImageSource({resource:this.es,width:EDGE_W,height:rows,format:'rgba32float',
+      alphaMode:'no-premultiply-alpha',scaleMode:'nearest',addressMode:'clamp-to-edge',autoGenerateMipmaps:false});
+    if(old){
+      for(let q=0;q<this.bn;q++)if(this.batches[q].src===old)this.batches[q].src=src;
+      /* (the other list of a build that writes two, THE CELLS ... THAT NEED A TARGET) */
+      {const S=this.pkS;for(let q=0;q<S.bn;q++)if(S.batches[q].src===old)S.batches[q].src=src;}
+      st.unbind?.(old);try{old.destroy();}catch(_){}st.esBytes-=old.width*old.height*16;
+    }
+    this.esSrc=src;this.esNew=true;st.esBytes+=EDGE_W*rows*16;st.textures?.account?.('edgesum',st.esBytes);
+  }
+  /* the end of a build: the table's texture as tall as the table and uploaded, each quad told its height; a layer
+     that drew no small shape holds no table.
+     THE TABLE KEPT BETWEEN BUILDS (part b's under step, 12 Dec 2026; the lab read about 210 KB a frame going up at 3x
+     with the floor and the effects under the figures in the scene). A layer is built again whenever anything on it
+     changed, and most of what changes on the effects' canvases is no edge: a pool's or a shadow's opacity, a
+     picture beside the shapes, another layer's atlas. The table was sent whole after every build all the same. Now
+     the layer keeps a copy of the edges its texture holds, and a build whose edges are those again, number for
+     number, sends nothing (stats.esHeld; esSent counts the tables sent). The copy costs the table's size in the
+     page's memory and one pass over it a build. A texture made in this build goes up whole when it is first drawn;
+     one PixiJS let go, or a context that came back, is made again from the table as it stands, which is what it
+     held.
+     ONLY WHAT CHANGED IS SENT (the lab's second reading, 12 Dec 2026 20:08 UTC: in a busy stretch the effects'
+     edges are others at every build, held 0, and each send was the whole table at the largest size it ever had, 256
+     by 48, 196 KB, whatever the build used of it: a table grows by doubling and never shrinks). A build whose edges
+     are not the texture's sends the texels from the first number that differs to the last, and no texel past the
+     build's own edges (BufferImageSource.update(from, to), the engine's ranged upload, as the atlases'); a shape that
+     kept its edges ahead of one that changed, or behind it, is not sent again. stats.esBytes counts what went up.
+     (The first form of this, f2f78c28a, kept its claim on a longer table through a shorter build that was held:
+     after a context came back, a build that grew back to the older edges could be held over a texture whose tail was
+     the table's leftovers. The claim now ends at the build's own edges.) */
+  _esEnd(){
+    if(!this.esN){if(this.esSrc)this._esDrop();return;}
+    const rows=this.es.length/(4*EDGE_W),T=this.es,n=4*this.esN,st=this.stage;
+    if(this.esSrc.height!==rows||this.esSrc.resource!==T)this._esTable(rows);
+    let U=this.esUp;
+    if(this.esNew||!U||U.length!==T.length){
+      /* (a texture made in this build: whole, at its first draw) */
+      const made=this.esNew;
+      this.esNew=false;
+      if(!U||U.length!==T.length)U=this.esUp=new Float32Array(T.length);
+      if(!made)this.esSrc.update();
+      U.set(n===T.length?T:T.subarray(0,n));this.esUpN=n;
+      st.stats.esSent++;st.stats.esBytes+=4*T.length;
+    }else{
+      /* the numbers the texture is known to hold are U's first esUpN; the build's first n are compared with them */
+      const m=Math.min(n,this.esUpN);
+      let a=0;
+      while(a<m&&T[a]===U[a])a++;
+      if(a===n)st.stats.esHeld++;
+      else{
+        let z=n;
+        if(n<=this.esUpN)while(z>a+1&&T[z-1]===U[z-1])z--;
+        const lo=a>>2,hi=(z+3)>>2;
+        this.esSrc.update(lo,hi);
+        U.set(T.subarray(4*lo,4*hi),4*lo);
+        st.stats.esSent++;st.stats.esBytes+=16*(hi-lo);
+      }
+      /* NO MORE IS CLAIMED THAN THE BUILD'S OWN EDGES. Past them the table is not the texture's any more: a shape
+         that left for the bands or the atlas wrote its first edges there before it left (_edgeSum's EDGESUM_MAX),
+         and a texture made again from the table (a context that came back) holds those. So a build that grows
+         again sends its tail, whatever an older build put there. */
+      this.esUpN=n;
+    }
+    const V=this.verts,ih=1/rows;
+    for(const vb of this.esQuads)for(let v=0;v<4;v++)V[(vb+v)*VERT_FLOATS+10]=ih;
+  }
+}
+/* the area of a convex polygon of the build's (shoelace), in layer pixels */
+function polyArea(p,n){let s=0;for(let j=0;j<n;j++){const a=j*POLY_FLOATS,c=((j+1)%n)*POLY_FLOATS;s+=p[a]*p[c+1]-p[c]*p[a+1];}return Math.abs(s)/2;}
+const Q=new Float64Array(4*POLY_FLOATS),QA=new Float64Array(POLY_FLOATS*(4+CLIP_MAX+8)),QB=new Float64Array(POLY_FLOATS*(4+CLIP_MAX+8));
+const QC=new Float64Array(POLY_FLOATS*(4+CLIP_MAX+16)),QD=new Float64Array(POLY_FLOATS*(4+CLIP_MAX+16));
+/* (THE CELLS OF AN ISOLATED LAYER THAT NEED A TARGET: a polygon of the build's cut again at a piece's rectangle) */
+/* (A DRAW CUT AS THE GPU READS IT WHOLE, _pkFan: the draw's vertices as its program reads them, their places on the
+   GPU's grid, a triangle of it and its part inside a rectangle) */
+/* (A DRAW CUT AS THE GPU READS IT WHOLE, the cut itself: the part of a polygon, n points, on one side of a line
+   across (way 0) or down (1), sign 1 the side past the line. A point within PK_NEAR of the line is on it, so no
+   two corners of a piece come nearer than that: see _pkFan.) */
+const PK_ROOM=0.25,PK_NEAR=0.125;
+function pkCut(src,n,dst,way,line,sign){
+  let m=0;
+  for(let i=0;i<n;i++){
+    const j=i+1===n?0:i+1,pi=2*i,pj=2*j;
+    let si=sign*(src[pi+way]-line),sj=sign*(src[pj+way]-line);
+    if(si<PK_NEAR&&si>-PK_NEAR)si=0;
+    if(sj<PK_NEAR&&sj>-PK_NEAR)sj=0;
+    if(si>=0){dst[2*m]=src[pi];dst[2*m+1]=src[pi+1];m++;}
+    if((si>=0)!==(sj>=0)&&si!==0&&sj!==0){
+      const t=si/(si-sj),o=1-way;
+      dst[2*m+way]=line;dst[2*m+o]=src[pi+o]+(src[pj+o]-src[pi+o])*t;m++;
+    }
+  }
+  return m;
+}
+/* (whether four vertices as a program reads them, V, are a rectangle along the axes where the GPU puts them (GX,
+   GY) whose two triangles read one plane: every number of a vertex goes evenly across it, the first and the third
+   together what the second and the fourth are. The vertex beside the first across, 1 or 3 (the one down from it
+   is the other); 0 where it is no such rectangle, and the draw is cut triangle by triangle.) */
+function pkQuadWay(V,GX,GY){
+  let ix=0;
+  if(GY[0]===GY[1]&&GX[1]===GX[2]&&GY[2]===GY[3]&&GX[3]===GX[0])ix=1;
+  else if(GX[0]===GX[1]&&GY[1]===GY[2]&&GX[2]===GX[3]&&GY[3]===GY[0])ix=3;
+  else return 0;
+  const F=VERT_FLOATS;
+  for(let f=2;f<F;f++){
+    if(f>=4&&f<=6)continue;
+    const a=V[f],b=V[F+f],c=V[2*F+f],d=V[3*F+f];
+    if(Math.abs(a+c-b-d)>1e-5*(Math.abs(a)+Math.abs(b)+Math.abs(c)+Math.abs(d))+1e-9)return 0;
+  }
+  return ix;
+}
+const PK_SV=new Float32Array(VERT_FLOATS*(4+CLIP_MAX+24)),PK_SU=new Uint32Array(PK_SV.buffer);
+const PK_GX=new Float64Array(4+CLIP_MAX+24),PK_GY=new Float64Array(4+CLIP_MAX+24),PK_T=new Float64Array(6),PK_CA=new Float64Array(16),PK_CB=new Float64Array(16);
+/* what Layer._poly is told of the draw whose polygons it writes */
+const EMIT={colour:0,slopes:0,cf:null,cx0:0,cy0:0,cx1:0,cy1:0,Ws:0,Ht:0,variant:0,grad:null,mu:0,mv:0,ku:0,kv:0,mx:0,my:0};
+
+/* ---- THE GPU SURFACE ---- */
+class GpuSurface{
+  constructor(stage,options){
+    this.stage=stage;this.kind='gpu';
+    this.root=options.root;this.host=options.host||options.root;
+    this.strict=options.strict===true;
+    this.layers=[];this.bands=[];this.sheets=new Set();this.disposed=false;this.keeps=null;
+    this.hostX=0;this.hostY=0;this.stageX=0;this.stageY=0;this.snapK=0;this.measuredRoot=null;this.rootBox=false;this.zoom=1;
+    /* THE UPPER DECK: the stacking level this surface's deck starts at, 0 while it has none */
+    this.deckZ=0;
+    /* D17: made with the stage's answer unless the match's switch says otherwise, and kept for the surface's life */
+    const sc=typeof options.scale==='number'?options.scale:NaN;
+    this.scale=Number.isFinite(sc)?Math.min(1,Math.max(SCALE_MIN,sc)):stage.answerScale||1;
+    this.step=typeof options.step==='string'?options.step:stage.answerStep||'';
+    /* THE CELEBRATIONS on this board: the match's switch (Stage.fit), else the lab's and the suites' global */
+    this.celebrations=typeof options.celebrate==='boolean'?options.celebrate:celebrationsOn(undefined)===true;
+    /* THE SHOW LIGHTS on this board: the parts on (the build's constants, the lab's globals), read once as the board
+       is made; what its board told them (showLights) */
+    this.showOn=showFlags();this.showTold=null;
+  }
+  context(canvas,attrs){
+    if(this.disposed)return canvas.getContext('2d',attrs);
+    const known=canvas.__hrLayer;
+    if(known&&known.surface===this)return known.painter;
+    const layer=new Layer(this,canvas,attrs);
+    this.layers.push(layer);
+    this.stage.layersChanged();
+    return layer.painter;
+  }
+  offscreen(w,h){return versionedCanvas(w,h);}
+  /* THE UPPER DECK. deckPath(): the way this page's stage would show a deck, 'bitmap' or 'copy', '' where it has none
+     (the module then keeps its upper layers, and with them all of part b, as page canvases). deck(z): from now on this
+     surface's layers at stacking level z and up (7 when not given, where today's effects canvas stands) are shown over
+     the page by the deck's canvas; answers the path, '' where there is no deck. deckInfo(): the path and how many
+     passes were brought to the deck's canvas, null while this surface has no deck. Today's canvases answer '' and
+     null (CanvasSurface). */
+  deckPath(){const D=this.disposed?null:this.stage.deck;return D?D.path:'';}
+  deck(z){
+    const D=this.disposed?null:this.stage.deck;
+    if(!D)return '';
+    const n=Number.isFinite(z)&&z>=1?Math.floor(z):DECK_Z;
+    if(this.deckZ!==n){
+      this.deckZ=n;
+      if(this.stage.active===this){this.stage._deckPlace(this);this.stage.layersChanged();}
+    }
+    return D.path;
+  }
+  deckInfo(){
+    const D=this.disposed||!(this.deckZ>0)?null:this.stage.deck;
+    if(!D)return null;
+    /* (THE UPPER DECK'S PATCH WAY's counts beside them, Stage.deckInfo) */
+    const i=this.stage.deckInfo();
+    return {path:D.path,copies:D.copies,reads:i.reads,patches:i.patches,patchPx:i.patchPx,stripBytes:i.stripBytes,fulls:i.fulls,dropped:i.dropped,boxes:i.boxes,boxPx:i.boxPx,lates:i.lates,ms:i.ms};
+  }
+  /* D10's bands above the page: ordinary 2D canvases, made here so they stack where today's effects canvas does. */
+  band(name,z=7){
+    const c=document.createElement('canvas');
+    c.className='gpu-band gpu-band-'+String(name||'band');
+    c.setAttribute('aria-hidden','true');
+    c.style.cssText='position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:'+(z|0)+';visibility:hidden;';
+    (this.host||this.root).appendChild(c);
+    this.bands.push(c);
+    return c;
+  }
+  /* A file picture (a performer sheet, a scenery picture) kept in graphics memory by the stage's store and asked for
+     by its versioned URL (TEXTURES has the whole of it). options: rects, the frames' rectangles [x, y, w, h] in the
+     picture's own pixels (frame(i, out) answers the i-th; a row with no drawing is null); size, [w, h] of the picture
+     where the module knows it; load, the module's own download, (url, why) => a promise of the picture's bytes (a
+     Blob, an ArrayBuffer, or an ImageBitmap decoded on a thread of the module's), why being 'first' or 'restore';
+     ready, called with the handle every time the picture has come to the GPU (after a context loss again), from the
+     stage's own task and never inside the call that asked. The handle is this surface's until its release() or the
+     surface's dispose(). Null on a surface that is gone; today's canvases answer null (CanvasSurface.sheet). */
+  sheet(url,options){
+    if(this.disposed)return null;
+    const h=this.stage.textures.sheet(this,url,options);
+    if(h)this.sheets.add(h);
+    return h;
+  }
+  /* THE LINK'S RATE, to read only: what the page's own finished downloads of game art measured (linkRate: their bytes
+     over the time their bodies took, in bytes a millisecond, the number behind report().linkKBps), 0 where none is
+     measured yet and on a surface that is gone; today's canvases answer 0 (CanvasSurface.linkRate). For a module on a
+     board and the labs: the engine hold reads the module's own linkRate(), as no surface exists at the search. (The
+     park module's entrance-beside rule, which read this first, was priced and dropped at 10:12 UTC 12 Dec 2026.) */
+  linkRate(){
+    if(this.disposed)return 0;
+    try{const r=linkRate();return r>0&&Number.isFinite(r)?r:0;}catch(error){this.stage._fault(error);return 0;}
+  }
+  /* THE FILES KEPT: the store's files (by the URL they were asked by) this board keeps past their idle time, a figure
+     of their card standing on it; each call names the whole list ([] for none), and a Surface that goes keeps none.
+     They yield to the budget the moment the store needs room (Textures._trim). */
+  keep(urls){
+    if(this.disposed)return;
+    try{
+      this.keeps=new Set(Array.isArray(urls)?urls.filter(u=>typeof u==='string'&&u):[]);
+      this.stage.textures?._sweepSoon();
+    }catch(error){this.stage._fault(error);}
+  }
+  /* D10: frames of a store sheet as pictures a 2D canvas draws (FrameCopies has the whole of it). frameCopies(sheet,
+     frames) answers a hold (release() when the carry ends), null on a surface that is gone or for no sheet of the
+     store; frameCopy(sheet, i) answers frame i's copy (an ImageBitmap of the frame's own size) or null while it is not
+     made: skip the draw. */
+  frameCopies(sheet,frames){
+    if(this.disposed)return null;
+    return this.stage.textures.frameCopies.hold(this,sheet,frames);
+  }
+  frameCopy(sheet,i){
+    if(this.disposed||!(sheet instanceof SheetHandle))return null;
+    return this.stage.textures.frameCopies.get(sheet,i);
+  }
+  release(img){
+    if(img instanceof SheetHandle){img.release();return;}
+    if(img instanceof Pic)return;
+    this.stage.textures?.release(img);
+  }
+  /* A PICTURE HELD BY THE PARTS DRAWN (Textures.part): a module says of a picture it hands its draws, an image or a
+     bitmap, that it is an atlas drawn a few rectangles at a time. The store then holds the rectangles drawn and not
+     the whole picture; what is drawn does not change. Said once a picture, for the page (a later Surface draws it
+     the same way); any other kind of picture is left as it is. */
+  byParts(img){
+    if(!(typeof ImageBitmap!=='undefined'&&img instanceof ImageBitmap)&&!(typeof HTMLImageElement!=='undefined'&&img instanceof HTMLImageElement))return;
+    if(BY_PARTS.has(img)||PARTS_LEFT.has(img))return;
+    BY_PARTS.add(img);
+    this.stage.textures?.byParts(img);
+  }
+  /* Whether the Painter draws a kind of call (PAINTER_DRAWS); today's canvases draw every kind. */
+  can(name){return PAINTER_DRAWS.has(String(name));}
+  /* The same Web Animation a module plays on all of its layers' canvases (the board shake: the effects animate every
+     board canvas's translate with one set of keyframes), played on the stage canvas, so the whole scene moves with them
+     as the browser moves today's canvases. A layer's own canvas shows nothing under the Surface, so its animation alone
+     moved nothing (Tests, 11 Dec: the ground still while today's shook, up to 218 levels over 505k pixels at 2x). The
+     stage measures its layers from the root, which no such animation moves (_measure). Answers the Animation, or null
+     where this surface is not the one on the stage. */
+  animate(keyframes,options){
+    const c=this.stage.canvas;
+    if(this.disposed||this.stage.active!==this||!c||typeof c.animate!=='function')return null;
+    /* (THE UPPER DECK's canvas shows this surface's upper layers: it moves with the stage's) */
+    const D=this.deckZ>0?this.stage.deck:null;
+    if(D&&D.el.isConnected&&typeof D.el.animate==='function'){try{D.el.animate(keyframes,options);}catch(error){this.stage._fault(error);}}
+    /* (THE UPPER DECK'S PATCH WAY: the boxes between take the shake's reach while it runs) */
+    if(D&&D.patch){try{D.patch.shake(keyframes,options);}catch(error){this.stage._fault(error);}}
+    try{return c.animate(keyframes,options);}catch(error){this.stage._fault(error);return null;}
+  }
+  /* THE CELEBRATIONS: kind 'win' (your Ovation; at, the won stage's crown point) or 'ko' (your glove's knockout of a
+     rival's act; at, its body's centre), at = {x, y} in the board's own CSS px (the host's, as the effects module
+     measures it). The stage draws it at the top of its scene; true where it plays. False, drawing nothing, where this
+     board's switch has them off, on a surface that is not the one on the stage, under a lost context and on today's
+     canvases (CanvasSurface has no celebrate). */
+  celebrate(kind,at){
+    /* (THE SHOW LIGHTS' mood answers the same moments, whether the celebrations are on or not) */
+    if(!this.disposed&&this.showOn&&this.showOn.mood&&this.stage.active===this)try{this.stage.showMoment(this,kind,at);}catch(error){this.stage._fault(error);}
+    if(this.disposed||!this.celebrations||this.stage.active!==this)return false;
+    try{return this.stage.celebrate(this,kind,at)===true;}catch(error){this.stage._fault(error);return false;}
+  }
+  /* A knockout decided (its exit starts, frames before its strike calls celebrate('ko')): the stage makes the knockout's
+     target at its next drawing, so no strike frame pays for it, and lets it go after the window. True where it will. */
+  celebrateSoon(kind){
+    if(this.disposed||!this.celebrations||this.stage.active!==this)return false;
+    try{return this.stage.celebrateSoon(this,kind)===true;}catch(error){this.stage._fault(error);return false;}
+  }
+  /* THE SHOW LIGHTS: the board tells its Reduce Motion (rm), its stages' boxes (stages: by stage, the boxes its
+     stageClip gives, {x, y, w, h, r} in the board's CSS px, null for a stage it has not), each stage's newest card
+     (targets: by stage, {x, y, s, uid}, its middle at rest and its height in the board's CSS px, null with none) and
+     the stages won (closed: by stage), whenever any of them changes (rivals-route-parkfx.js). True where any of them
+     draws on this board; nothing draws before the first tell. */
+  showLights(o){
+    if(this.disposed||!this.showOn||!o||typeof o!=='object')return false;
+    try{return this.stage.showTell(this,o)===true;}catch(error){this.stage._fault(error);return false;}
+  }
+  /* stage i's hype has reached 80% of the Crowd (rivals-route-parkfx.js 'near-crowd'): its glint, where the glint is
+     on and this board is drawn. True where it plays. */
+  showGlint(i){
+    if(this.disposed||!this.showOn||!this.showOn.sheen)return false;
+    try{return this.stage.showGlint(this,i)===true;}catch(error){this.stage._fault(error);return false;}
+  }
+  activate(){this.stage.attach(this);}
+  dispose(){
+    if(this.disposed)return;this.disposed=true;
+    for(const l of this.layers)l.dispose();
+    this.layers.length=0;
+    for(const h of [...this.sheets])h.release();
+    for(const b of this.bands)try{b.remove();}catch(_){}
+    this.bands.length=0;
+    this.stage.surfaceGone(this);
+    this.stage.textures?.surfaceOff(this);
+  }
+}
+
+/* ---- THE CELEBRATIONS ----
+   (owner, 12 Dec 2026 11:13 UTC, on the graphics headroom demo: "I like knockout and win confetti. Include both in this
+   wave if there's no performance loss"; Integration's ruling of 11:18 UTC) Two moments the stage draws itself, as the
+   demo drew them (tools/match-renderer/kit/gpu-kit.js, its scenes "Win confetti" and "Knockout"): the WIN CONFETTI at
+   your Ovation (about 1,100 confetti from the bottom corners of the screen, 50 coins and 70 sparkles from the won stage's
+   crown point) and the KNOCKOUT where your glove knocks out a rival's act (a ripple, a short zoom punch and a flash over
+   the whole scene, sparks, a ring and sparkles at its body). The effects module asks for them (rivals-route-parkfx.js,
+   THE CELEBRATIONS) through its Surface, celebrate(kind, at).
+   Where: the last draw of the stage's lower pass, over every layer the stage canvas shows (the figures, once pk-fig is
+   one) and under everything the page lays over that canvas: the tiles' marks (the level coin, the Show Time bar), the
+   air's and the effects' own canvases (pk-air and pfx-c, z 7 in #m-board; pfx-c draws the Ovation's and the KO's own
+   effects), the HUD and every other element. With THE UPPER DECK that order stays (Integration, 12 Dec 2026 19:15
+   UTC): pk-air and pfx-c are then layers of the scene, drawn in the deck's pass and shown over the marks, and these
+   stay under them, the lower pass's last draw; the knockout's target takes the lower pass only. It is what the owner
+   saw and approved (the in-game video, pk-air and pfx-c page canvases over the stage), it keeps the marks over
+   everything under them, and it needs no second target.
+   How: every particle is written once, at its moment, into a buffer the graphics chip moves (one draw a kind: the
+   confetti and coins on the normal blend, the sparks, ring and sparkles added); every shape is drawn by its formula at
+   the pixel it lands on (no picture, no texture), and the sparkles', sparks' and ring's glow is drawn inside their own
+   draw (the demo's glow chain's halo as one gaussian of each particle's own energy: no render texture, no pass). The
+   knockout's 0.85 s render the scene into a target the size of the screen and draw it to the screen through one pass;
+   that target is made as the board seats and kept while a board with celebrations is up (texMb counts it). Nothing is
+   drawn and nothing is asked of the frame loop outside the moments; one render after a moment ends clears its last
+   pieces. Every program is compiled off screen before the first match that may need it (Stage start; else as the board
+   seats), never at the moment.
+   Switches: the server's match_renderer.celebrate ('1': on) with the GPU Surface (RivalsMatchRenderer, Celebrations);
+   globalThis.__PARK_CELEBRATE__ (true or false) wins over it for the lab and the suites. Off, the stage makes no program,
+   no buffer and no target for them and draws nothing. Today's canvases never draw them, and under Reduce Motion the
+   effects module never asks (decoration, D-162). One look on every phone (D-198).
+   THE KNOCKOUT'S WAYS (13 Dec 2026, after the phone round: the Galaxy A50's knockout windows read 21 to 25 fps with
+   them on against 38 to 40 off; Integration's go of 12:23 UTC for a lab switch, default unchanged): 'full', the
+   knockout as built and approved; 'light', the same look for less work (the ripple's math only near its ring, the
+   zoom's taps as few as keep each step within CEL_LIGHT.step device px, its sums at medium precision, the pass left out
+   once the ripple moves less than half a pixel and adds less than half a level); 'flash', no target and no pass (the
+   ripple and the punch left out; the sparks, ring and sparkles stay, the flash drawn as one added quad over the lower
+   pass). globalThis.__PARK_CEL_KO__ picks one for the lab, the suites and the phone round; anything else is 'flash'.
+   Players get 'flash': the owner's choice (13 Dec 2026, 13:04 UTC, on the A50's run of the three: full 28.7 and 32.3
+   fps in its knockout windows, light 31.1 and 31.0, flash 36.8 and 33.2, none 37.7). 'full' and 'light' stay for the
+   lab. */
+const CEL_SHAPE=Object.freeze({STAR:1,CONFETTI:2,COIN:3,STREAK:4,RING:5});
+/* the demo's presets (gpu-kit.js PRESETS): half sizes and speeds in CSS px */
+const CEL_PRESETS=Object.freeze({
+  confetti:{n:[500,600],shape:CEL_SHAPE.CONFETTI,angle:-Math.PI/2,spread:0.55,speed:[420,880],gravity:[260,340],drag:[1.3,1.9],
+    life:[3.2,4.6],size:[3.2,5.2],sizeEnd:1,spin:[-6,6],flip:[5,12],sway:[6,16],
+    colors:[0xff5a7a,0xffd34d,0x5ad1ff,0x9dff6a,0xc27bff,0xffffff]},
+  sparkles:{n:[60,80],shape:CEL_SHAPE.STAR,spread:Math.PI,speed:[40,220],gravity:[40,90],drag:[1.5,2.5],life:[0.7,1.4],
+    size:[5,11],sizeEnd:0.2,spin:[-2,2],colors:[0xfff3c4,0xffe08a,0xffffff]},
+  coins:{n:[40,52],shape:CEL_SHAPE.COIN,angle:-Math.PI/2,spread:0.7,speed:[380,620],gravity:[900,1100],drag:[0.2,0.4],
+    life:[1.3,1.8],size:[6,8],sizeEnd:1,spin:[0,0],flip:[8,16],colors:[0xffc63a]},
+  sparks:{n:[70,90],shape:CEL_SHAPE.STREAK,spread:Math.PI,speed:[260,720],gravity:[300,500],drag:[2.2,3.2],life:[0.45,0.9],
+    size:[4,6],sizeEnd:0.3,stretch:0.012,colors:[0xfff1b0,0xffb347,0xffffff]},
+  ring:{n:1,shape:CEL_SHAPE.RING,spread:0,speed:0,life:0.55,size:[10,10],sizeEnd:16,colors:[0xfff4d8],alpha:0.85},
+});
+/* the demo's glow: strength 1.15, its chain's blur about 8.5 device px at any density */
+const CEL_HALO=Object.freeze([1.15,8.5]);
+/* the knockout's post (the demo's): ripple, zoom punch, flash */
+const CEL_RIPPLE=Object.freeze({strength:0.04,speed:0.95,life:0.85,width:0.035});
+const CEL_PUNCH=Object.freeze({strength:0.55,life:0.32});
+const CEL_FLASH=Object.freeze({color:0xfff4dc,amount:0.18,life:0.2});
+/* how long a knockout decided keeps its target made, waiting for its strike (the strike comes 0.06 s after its exit
+   starts, rivals-route-parkfx.js exit; the window then keeps it), in ms on the frames' clock */
+const CEL_SOON_MS=1000;
+/* where the win's confetti leave: the screen's bottom corners, 140 px up, thrown in and up (the demo's cannons) */
+const CEL_CORNER=Object.freeze({x:0.04,up:140,angle:[-1.12,-2.02],box:[10,40]});
+
+/* The particles' vertex (gpu-kit.js PART_VERTEX, the shapes these two moments use): each particle's own life on the
+   clock, its flight under gravity and drag, its spin and flutter, its size and fade; HALO, its glow's gaussian, the quad
+   grown to hold three sigmas of it. */
+const CEL_VERTEX=`in vec2 aCorner;
+in vec4 aA;
+in vec4 aB;
+in vec4 aC;
+in vec4 aD;
+in vec4 aColor;
+uniform mat3 uProjectionMatrix;
+uniform mat3 uWorldTransformMatrix;
+uniform mat3 uTransformMatrix;
+uniform vec4 uClock;
+#ifdef HALO
+uniform vec4 uHalo;
+out vec4 vHalo;
+#endif
+out vec2 vUV;
+out vec4 vColor;
+out vec4 vShape;
+void main(void){
+  float shape=aD.w;
+  float life=aA.w;
+  float age=uClock.x-aA.z;
+  if(age<0.0||age>life){gl_Position=vec4(2.0,2.0,2.0,1.0);vUV=vec2(0.0);vColor=vec4(0.0);vShape=vec4(0.0);
+#ifdef HALO
+    vHalo=vec4(0.0);
+#endif
+    return;}
+  float k=aB.w;
+  float e=exp(-k*age);
+  float m=k>0.0001?(1.0-e)/k:age;
+  float g=k>0.0001?(age-m)/k:0.5*age*age;
+  vec2 p=aA.xy+aB.xy*m+vec2(0.0,aB.z*g);
+  float seed=aD.x;
+  p.x+=aD.y*sin(seed*6.2831853+age*(1.7+seed*2.3));
+  float u=age/life;
+  float size=mix(aC.x,aC.y,u);
+  vec2 c=aCorner;
+  float shade=1.0;
+  vec2 ax;
+  vec2 ay;
+  vec2 hw=vec2(size);
+  if(shape>3.5&&shape<4.5){
+    vec2 v=aB.xy*e+vec2(0.0,aB.z*m);
+    float sp=length(v);
+    ax=sp>0.001?v/sp:vec2(1.0,0.0);
+    ay=vec2(-ax.y,ax.x);
+    hw=vec2(size*(1.0+sp*aC.w),size*0.22);
+    c=c*hw;
+  }else{
+    float ang=aC.z+aC.w*age;
+    float cs=cos(ang);
+    float sn=sin(ang);
+    ax=vec2(cs,sn);
+    ay=vec2(-sn,cs);
+    float flip=aD.z>0.0?cos(aD.z*age+seed*6.2831853):1.0;
+    shade=abs(flip);
+    c=vec2(c.x*size*flip,c.y*size);
+  }
+  vUV=aCorner;
+#ifdef HALO
+  {
+    vec2 h=max(hw*uClock.z,vec2(0.001));
+    float sg=uHalo.y;
+    vec2 gr=vec2(1.0);
+    if(shape>4.5){
+      float st2=(sg/h.x)*(sg/h.x)+0.0061728;
+      vHalo=vec4(uHalo.x*sqrt(0.0061728/st2),0.5/st2,0.5/st2,0.8);
+      gr=vec2(max(1.0,0.8+3.0*sqrt(st2)));
+    }else{
+      float E=1.5;float mx=0.2639;vec2 vr=vec2(0.1609,0.2);
+      if(shape<1.5){float kk=0.175*h.x;E=0.845*(0.2244+4.0*(1.0-exp(-kk))/max(kk,0.001));vr=vec2(0.055+0.4/(kk+1.3));mx=0.0;}
+      vec2 s2=(sg/h)*(sg/h)+vr;
+      vHalo=vec4(uHalo.x*E/(6.2831853*sqrt(s2.x*s2.y)),0.5/s2.x,0.5/s2.y,mx);
+      gr=max(vec2(1.0),vec2(abs(mx),0.0)+3.0*sqrt(s2));
+    }
+    c*=gr;
+    vUV=aCorner*gr;
+  }
+#endif
+  p+=ax*c.x+ay*c.y;
+  mat3 mt=uProjectionMatrix*uWorldTransformMatrix*uTransformMatrix;
+  gl_Position=vec4((mt*vec3(p,1.0)).xy,0.0,1.0);
+  float fade=smoothstep(0.0,0.06,u)*(1.0-smoothstep(0.72,1.0,u));
+  float a=aColor.a*fade;
+  vColor=vec4(aColor.rgb*a,a);
+  vShape=vec4(shape,size*uClock.z,shade,seed);
+}`;
+/* Each shape by its formula at the pixel it lands on, anti-aliased over one device pixel (gpu-kit.js PART_FRAGMENT). */
+const CEL_FRAGMENT=`in vec2 vUV;
+in vec4 vColor;
+in vec4 vShape;
+#ifdef HALO
+in vec4 vHalo;
+#endif
+void main(void){
+  vec2 q=vUV;
+  float s=vShape.x;
+  float px=max(vShape.y,1.0);
+  float a=0.0;
+  vec3 tint=vec3(1.0);
+  vec3 spec=vec3(0.0);
+  if(s<1.5){
+    vec2 b=abs(q);
+    float core=exp(-dot(q,q)*14.0);
+    float rays=exp(-b.x*px*0.35)*max(0.0,1.0-b.y)+exp(-b.y*px*0.35)*max(0.0,1.0-b.x);
+    a=min(1.0,core+rays);
+  }else if(s<2.5){
+    vec2 b=abs(q)-vec2(1.0,0.5);
+    float d=max(b.x,b.y)*px*0.5;
+    a=clamp(0.5-d,0.0,1.0);
+    tint=vec3(0.5+0.5*vShape.z);
+  }else if(s<3.5){
+    float r=length(q);
+    a=clamp((1.0-r)*px*0.5+0.5,0.0,1.0);
+    float rim=smoothstep(0.66,0.78,r);
+    tint=vec3((0.72+0.4*vShape.z)*(1.0-0.3*rim));
+    float band=q.x*0.7+q.y*0.7;
+    spec=vec3(smoothstep(0.82,1.0,vShape.z)*exp(-band*band*10.0)*0.8);
+  }else if(s<4.5){
+    a=smoothstep(-1.0,0.5,q.x)*(1.0-smoothstep(0.75,1.0,q.x))*max(0.0,1.0-q.y*q.y);
+  }else{
+    float x=(length(q)-0.8)*9.0;
+    a=exp(-x*x);
+  }
+#ifdef HALO
+  a*=step(max(abs(q.x),abs(q.y)),1.0);
+  float hl;
+  if(s>4.5){float d=length(q)-vHalo.w;hl=vHalo.x*exp(-d*d*vHalo.y);}
+  else{float dx=q.x-vHalo.w;hl=vHalo.x*exp(-dx*dx*vHalo.y-q.y*q.y*vHalo.z);}
+  finalColor=vec4(vColor.rgb*tint+spec*vColor.a,vColor.a)*a+vColor*hl;
+#else
+  finalColor=vec4(vColor.rgb*tint+spec*vColor.a,vColor.a)*a;
+#endif
+}`;
+/* The knockout's pass (gpu-kit.js POST_FRAGMENT with its grade, vignette and haze left out, as the knockout drew none):
+   two ripples move the fetch, ZOOM adds the punch's radial blur of 10 fetches toward its centre, and the flash. A quad
+   in clip space; uPass.x -1 onto the screen (GL's rows, bottom first), so vUV's v is 0 at the top either way.
+   A ripple's band is exp(-x*x): past 4 widths from its ring it is under 1.2e-7, so it moves the fetch by under 6e-5 of a
+   device pixel at 3x and adds under 1e-4 of a level, and its math is not worked out there (13 Dec 2026, the full
+   knockout's thread: the same picture, cel-pass-bench.mjs reads 0 pixels apart on the warp and 3 of 3.8 million one level
+   apart on the punch at 3x; a phone's GPU skips the math for the screen away from the ring, the cloud lab's SwiftShader
+   does not, so the lab prices it the same). */
+const CEL_PASS_VERTEX=`in vec2 aPos;
+uniform vec4 uPass;
+out vec2 vUV;
+void main(void){
+  vUV=aPos;
+  vec2 c=aPos*2.0-1.0;
+  gl_Position=vec4(c.x,c.y*uPass.x,0.0,1.0);
+}`;
+const CEL_POST_FRAGMENT=`in vec2 vUV;
+uniform sampler2D uTexture;
+uniform vec4 uFx;
+uniform vec4 uFlash;
+uniform vec4 uRip0;
+uniform vec4 uRip1;
+uniform vec4 uShape;
+vec2 ripple(vec2 uv,vec4 R,inout float glint){
+  if(R.w<=0.0)return vec2(0.0);
+  vec2 d=(uv-R.xy)*vec2(uShape.x,1.0);
+  float r=length(d);
+  float x=(r-R.z)/uShape.y;
+  if(abs(x)>4.0)return vec2(0.0);
+  float band=exp(-x*x);
+  glint+=band*R.w*6.0;
+  vec2 n=r>0.0001?d/r:vec2(0.0);
+  return n*(-x*band*R.w)/vec2(uShape.x,1.0);
+}
+void main(void){
+  vec2 uv=vUV;
+  float glint=0.0;
+  uv+=ripple(vUV,uRip0,glint);
+  uv+=ripple(vUV,uRip1,glint);
+#ifdef ZOOM
+  vec2 dz=(uv-uShape.zw)*uFx.z*0.012;
+  vec4 c=vec4(0.0);
+  for(int i=0;i<10;i++){c+=texture(uTexture,uv-dz*float(i));}
+  c*=0.1;
+#else
+  vec4 c=texture(uTexture,uv);
+#endif
+  vec3 col=c.rgb+vec3(glint*0.35)+uFlash.rgb*uFx.y;
+  finalColor=vec4(col,1.0);
+}`;
+/* THE KNOCKOUT'S WAYS: the switch's words; 'light''s widest zoom step (device px) and its cut (under half a device pixel
+   of ripple and half a level of its glint, the pass is left out) */
+const CEL_KO_WAYS=Object.freeze(['full','light','flash']);
+const CEL_LIGHT=Object.freeze({step:2,cut:0.5});
+function celKoWay(){const w=globalThis.__PARK_CEL_KO__;return CEL_KO_WAYS.includes(w)?w:'flash';}
+/* 'light''s pass: the approved one's picture with less work. Coordinates at high precision (a texel's place at 2,400
+   device px needs it), the sums at the medium precision the program asks for. A ripple's band is exp(-x*x): past 3.5
+   widths from its ring it moves the fetch less than 1e-6 and adds less than 1e-5, so it is not worked out there. The
+   zoom's taps: today 10 over 9 steps of dz; here as many (2 to 10) as keep each step within uZoom.x device px over the
+   same span (uZoom.yz the target's device size), so near the punch's centre fewer, at the far edges at its height the
+   same 10. */
+const CEL_POST_LIGHT=`#ifdef GL_FRAGMENT_PRECISION_HIGH
+#define HP highp
+#else
+#define HP mediump
+#endif
+in HP vec2 vUV;
+uniform sampler2D uTexture;
+uniform vec4 uFx;
+uniform vec4 uFlash;
+uniform HP vec4 uRip0;
+uniform HP vec4 uRip1;
+uniform HP vec4 uShape;
+uniform HP vec4 uZoom;
+HP vec2 ripple(HP vec2 uv,HP vec4 R,inout float glint){
+  if(R.w<=0.0)return vec2(0.0);
+  HP vec2 d=(uv-R.xy)*vec2(uShape.x,1.0);
+  HP float r=length(d);
+  HP float x=(r-R.z)/uShape.y;
+  if(abs(x)>3.5)return vec2(0.0);
+  HP float band=exp(-x*x);
+  glint+=band*R.w*6.0;
+  HP vec2 n=r>0.0001?d/r:vec2(0.0);
+  return n*(-x*band*R.w)/vec2(uShape.x,1.0);
+}
+void main(void){
+  HP vec2 uv=vUV;
+  float glint=0.0;
+  uv+=ripple(vUV,uRip0,glint);
+  uv+=ripple(vUV,uRip1,glint);
+#ifdef ZOOM
+  HP vec2 dz=(uv-uShape.zw)*uFx.z*0.012;
+  HP float span=length(dz*uZoom.yz)*9.0;
+  int n=int(clamp(ceil(span/uZoom.x)+1.0,2.0,10.0));
+  HP vec2 st=dz*(9.0/float(n-1));
+  vec4 c=vec4(0.0);
+  for(int i=0;i<10;i++){if(i>=n)break;c+=texture(uTexture,uv-st*float(i));}
+  c/=float(n);
+#else
+  vec4 c=texture(uTexture,uv);
+#endif
+  vec3 col=c.rgb+vec3(glint*0.35)+uFlash.rgb*uFx.y;
+  finalColor=vec4(col,1.0);
+}`;
+/* 'flash''s one quad: the knockout's flash added over the lower pass (the approved pass adds the same colour times the
+   same amount to every pixel; the canvas has no alpha, so 0 is added to it) */
+const CEL_FLASH_FRAGMENT=`uniform vec4 uFlashAdd;
+void main(void){
+  finalColor=vec4(uFlashAdd.rgb*uFlashAdd.a,0.0);
+}`;
+/* a small fast generator with a seed (gpu-kit.js rng): the same moment draws the same pieces */
+function celRng(seed){let s=seed>>>0||1;return ()=>{s^=s<<13;s>>>=0;s^=s>>>17;s^=s<<5;s>>>=0;return s/4294967296;};}
+const celSpan=(r,v)=>Array.isArray(v)?v[0]+(v[1]-v[0])*r():(v||0);
+/* 0xRRGGBB and an alpha as four bytes r, g, b, a in memory (the attribute's unorm8x4) */
+function celRgba(hex,a){
+  const A=Math.max(0,Math.min(255,Math.round((a??1)*255)));
+  return (((A<<24)>>>0)|((hex&255)<<16)|(hex&0xff00)|((hex>>16)&255))>>>0;
+}
+const CEL_FLOATS=17,CEL_BYTES=CEL_FLOATS*4;
+/* One kind of particle (a blend of its own): a buffer of `capacity` particles written as a ring, drawn in one draw while
+   any is alive. Instanced where the context has it (WebGL 2, or WebGL 1's ANGLE_instanced_arrays), else four vertices a
+   particle under one index buffer. */
+class CelParticles{
+  constructor(cel,o){
+    const P=cel.P;
+    this.cel=cel;this.blend=o.blend;
+    this.instanced=cel.instancing;
+    this.capacity=o.capacity;
+    this.random=celRng(o.seed);
+    this.next=0;this.used=0;this.lastEnd=-1;this.dirtyLo=Infinity;this.dirtyHi=-1;
+    const per=this.instanced?1:4,fl=this.instanced?CEL_FLOATS:CEL_FLOATS+2;
+    this.data=new Float32Array(this.capacity*per*fl);
+    this.u32=new Uint32Array(this.data.buffer);
+    this.bytes=this.data.byteLength;
+    this.buf=new P.Buffer({data:this.data,usage:P.BufferUsage.VERTEX|P.BufferUsage.COPY_DST});
+    const st=this.instanced?CEL_BYTES:CEL_BYTES+8,ins=this.instanced,off=ins?0:8;
+    const at=(offset,format)=>({buffer:this.buf,format,stride:st,offset:off+offset,instance:ins});
+    const attributes={aA:at(0,'float32x4'),aB:at(16,'float32x4'),aC:at(32,'float32x4'),aD:at(48,'float32x4'),aColor:at(64,'unorm8x4')};
+    if(ins){
+      this.corner=new P.Buffer({data:new Float32Array([-1,-1,1,-1,1,1,-1,1]),usage:P.BufferUsage.VERTEX});
+      attributes.aCorner={buffer:this.corner,format:'float32x2'};
+      this.geom=new P.Geometry({attributes,indexBuffer:cel.quadIdx,topology:'triangle-list',instanceCount:1});
+    }else{
+      attributes.aCorner={buffer:this.buf,format:'float32x2',stride:st,offset:0};
+      const idx=new Uint16Array(this.capacity*6);
+      for(let i=0;i<this.capacity;i++){const v=i*4,k=i*6;idx[k]=v;idx[k+1]=v+1;idx[k+2]=v+2;idx[k+3]=v;idx[k+4]=v+2;idx[k+5]=v+3;}
+      this.idx=new P.Buffer({data:idx,usage:P.BufferUsage.INDEX});
+      this.bytes+=idx.byteLength;
+      this.geom=new P.Geometry({attributes,indexBuffer:this.idx,topology:'triangle-list'});
+    }
+    this.clock=new P.UniformGroup({uClock:{value:new Float32Array([0,1,1,1]),type:'vec4<f32>'}});
+    const res={localUniforms:cel.local,clock:this.clock};
+    if(o.halo){res.halo=new P.UniformGroup({uHalo:{value:new Float32Array([o.halo[0],o.halo[1],0,0]),type:'vec4<f32>'}});}
+    this.shader=new P.Shader({glProgram:o.halo?cel.programs.halo:cel.programs.plain,resources:res});
+  }
+  live(now){return this.used>0&&now<=this.lastEnd;}
+  _write(slot,x,y,t0,life,vx,vy,g,drag,s0,s1,a0,spin,seed,sway,flip,shape,color){
+    const ins=this.instanced,F=this.data,U=this.u32,n=ins?1:4;
+    for(let k=0;k<n;k++){
+      const b=ins?slot*CEL_FLOATS:(slot*4+k)*(CEL_FLOATS+2),o=ins?b:b+2;
+      if(!ins){F[b]=k===0||k===3?-1:1;F[b+1]=k<2?-1:1;}
+      F[o]=x;F[o+1]=y;F[o+2]=t0;F[o+3]=life;
+      F[o+4]=vx;F[o+5]=vy;F[o+6]=g;F[o+7]=drag;
+      F[o+8]=s0;F[o+9]=s1;F[o+10]=a0;F[o+11]=spin;
+      F[o+12]=seed;F[o+13]=sway;F[o+14]=flip;F[o+15]=shape;
+      U[o+16]=color;
+    }
+    if(slot<this.dirtyLo)this.dirtyLo=slot;
+    if(slot>this.dirtyHi)this.dirtyHi=slot;
+  }
+  /* preset p from x, y at time now (seconds of the stage's clock), with the fields of o over the preset's; answers how
+     many were written. The ring starts again at 0 once every piece written before has ended. */
+  burst(p,x,y,o,now){
+    const R=this.random,get=k=>o&&o[k]!==undefined?o[k]:p[k];
+    const n=Math.max(0,Math.round(celSpan(R,get('n'))))|0;
+    if(n===0)return 0;
+    if(now>this.lastEnd){this.next=0;this.used=0;}
+    const shape=get('shape')|0,colors=get('colors')||[0xffffff],alpha=get('alpha')??1;
+    const box=get('box'),radius=get('radius')||0,angle=get('angle')??-Math.PI/2,spread=get('spread')??Math.PI;
+    const sizeEnd=get('sizeEnd')??1,stretch=get('stretch')||0;
+    let wrote=0;
+    for(let i=0;i<n;i++){
+      if(this.next>=this.capacity)this.next=0;
+      const slot=this.next++;
+      let px=x,py=y;
+      if(box){px+=(R()-0.5)*box[0];py+=(R()-0.5)*box[1];}
+      if(radius>0){const a=R()*Math.PI*2,d=Math.sqrt(R())*radius;px+=Math.cos(a)*d;py+=Math.sin(a)*d;}
+      const a=angle+(R()*2-1)*spread,sp=celSpan(R,get('speed'));
+      const life=Math.max(0.05,celSpan(R,get('life'))),delay=celSpan(R,get('delay'));
+      const s0=celSpan(R,get('size'));
+      const t0=now+delay;
+      const color=celRgba(colors[(R()*colors.length)|0],alpha);
+      this._write(slot,px,py,t0,life,Math.cos(a)*sp,Math.sin(a)*sp,celSpan(R,get('gravity')),celSpan(R,get('drag')),
+        s0,s0*sizeEnd,celSpan(R,get('angle0'))||R()*6.2832,shape===CEL_SHAPE.STREAK?stretch:celSpan(R,get('spin')),
+        R(),celSpan(R,get('sway')),celSpan(R,get('flip')),shape,color);
+      if(t0+life>this.lastEnd)this.lastEnd=t0+life;
+      wrote++;
+    }
+    this.used=Math.min(this.capacity,Math.max(this.used,this.next));
+    return wrote;
+  }
+  clear(){this.next=0;this.used=0;this.lastEnd=-1;this.dirtyLo=Infinity;this.dirtyHi=-1;}
+  _upload(){
+    if(this.dirtyHi<0)return;
+    const per=this.instanced?CEL_BYTES:(CEL_BYTES+8)*4;
+    const lo=this.dirtyLo*per,hi=(this.dirtyHi+1)*per;
+    this.buf.update(hi-lo,lo);
+    this.cel.stats.uploads++;this.cel.stats.uploadBytes+=hi-lo;
+    this.dirtyLo=Infinity;this.dirtyHi=-1;
+  }
+  draw(r,now,res,force){
+    if(!force&&!this.live(now))return false;
+    this._upload();
+    const c=this.clock.uniforms.uClock;
+    c[0]=now;c[1]=1;c[2]=res;c[3]=1;
+    const cel=this.cel,state=cel.state[this.blend],o=cel.drawOpts;
+    this.shader.groups[100]=r.globalUniforms.bindGroup;
+    o.geometry=this.geom;o.shader=this.shader;o.state=state;o.start=0;
+    if(this.instanced){o.size=6;o.instanceCount=this.used;}
+    else{o.size=this.used*6;o.instanceCount=1;}
+    r.encoder.draw(o);
+    cel.stats.draws++;
+    return true;
+  }
+  destroy(){this.geom.destroy();this.buf.destroy();this.corner?.destroy();this.idx?.destroy();}
+}
+/* The two moments on one stage: made the first time a board with celebrations on needs them (Stage._celBuild), kept for
+   the page; the knockout's target only from a knockout decided to the end of its window (Integration, 12 Dec: 10.4 MB
+   at 2.75x held all match for a 0.85 s moment is memory the store's pictures could have; the lab's __PARK_CEL_TARGET__
+   'seat' keeps it for the board's whole time, as it was first built, for its A-B). */
+class Celebrations{
+  constructor(stage){
+    const P=stage.P,ctx=stage.renderer.context;
+    this.stage=stage;this.P=P;
+    this.instancing=stage.gl2||!!ctx.extensions?.vertexAttribDivisorANGLE;
+    this.epoch=null;
+    this.stats={win:0,ko:0,draws:0,passes:0,uploads:0,uploadBytes:0,renders:0,warmed:0,made:0,dropped:0,madeFrame:-1,koFrame:-1,flashes:0};
+    this.atSeat=globalThis.__PARK_CEL_TARGET__==='seat';
+    /* THE KNOCKOUT'S WAYS: read once, as the stage makes them */
+    this.way=celKoWay();this.flashNow=0;
+    const light=this.way==='light',flashOnly=this.way==='flash';
+    this.quadIdx=new P.Buffer({data:new Uint16Array([0,1,2,0,2,3]),usage:P.BufferUsage.INDEX});
+    this.local=new P.UniformGroup({uTransformMatrix:{value:new P.Matrix(),type:'mat3x3<f32>'}});
+    /* (each program's name, for the fault of one the device refused: Stage._celBuild) */
+    this.names=new Map();
+    const prog=(name,vertex,fragment,fp)=>{
+      const made=new P.GlProgram({name:'hr-cel-'+name,vertex,fragment,preferredVertexPrecision:'highp',preferredFragmentPrecision:fp||'highp'});
+      this.names.set(made,'hr-cel-'+name);
+      return made;
+    };
+    this.programs={plain:prog('particles',CEL_VERTEX,CEL_FRAGMENT),halo:prog('particles-halo','#define HALO 1\n'+CEL_VERTEX,'#define HALO 1\n'+CEL_FRAGMENT)};
+    if(flashOnly)this.programs.flash=prog('flash',CEL_PASS_VERTEX,CEL_FLASH_FRAGMENT);
+    else if(light){this.programs.warp=prog('warp-light',CEL_PASS_VERTEX,CEL_POST_LIGHT,'mediump');this.programs.zoom=prog('zoom-light',CEL_PASS_VERTEX,'#define ZOOM 1\n'+CEL_POST_LIGHT,'mediump');}
+    else{this.programs.warp=prog('warp',CEL_PASS_VERTEX,CEL_POST_FRAGMENT);this.programs.zoom=prog('zoom',CEL_PASS_VERTEX,'#define ZOOM 1\n'+CEL_POST_FRAGMENT);}
+    const state=(mode,blend)=>{const s=new P.State();s.blend=blend!==false;s.blendMode=mode;s.culling=false;s.depthTest=false;return s;};
+    this.state={normal:state('normal'),add:state('add'),none:state('normal',false)};
+    this.drawOpts={geometry:null,shader:null,state:null,size:6,start:0,instanceCount:1};
+    /* bottom to top: the confetti and coins, then the sparks, ring and sparkles with their glow */
+    this.conf=new CelParticles(this,{blend:'normal',capacity:4096,seed:0x5eed});
+    this.fx=new CelParticles(this,{blend:'add',capacity:1024,seed:0x5eee,halo:CEL_HALO});
+    /* the knockout's post */
+    this.rips=[{x:0,y:0,t0:-1},{x:0,y:0,t0:-1}];this.ripNext=0;
+    this.pun={x:0,y:0,t0:-1};this.fl={t0:-1};
+    this.u=new P.UniformGroup({
+      uFx:{value:new Float32Array(4),type:'vec4<f32>'},
+      uFlash:{value:new Float32Array([((CEL_FLASH.color>>16)&255)/255,((CEL_FLASH.color>>8)&255)/255,(CEL_FLASH.color&255)/255,0]),type:'vec4<f32>'},
+      uRip0:{value:new Float32Array(4),type:'vec4<f32>'},
+      uRip1:{value:new Float32Array(4),type:'vec4<f32>'},
+      uShape:{value:new Float32Array([1,CEL_RIPPLE.width,0.5,0.5]),type:'vec4<f32>'},
+    });
+    this.passU=new P.UniformGroup({uPass:{value:new Float32Array([-1,0,0,0]),type:'vec4<f32>'}});
+    this.passBuf=new P.Buffer({data:new Float32Array([0,0,1,0,1,1,0,1]),usage:P.BufferUsage.VERTEX});
+    this.passGeom=new P.Geometry({attributes:{aPos:{buffer:this.passBuf,format:'float32x2'}},indexBuffer:this.quadIdx,topology:'triangle-list'});
+    /* 'light''s zoom step and the target's device size; 'flash''s colour and amount */
+    this.lightU=light?new P.UniformGroup({uZoom:{value:new Float32Array([CEL_LIGHT.step,1,1,0]),type:'vec4<f32>'}}):null;
+    this.flashU=flashOnly?new P.UniformGroup({uFlashAdd:{value:new Float32Array([((CEL_FLASH.color>>16)&255)/255,((CEL_FLASH.color>>8)&255)/255,(CEL_FLASH.color&255)/255,0]),type:'vec4<f32>'}}):null;
+    const post=program=>new P.Shader({glProgram:program,resources:light?{pass:this.passU,post:this.u,light:this.lightU,uTexture:P.Texture.WHITE.source}:{pass:this.passU,post:this.u,uTexture:P.Texture.WHITE.source}});
+    this.shaders=flashOnly?{flash:new P.Shader({glProgram:this.programs.flash,resources:{pass:this.passU,flash:this.flashU}})}:{warp:post(this.programs.warp),zoom:post(this.programs.zoom)};
+    this.passRoot=new P.Container();
+    this.passJob=null;
+    this.passRoot.addChild(new P.RenderContainer({render:r=>this._runPass(r)}));
+    this.rt=null;this.rtKey='';this.variant=null;this.shown=false;this.dead=false;
+    this.blank=new P.Container();
+    this.bufferBytes=this.conf.bytes+this.fx.bytes;
+    /* the moments asked since the last drawing, started at the next (begin) */
+    this.queue=[];
+    /* knockouts decided (soon) and not yet struck: a new one asked since the last drawing, how many wait, and until when
+       their target is kept for them (the frames' clock) */
+    this.soonAsk=false;this.pending=0;this.holdUntil=-Infinity;
+  }
+  /* A moment asked: kind 'win' or 'ko' at x, y (the stage's CSS px), started at the next drawing (begin). */
+  play(kind,x,y){this.queue.push({kind,x,y});if(this.queue.length>4)this.queue.shift();}
+  /* A knockout decided, its strike to come: its target made at the next drawing (begin). */
+  soon(){if(this.way!=='flash')this.soonAsk=true;}
+  /* the moments' clock in seconds: from the frame time of the drawing that started a moment while none played (begin),
+     so it is read on the frames' own clock only and stays small for the shaders' float clock */
+  sec(ms){return (ms-this.epoch)/1000;}
+  _idle(ms){if(this.epoch===null)return true;const t=this.sec(ms);return !this.conf.live(t)&&!this.fx.live(t)&&!this._postOn(t)&&!this._flashOn(t);}
+  /* The win: the confetti from the screen's bottom corners (w by h, the stage's CSS px), the coins and sparkles from
+     the crown point x, y (the stage's CSS px). */
+  win(x,y,w,h,ms){
+    const t=this.sec(ms),C=CEL_CORNER,base=h-C.up;
+    this.conf.burst(CEL_PRESETS.confetti,w*C.x,base,{angle:C.angle[0],box:C.box},t);
+    this.conf.burst(CEL_PRESETS.confetti,w*(1-C.x),base,{angle:C.angle[1],box:C.box},t);
+    this.conf.burst(CEL_PRESETS.coins,x,y-30,{delay:[0,0.25]},t);
+    this.fx.burst(CEL_PRESETS.sparkles,x,y-40,{radius:30},t);
+    this.stats.win++;
+  }
+  /* The knockout at x, y (the stage's CSS px). */
+  ko(x,y,ms){
+    const t=this.sec(ms);
+    if(this.way!=='flash'){
+      const r=this.rips[this.ripNext];this.ripNext=(this.ripNext+1)%this.rips.length;
+      r.x=x;r.y=y;r.t0=t;
+      const p=this.pun;p.x=x;p.y=y;p.t0=t;
+    }
+    this.fl.t0=t;
+    this.fx.burst(CEL_PRESETS.sparks,x,y,null,t);
+    this.fx.burst(CEL_PRESETS.ring,x,y,{alpha:0.5},t);
+    this.fx.burst(CEL_PRESETS.sparkles,x,y,{n:[24,30],radius:20},t);
+    this.stats.ko++;this.stats.koFrame=this.stage.frame;
+  }
+  /* whether the scene must be drawn at ms: a moment alive, or the frame after one that drew (its last pieces cleared) */
+  wants(ms){
+    if(this.queue.length>0||this.soonAsk||this.shown)return true;
+    if(this.epoch===null)return false;
+    const t=this.sec(ms);return this.conf.live(t)||this.fx.live(t)||this._postOn(t)||this._flashOn(t);
+  }
+  _postOn(t){
+    for(const r of this.rips)if(r.t0>=0&&t>=r.t0&&t<r.t0+CEL_RIPPLE.life)return true;
+    return false;
+  }
+  _flashOn(t){const f=this.fl;return f.t0>=0&&t>=f.t0&&t<f.t0+CEL_FLASH.life;}
+  /* This frame's post: the uniforms set, and the target the scene renders into (null: no knockout now, straight to the
+     screen). w, h the stage's CSS size; dw, dh its device pixels, the knockout's target's size. */
+  begin(ms,w,h,dw,dh){
+    if(this.soonAsk){this.soonAsk=false;this.pending++;this.holdUntil=ms+CEL_SOON_MS;}
+    if(this.queue.length>0){
+      if(this._idle(ms)){this.epoch=ms;this.conf.clear();this.fx.clear();for(const r of this.rips)r.t0=-1;this.pun.t0=-1;this.fl.t0=-1;}
+      for(const q of this.queue){if(q.kind==='win')this.win(q.x,q.y,w,h,ms);else{this.ko(q.x,q.y,ms);if(this.pending>0)this.pending--;}}
+      this.queue.length=0;
+    }
+    /* The knockout's target: made at the drawing after a knockout is decided (its strike some frames later draws into it),
+       or at its strike where none was (a knockout no exit told of), and let go at the first drawing after its window
+       with no other knockout waiting; a strike that never came gives it up CEL_SOON_MS after. The lab's 'seat': all the
+       board's time. */
+    if(this.pending>0&&!(ms<this.holdUntil))this.pending=0;
+    if(this.way!=='flash'&&(this.atSeat||this.pending>0||this.epoch!==null&&this._postOn(this.sec(ms))))this.fit(dw,dh);
+    else if(this.rt)this.dropTarget();
+    this.flashNow=0;
+    if(this.epoch===null){this.variant=null;return null;}
+    const t=this.sec(ms),U=this.u.uniforms;
+    /* 'flash': the flash's amount for this frame's quad (draw), and never a pass */
+    if(this.way==='flash'){
+      const f=this.fl,fa=t-f.t0;
+      if(f.t0>=0&&fa>=0&&fa<CEL_FLASH.life){const k=fa/CEL_FLASH.life;this.flashNow=CEL_FLASH.amount*(1-k)*(1-k);}
+      this.variant=null;return null;
+    }
+    const light=this.way==='light';
+    if(light){const Z=this.lightU.uniforms.uZoom;Z[1]=dw;Z[2]=dh;}
+    let warp=false,zoom=false;
+    const fx=U.uFx;fx[0]=0;fx[1]=0;fx[2]=0;fx[3]=0;
+    for(let i=0;i<2;i++){
+      const r=this.rips[i],R=i?U.uRip1:U.uRip0,age=t-r.t0;
+      if(r.t0>=0&&age>=0&&age<CEL_RIPPLE.life){
+        const k=age/CEL_RIPPLE.life,s=CEL_RIPPLE.strength*(1-k)*(1-k);
+        /* 'light': a ripple that moves a pixel by less than CEL_LIGHT.cut device px (at most 0.43 s of the target's
+           height) and adds less than CEL_LIGHT.cut of a level (its glint at most 2.1 s) is left out */
+        if(light&&0.43*s*dh<CEL_LIGHT.cut&&2.1*s*255<CEL_LIGHT.cut)R[3]=0;
+        else{R[0]=r.x/w;R[1]=r.y/h;R[2]=age*CEL_RIPPLE.speed;R[3]=s;warp=true;}
+      }else R[3]=0;
+    }
+    const p=this.pun,pa=t-p.t0;
+    if(p.t0>=0&&pa>=0&&pa<CEL_PUNCH.life){const k=pa/CEL_PUNCH.life;fx[2]=CEL_PUNCH.strength*Math.sin(Math.PI*Math.min(1,k*1.6))*(1-k);U.uShape[2]=p.x/w;U.uShape[3]=p.y/h;zoom=fx[2]>0.001;warp=true;}
+    const f=this.fl,fa=t-f.t0;
+    if(f.t0>=0&&fa>=0&&fa<CEL_FLASH.life){const k=fa/CEL_FLASH.life;fx[1]=CEL_FLASH.amount*(1-k)*(1-k);warp=true;}
+    U.uShape[0]=w/h;U.uShape[1]=CEL_RIPPLE.width;
+    this.variant=zoom?'zoom':warp?'warp':null;
+    return this.variant&&this.rt?this.rt:null;
+  }
+  /* the post pass from the target to the screen */
+  end(){
+    const s=this.shaders[this.variant],stage=this.stage;
+    s.resources.uTexture=this.rt.source;
+    this.passJob=s;
+    try{stage.renderer.render({container:this.passRoot,target:stage.renderer.view.renderTarget,clear:true,clearColor:stage.background});}
+    finally{this.passJob=null;s.resources.uTexture=this.P.Texture.WHITE.source;}
+    this.stats.passes++;stage.fc.draws++;
+  }
+  /* 'flash''s quad over the whole lower pass, added */
+  _flash(r){
+    const s=this.shaders.flash,o=this.drawOpts;
+    this.flashU.uniforms.uFlashAdd[3]=this.flashNow;
+    s.groups[100]=r.globalUniforms.bindGroup;
+    o.geometry=this.passGeom;o.shader=s;o.state=this.state.add;o.size=6;o.start=0;o.instanceCount=1;
+    r.encoder.draw(o);
+    this.stats.flashes++;this.stage.fc.draws++;
+  }
+  _runPass(r){
+    const s=this.passJob;if(!s)return;
+    s.groups[100]=r.globalUniforms.bindGroup;
+    const o=this.drawOpts;o.geometry=this.passGeom;o.shader=s;o.state=this.state.none;o.size=6;o.start=0;o.instanceCount=1;
+    r.encoder.draw(o);
+  }
+  /* the scene's last draw (Stage._drawScene, the full-density pass): what is alive now; res, device px per CSS px; fx,
+     fy, the pass's scale (the knockout's target is made in its own whole pixels, as the smaller pass's is) */
+  draw(r,ms,res,fx,fy){
+    if(this.epoch===null){this.shown=false;return;}
+    const t=this.sec(ms);
+    this.local.uniforms.uTransformMatrix.set(fx,0,0,fy,0,0);
+    const a=this.conf.draw(r,t,res,false),b=this.fx.draw(r,t,res,false);
+    if(a)this.stage.fc.draws++;
+    if(b)this.stage.fc.draws++;
+    const f=this.flashNow>0;
+    if(f)this._flash(r);
+    this.shown=a||b||f||this.variant!==null;
+    if(this.shown)this.stats.renders++;
+    else if(!this.conf.live(t)&&!this.fx.live(t)){this.conf.clear();this.fx.clear();}
+  }
+  /* The knockout's target: the stage's own device pixels, in whole pixels (the scene drawn into it at the pass's scale,
+     as into the smaller pass's target; the pass samples it texel for texel), made again only when the stage's size
+     changes. Made for good on the GPU where it is made (cleared once: PixiJS gives a target its texture and framebuffer
+     at its first render), so the strike's frame finds it there. */
+  fit(dw,dh){
+    const key=dw+'x'+dh;
+    if(this.rt&&this.rtKey===key)return;
+    this.dropTarget();
+    if(!(dw>0&&dh>0))return;
+    const rt=this.P.RenderTexture.create({width:dw,height:dh,resolution:1,antialias:false});
+    const st=rt.source.style;st.scaleMode='linear';st.addressMode='clamp-to-edge';st.update();
+    this.rt=rt;this.rtKey=key;
+    try{this.stage.renderer.render({container:this.blank,target:rt,clear:true,clearColor:[0,0,0,0]});}catch(error){this.stage._fault(error);}
+    this.stats.made++;this.stats.madeFrame=this.stage.frame;
+  }
+  dropTarget(){const t=this.rt;if(!t)return;this.rt=null;this.rtKey='';this.stats.dropped++;this.stage.unbind(t.source);try{t.destroy(true);}catch(_){}}
+  /* Every program compiled and drawn once, with each blend, into a 4 x 4 target of its own (rivals-shader-warm-off-
+     screen), and a particle of each kind written and taken back. */
+  warm(){
+    const P=this.P,stage=this.stage,r=stage.renderer,rt=P.RenderTexture.create({width:4,height:4,resolution:1});
+    /* (the warm-up's own draws and uploads are not a moment's: the counts stay as they were) */
+    const S=this.stats,kept=[S.draws,S.uploads,S.uploadBytes];
+    const root=new P.Container();
+    root.addChild(new P.RenderContainer({render:rr=>{
+      this.local.uniforms.uTransformMatrix.identity();
+      for(const l of [this.conf,this.fx]){
+        const keep=l.used;
+        l._write(0,1,1,-1,1e9,0,0,0,0,1,1,0,0,0,0,0,l===this.conf?CEL_SHAPE.CONFETTI:CEL_SHAPE.STAR,0xffffffff);l.used=Math.max(1,keep);
+        l.draw(rr,0,1,true);
+        l._write(0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0);l.used=keep;
+      }
+    }}));
+    try{
+      r.render({container:root,target:rt,clear:true,clearColor:[0,0,0,0]});
+      for(const k of Object.keys(this.shaders)){
+        const s=this.shaders[k];if(k!=='flash')s.resources.uTexture=P.Texture.WHITE.source;this.passJob=s;
+        try{r.render({container:this.passRoot,target:rt,clear:true,clearColor:[0,0,0,0]});}finally{this.passJob=null;}
+      }
+      this.stats.warmed++;
+    }finally{[S.draws,S.uploads,S.uploadBytes]=kept;root.destroy({children:true});this.stage.unbind(rt.source);rt.destroy(true);}
+  }
+  /* a lost context: the moment playing is dropped (nothing resumes after the context comes back) */
+  lost(){
+    this.queue.length=0;this.soonAsk=false;this.pending=0;this.holdUntil=-Infinity;this.conf.clear();this.fx.clear();
+    for(const r of this.rips)r.t0=-1;this.pun.t0=-1;this.fl.t0=-1;this.variant=null;this.shown=false;this.flashNow=0;
+  }
+  report(){
+    return {win:this.stats.win,ko:this.stats.ko,draws:this.stats.draws,passes:this.stats.passes,uploads:this.stats.uploads,
+      uploadBytes:this.stats.uploadBytes,renders:this.stats.renders,warmed:this.stats.warmed,instancing:this.instancing,
+      targetBytes:this.rt?this.rt.source.pixelWidth*this.rt.source.pixelHeight*4:0,bufferBytes:this.bufferBytes,
+      target:this.atSeat?'seat':'moment',made:this.stats.made,dropped:this.stats.dropped,madeFrame:this.stats.madeFrame,
+      koFrame:this.stats.koFrame,way:this.way,flashes:this.stats.flashes};
+  }
+  destroy(){
+    this.dead=true;this.dropTarget();this.conf.destroy();this.fx.destroy();
+    try{this.blank.destroy();this.passRoot.destroy({children:true});this.passGeom.destroy();this.passBuf.destroy();this.quadIdx.destroy();}catch(_){}
+  }
+}
+/* Whether a switch (the boot payload's match_renderer) has the celebrations on: the lab's and the suites' global first,
+   then the server's word, only with the GPU Surface. */
+function celebrationsOn(server){
+  const o=globalThis.__PARK_CELEBRATE__;
+  if(o===true||o===false)return o;
+  return server!==undefined&&serverPlan(server).celebrate;
+}
+
+/* ---- THE SHOW LIGHTS ----
+   (owner, 13 Dec 2026 21:29 UTC: "Our graphics should be exceptional and eye catching. Something that players are not
+   used to seeing in games and captivates them"; his pick of 14 Dec 2026 06:53 UTC, from the preview: "Let's have the
+   Stage beams shine on the newest (most recently added) card played on the stage. Light dust is good. No Glass stages
+   needed. Glass glint only when a stage's hype reaches 80%. Moment light is good.") Light the stage draws itself over
+   the board, as a show hall's air holds it, each part behind a build constant of its own (the preview and its numbers:
+   docs/specs/2026-12-11-match-renderer/show-lights.md):
+   - SHOW_BEAMS: a soft beam for each stage from a lamp above the frame (the left stage's from beyond the top left
+     corner, the middle one's from high above, the right one's from beyond the top right corner), resting on the
+     newest card played on that stage, a soft pool of light where it lands; when another card is played there the beam
+     swings to it, and with no card on the stage it rests on the stage's middle with no pool. A won stage's beam fades
+     out (its curtain covers the stage). A faint haze moves inside each beam and the beam breathes a little about its
+     card. Laid with the screen blend, so no pixel it crosses clips.
+   - SHOW_MOTES: dust in the air, rising and drifting, faint everywhere and glittering where a beam crosses it (each
+     mote reads the beams' light at its own place, in its vertex shader).
+   - SHOW_SHEEN: the glint: when a side's hype on a stage reaches 80% of the Crowd (the board's own warning share,
+     rivals-route-parkfx.js 'near-crowd'), a glint runs down that stage, inside its rounded box (the board's stageClip).
+   - SHOW_MOOD: the beams answer your moments: at your Ovation they turn toward the won stage's crown and warm to gold
+     for 2.6 s; at your knockout they surge white for half a second (the moments' own call, Surface.celebrate).
+   (The glass stages of 13 Dec, a still reflection on each stage, were left out at the owner's word.)
+   Where: the lower pass's last draws, before THE CELEBRATIONS (over the figures, under the marks, the air, the
+   effects and the celebrations), at the stage's full density. They ride the board's own frames: nothing here asks for
+   a frame but a beam on its way to a new card, a glint and a mood while they play. How: each part is drawn by its
+   formula at the pixel it lands on (no picture, no texture, no target): the beams are three quads of a few floats a
+   frame, each only as long as its card is far, the motes one draw of a buffer written once, a glint one quad while it
+   runs. The programs are compiled and drawn once off screen when a board first tells them (warm), and again after a
+   context comes back; never at a moment.
+   Reduce Motion (D-162: decoration only): the beams stand still on their cards and move to a new card at once, with
+   no sweep; no motes, no glint, no mood. The board tells the stage its Reduce Motion, its stages' boxes, each stage's
+   newest card ({x, y, s}: its middle at rest and its height) and the stages won, as any of them changes, and each
+   glint (rivals-route-parkfx.js, THE SHOW LIGHTS, through Surface.showLights and Surface.showGlint); a board that
+   never tells draws none, and today's canvases never draw them.
+   Switches: the four constants; globalThis.__PARK_SHOW_BEAMS__, __PARK_SHOW_MOTES__, __PARK_SHOW_SHEEN__ and
+   __PARK_SHOW_MOOD__ as a part b switch is read (switchOn: true asks for one anywhere, false takes a constant that is
+   on away again on a loopback host only), for the lab, the suites and the preview. */
+const SHOW_BEAMS=false;
+const SHOW_MOTES=false;
+const SHOW_SHEEN=false;
+const SHOW_MOOD=false;
+/* the parts this page's boards draw, read once as a board's Surface is made; null where none */
+function showFlags(local){
+  try{
+    const f={beams:switchOn(SHOW_BEAMS,globalThis.__PARK_SHOW_BEAMS__,local),motes:switchOn(SHOW_MOTES,globalThis.__PARK_SHOW_MOTES__,local),
+      sheen:switchOn(SHOW_SHEEN,globalThis.__PARK_SHOW_SHEEN__,local),mood:switchOn(SHOW_MOOD,globalThis.__PARK_SHOW_MOOD__,local)};
+    return f.beams||f.motes||f.sheen||f.mood?Object.freeze(f):null;
+  }catch(_){return null;}
+}
+/* the lamps, left to right (the stages taken by their boxes' x): the lamp's x (a share of the width) and height above
+   the frame (a share of the height), its breath about its card (rad) on its period (s) from its phase, its half spread
+   with no card (rad), its colour and its strength (the screen blend's share at its core) */
+const SHOW_BEAM_LIST=Object.freeze([
+  Object.freeze({x:-0.06,up:0.2,sway:0.018,period:7,phase:0.4,spread:0.055,color:0xffe7bd,k:0.5}),
+  Object.freeze({x:0.5,up:0.55,sway:0.012,period:9,phase:1.7,spread:0.04,color:0xfff3dc,k:0.46}),
+  Object.freeze({x:1.06,up:0.2,sway:0.018,period:8,phase:3.6,spread:0.055,color:0xdfe8ff,k:0.5}),
+]);
+/* a beam on a card: its pool's radius (a share of the card's drawn height, no less than SHOW_POOL_MIN CSS px), its
+   spread at the card no narrower or wider than these (tan), how long it takes to swing to a new card and to fade on a
+   won stage (s, eased out, on the frame's clock: the same frames draw the same light, a lost context or not) */
+const SHOW_POOL=0.9,SHOW_POOL_MIN=24,SHOW_TN_MIN=0.02,SHOW_TN_MAX=0.16,SHOW_SWING=0.4,SHOW_FADE=0.6;
+const SHOW_MOTE_COUNT=72,SHOW_MOTE_COLOR=0xfff0cf;
+/* the glint: SHOW_SHEEN_LIFE s from the moment a stage's hype reaches 80% */
+const SHOW_SHEEN_LIFE=1.25,SHOW_SHEEN_COLOR=0xeef4ff;
+const SHOW_STAGES_MAX=3;
+/* the moods: how long, how fast in and out (s), the colour they warm to, how much brighter, how far the beams turn */
+const SHOW_MOOD_WIN=Object.freeze({life:2.6,rise:0.35,fall:0.9,color:0xffc95e,gain:1.4,turn:0.8});
+const SHOW_MOOD_KO=Object.freeze({life:0.55,rise:0.05,fall:0.5,color:0xffffff,gain:1.4,turn:0});
+const SHOW_MATRIX=`uniform mat3 uProjectionMatrix;
+uniform mat3 uWorldTransformMatrix;
+uniform mat3 uTransformMatrix;
+`;
+/* each beam: uB its lamp (x, y) and way (a unit vector), uC its colour times its strength and the strength, uE how far
+   its card is along it and its pool's radius (0: no card, no pool); uS the three spreads (tan) and the clock (s) */
+const SHOW_UNIFORMS=`uniform vec4 uB0;
+uniform vec4 uB1;
+uniform vec4 uB2;
+uniform vec4 uC0;
+uniform vec4 uC1;
+uniform vec4 uC2;
+uniform vec4 uE0;
+uniform vec4 uE1;
+uniform vec4 uE2;
+uniform vec4 uS;
+`;
+const SHOW_BEAM_VERTEX=`in vec3 aPos;
+${SHOW_MATRIX}out vec2 vPos;
+out float vBeam;
+void main(void){
+  vPos=aPos.xy;
+  vBeam=aPos.z;
+  mat3 mt=uProjectionMatrix*uWorldTransformMatrix*uTransformMatrix;
+  gl_Position=vec4((mt*vec3(aPos.xy,1.0)).xy,0.0,1.0);
+}`;
+/* a beam's light at the pixel: across its axis a soft bell that ends at its edge, along it a slow fall that ends a
+   little past its card, inside it a faint haze moving on the clock; and on its card a soft pool */
+const SHOW_BEAM_FRAGMENT=`in vec2 vPos;
+in float vBeam;
+${SHOW_UNIFORMS}void main(void){
+  vec4 B=vBeam<0.5?uB0:(vBeam<1.5?uB1:uB2);
+  vec4 C=vBeam<0.5?uC0:(vBeam<1.5?uC1:uC2);
+  vec4 E=vBeam<0.5?uE0:(vBeam<1.5?uE1:uE2);
+  float tn=vBeam<0.5?uS.x:(vBeam<1.5?uS.y:uS.z);
+  vec2 d=vPos-B.xy;
+  float along=dot(d,B.zw);
+  float x=(d.x*B.w-d.y*B.z)/max(along*tn,1.0);
+  float ax=abs(x);
+  float prof=(1.0-smoothstep(0.62,1.0,ax))*(0.55+0.45*exp(-x*x*5.0));
+  float haze=(0.86+0.14*sin(x*9.0+uS.w*0.3+vBeam*3.0))*(0.84+0.16*sin(along*0.018-uS.w*0.7+vBeam*1.7));
+  float end=1.0-smoothstep(E.x,E.x+max(E.y,24.0)*1.4,along);
+  float i=prof*haze*end*step(0.0,along)/(1.0+along*0.0005);
+  if(E.y>0.0){
+    vec2 q=(vPos-B.xy-B.zw*E.x)/vec2(E.y,E.y*0.82);
+    i+=0.5*exp(-dot(q,q)*1.4);
+  }
+  finalColor=vec4(C.rgb*i,0.0);
+}`;
+/* a mote: rising on its own pace and drifting on its sway, its glitter the beams' light where it is (none: a faint
+   twinkle), never smaller than about a device pixel */
+const SHOW_MOTE_VERTEX=`in vec2 aCorner;
+in vec4 aM;
+in vec4 aN;
+${SHOW_MATRIX}${SHOW_UNIFORMS}uniform vec4 uM;
+out vec2 vUV;
+out float vA;
+float beamAt(vec2 p,vec4 B,float tn,vec4 E){
+  vec2 d=p-B.xy;
+  float along=dot(d,B.zw);
+  float x=(d.x*B.w-d.y*B.z)/max(along*tn,1.0);
+  float end=1.0-smoothstep(E.x,E.x+max(E.y,24.0)*1.4,along);
+  return along>0.0?(1.0-smoothstep(0.62,1.0,abs(x)))*(0.55+0.45*exp(-x*x*5.0))*end/(1.0+along*0.0005):0.0;
+}
+void main(void){
+  float t=uS.w;
+  float y=fract(aM.y-t*aM.z)*1.16-0.08;
+  vec2 p=vec2(aM.x*uM.x+aM.w*sin(t*aN.x+aN.w*6.2831853),y*uM.y);
+  float tw=0.6+0.4*sin(t*aN.z+aN.w*40.0);
+  float a=0.34*tw;
+  if(uM.w>0.5){
+    float lit=beamAt(p,uB0,uS.x,uE0)*uC0.a+beamAt(p,uB1,uS.y,uE1)*uC1.a+beamAt(p,uB2,uS.z,uE2)*uC2.a;
+    a=(0.09+lit*4.0)*tw;
+  }
+  vA=clamp(a,0.0,1.0)*smoothstep(-0.08,0.0,y)*(1.0-smoothstep(1.0,1.08,y));
+  float s=max(aN.y,1.1/max(uM.z,0.5));
+  vUV=aCorner*3.0;
+  mat3 mt=uProjectionMatrix*uWorldTransformMatrix*uTransformMatrix;
+  gl_Position=vec4((mt*vec3(p+aCorner*s*3.0,1.0)).xy,0.0,1.0);
+}`;
+const SHOW_MOTE_FRAGMENT=`in vec2 vUV;
+in float vA;
+uniform vec4 uMote;
+void main(void){
+  float r2=dot(vUV,vUV);
+  float i=(exp(-r2*1.8)+0.22*exp(-r2*0.45))*vA;
+  finalColor=vec4(uMote.rgb*i,0.0);
+}`;
+/* the glint: a band tilted about 22 degrees, run from above the stage's box to below it, a soft glow with a thin bright
+   line just behind it; masked by the box's rounded corners (its distance, anti-aliased over one device pixel) */
+const SHOW_SHEEN_VERTEX=`in vec2 aPos;
+in vec4 aBox;
+in vec2 aSh;
+${SHOW_MATRIX}out vec2 vPos;
+out vec4 vBox;
+out vec2 vSh;
+void main(void){
+  vPos=aPos;vBox=aBox;vSh=aSh;
+  mat3 mt=uProjectionMatrix*uWorldTransformMatrix*uTransformMatrix;
+  gl_Position=vec4((mt*vec3(aPos,1.0)).xy,0.0,1.0);
+}`;
+const SHOW_SHEEN_FRAGMENT=`in vec2 vPos;
+in vec4 vBox;
+in vec2 vSh;
+uniform vec4 uSheen;
+void main(void){
+  vec2 h=vBox.zw*0.5;
+  float r=min(vSh.x,min(h.x,h.y));
+  vec2 q=abs(vPos-vBox.xy-h)-h+vec2(r);
+  float sd=length(max(q,0.0))+min(max(q.x,q.y),0.0)-r;
+  float inside=clamp(0.5-sd*uSheen.a,0.0,1.0);
+  vec2 n=vec2(0.38,0.925);
+  float e=vSh.y*vSh.y*(3.0-2.0*vSh.y);
+  float u=dot(vPos-vBox.xy,n)-mix(-70.0,dot(vBox.zw,n)+70.0,e);
+  float band=0.2*exp(-u*u/1400.0)+0.45*exp(-(u+20.0)*(u+20.0)/14.0);
+  finalColor=vec4(uSheen.rgb*band*sin(3.1415927*vSh.y)*inside,0.0);
+}`;
+const SHOW_MOTE_FLOATS=10,SHOW_SHEEN_FLOATS=8;
+/* the lights' clock: the frame's time as the document's timeline gives it (an animation frame's own time, the one every
+   page animation of the frame reads), else the stage's frame time ms */
+function showNow(ms){
+  try{const t=document.timeline?.currentTime;if(typeof t==='number'&&t>0)return t;}catch(_){}
+  return ms;
+}
+function showRgb(hex,out,o,k){out[o]=((hex>>16)&255)/255*k;out[o+1]=((hex>>8)&255)/255*k;out[o+2]=(hex&255)/255*k;}
+function showMix(a,b,m){
+  const ch=s=>(c=>[(c>>16)&255,(c>>8)&255,c&255])(s);
+  const x=ch(a),y=ch(b),r=i=>Math.round(x[i]+(y[i]-x[i])*m);
+  return (r(0)<<16)|(r(1)<<8)|r(2);
+}
+/* The show lights of one page's stage: made the first time a board with any of them on tells them (Stage.showTell),
+   kept for the page. */
+class ShowLights{
+  constructor(stage){
+    const P=stage.P;
+    this.stage=stage;this.P=P;
+    this.stats={tells:0,frames:0,draws:0,beams:0,motes:0,sheens:0,glints:0,swings:0,moods:0,moodAt:-1,warmed:0};
+    this.names=new Map();
+    const prog=(name,vertex,fragment)=>{
+      const made=new P.GlProgram({name:'hr-show-'+name,vertex,fragment,preferredVertexPrecision:'highp',preferredFragmentPrecision:'highp'});
+      this.names.set(made,'hr-show-'+name);
+      return made;
+    };
+    this.programs={beams:prog('beams',SHOW_BEAM_VERTEX,SHOW_BEAM_FRAGMENT),motes:prog('motes',SHOW_MOTE_VERTEX,SHOW_MOTE_FRAGMENT),
+      sheen:prog('sheen',SHOW_SHEEN_VERTEX,SHOW_SHEEN_FRAGMENT)};
+    const st=new P.State();st.blend=true;st.blendMode='screen';st.culling=false;st.depthTest=false;
+    this.state=st;
+    this.local=new P.UniformGroup({uTransformMatrix:{value:new P.Matrix(),type:'mat3x3<f32>'}});
+    const v4=v=>({value:new Float32Array(v||4),type:'vec4<f32>'});
+    this.u=new P.UniformGroup({uB0:v4(),uB1:v4(),uB2:v4(),uC0:v4(),uC1:v4(),uC2:v4(),uE0:v4(),uE1:v4(),uE2:v4(),uS:v4()});
+    this.moteU=new P.UniformGroup({uM:v4(),uMote:v4([1,1,1,1])});
+    showRgb(SHOW_MOTE_COLOR,this.moteU.uniforms.uMote,0,1);
+    this.sheenU=new P.UniformGroup({uSheen:v4([1,1,1,1])});
+    showRgb(SHOW_SHEEN_COLOR,this.sheenU.uniforms.uSheen,0,1);
+    const quads=n=>{const idx=new Uint16Array(n*6);for(let i=0;i<n;i++){const v=i*4,k=i*6;idx[k]=v;idx[k+1]=v+1;idx[k+2]=v+2;idx[k+3]=v;idx[k+4]=v+2;idx[k+5]=v+3;}
+      return new P.Buffer({data:idx,usage:P.BufferUsage.INDEX});};
+    /* the beams: one quad each, (x, y, beam) a corner, written each frame */
+    const nb=SHOW_BEAM_LIST.length;
+    this.beamData=new Float32Array(nb*4*3);
+    this.beamBuf=new P.Buffer({data:this.beamData,usage:P.BufferUsage.VERTEX|P.BufferUsage.COPY_DST});
+    this.beamIdx=quads(nb);
+    this.beamGeom=new P.Geometry({attributes:{aPos:{buffer:this.beamBuf,format:'float32x3'}},indexBuffer:this.beamIdx,topology:'triangle-list'});
+    /* the motes: written once, from a seed (the same dust on every board) */
+    const md=new Float32Array(SHOW_MOTE_COUNT*4*SHOW_MOTE_FLOATS),R=celRng(0x5eef);
+    for(let i=0;i<SHOW_MOTE_COUNT;i++){
+      const m=[R(),R(),0.008+R()*0.016,4+R()*14],n=[0.15+R()*0.35,0.8+R()*1.3,0.8+R()*2.2,R()];
+      for(let k=0;k<4;k++){
+        const o=(i*4+k)*SHOW_MOTE_FLOATS;
+        md[o]=k===0||k===3?-1:1;md[o+1]=k<2?-1:1;
+        md[o+2]=m[0];md[o+3]=m[1];md[o+4]=m[2];md[o+5]=m[3];
+        md[o+6]=n[0];md[o+7]=n[1];md[o+8]=n[2];md[o+9]=n[3];
+      }
+    }
+    this.moteBuf=new P.Buffer({data:md,usage:P.BufferUsage.VERTEX});
+    this.moteIdx=quads(SHOW_MOTE_COUNT);
+    const ms=SHOW_MOTE_FLOATS*4;
+    this.moteGeom=new P.Geometry({attributes:{aCorner:{buffer:this.moteBuf,format:'float32x2',stride:ms,offset:0},
+      aM:{buffer:this.moteBuf,format:'float32x4',stride:ms,offset:8},aN:{buffer:this.moteBuf,format:'float32x4',stride:ms,offset:24}},
+      indexBuffer:this.moteIdx,topology:'triangle-list'});
+    /* the glints: one quad a stage glinting, written each frame one runs */
+    this.sheenData=new Float32Array(SHOW_STAGES_MAX*4*SHOW_SHEEN_FLOATS);
+    this.sheenBuf=new P.Buffer({data:this.sheenData,usage:P.BufferUsage.VERTEX|P.BufferUsage.COPY_DST});
+    this.sheenIdx=quads(SHOW_STAGES_MAX);
+    const ss=SHOW_SHEEN_FLOATS*4;
+    this.sheenGeom=new P.Geometry({attributes:{aPos:{buffer:this.sheenBuf,format:'float32x2',stride:ss,offset:0},
+      aBox:{buffer:this.sheenBuf,format:'float32x4',stride:ss,offset:8},aSh:{buffer:this.sheenBuf,format:'float32x2',stride:ss,offset:24}},
+      indexBuffer:this.sheenIdx,topology:'triangle-list'});
+    const shader=(program,extra)=>new P.Shader({glProgram:program,resources:{localUniforms:this.local,show:this.u,...extra}});
+    this.shaders={beams:shader(this.programs.beams),motes:shader(this.programs.motes,{mote:this.moteU}),sheen:shader(this.programs.sheen,{sheen:this.sheenU})};
+    this.drawOpts={geometry:null,shader:null,state:this.state,size:6,start:0,instanceCount:1};
+    this.bufferBytes=this.beamData.byteLength+md.byteLength+this.sheenData.byteLength+(nb+SHOW_STAGES_MAX+SHOW_MOTE_COUNT)*12;
+    /* this frame's parts (begin): which draw, the glints running; the board they are for and its clock's start; the
+       mood playing; each beam where it points now (lamp left to right: its angle from straight down, how far its card
+       is, its pool's radius, its spread, its strength's share, set: false until it first points); each stage's glint
+       (its start, s on the clock; -1: none) */
+    this.on={beams:false,motes:false,sheen:0};
+    this.surface=null;this.epoch=-1;this.mood=null;this.asked=null;this.last=-1;
+    this.aim=SHOW_BEAM_LIST.map(()=>({ang:0,len:0,pool:0,tn:0,fade:1,set:false,uid:'',ox:0,oy:0,from:new Float64Array(5),to:new Float64Array(5),t0:0,dur:0}));
+    this.glintAt=[-1,-1,-1];this.glintAsk=[-1,-1,-1];
+  }
+  /* a moment of yours (Stage.showMoment): 'win' at your Ovation's crown point, 'ko' at your knockout, x, y in the
+     stage's CSS px; it starts at the next drawing, on the frames' clock */
+  moment(kind,x,y){this.asked={kind,x,y,at:showNow(performance.now())};this.stats.moods++;}
+  /* stage i's hype has reached 80% (Stage.showGlint): its glint starts at the next drawing */
+  glint(i){this.glintAsk[i]=showNow(performance.now());this.stats.glints++;}
+  /* whether the scene must be drawn at ms: a mood or a glint asked or playing, or a beam on its way to a new card (the
+     only frames these lights ask for) */
+  wants(ms,surface){
+    ms=showNow(ms);
+    if(this.asked!==null||this.glintAsk[0]>=0||this.glintAsk[1]>=0||this.glintAsk[2]>=0)return true;
+    if(surface!==this.surface)return false;
+    const t=(ms-this.epoch)/1000,m=this.mood;
+    if(m!==null&&t<m.t0+m.p.life)return true;
+    for(const g of this.glintAt)if(g>=0&&t<g+SHOW_SHEEN_LIFE)return true;
+    return this.moving===true;
+  }
+  _sec(ms){return Math.max(0,(ms-this.epoch)/1000);}
+  /* This frame's lights for surface (its flags and what its board told), w by h the stage's CSS size: false where
+     nothing draws. */
+  begin(ms,surface,w,h){
+    ms=showNow(ms);
+    const on=surface.showOn,told=surface.showTold,O=this.on;
+    O.beams=false;O.motes=false;O.sheen=0;
+    if(!on||!told||!(w>0&&h>0))return false;
+    if(surface!==this.surface){
+      this.surface=surface;this.epoch=ms;this.mood=null;this.last=-1;this.glintAt.fill(-1);
+      for(const a of this.aim)a.set=false;
+    }
+    const rm=told.rm===true,t=this._sec(ms),U=this.u.uniforms,beams=SHOW_BEAM_LIST;
+    /* (a change the board told starts at its tell's time on the frame's clock, not at the drawing that takes it: a run
+       with a lost context, which draws nothing for a while, draws the same light after it as a run with none) */
+    const toldAt=Number.isFinite(told.at)?Math.min(t,Math.max(0,(told.at-this.epoch)/1000)):t;
+    /* the mood asked since the last drawing starts now; under Reduce Motion none */
+    /* (each at the time it was asked on the frame's clock, never later than now: a moment asked while the context was
+       lost plays on from where it would be) */
+    const askedAt=v=>Math.min(t,Math.max(0,(v-this.epoch)/1000));
+    if(this.asked){if(on.mood&&!rm){const t0=askedAt(this.asked.at);this.mood={p:this.asked.kind==='win'?SHOW_MOOD_WIN:SHOW_MOOD_KO,x:this.asked.x,y:this.asked.y,t0};this.stats.moodAt=Math.round(t0*100)/100;}this.asked=null;}
+    let mood=0,M=this.mood;
+    if(M){
+      const a=t-M.t0,p=M.p;
+      if(a>=p.life||rm){this.mood=M=null;}
+      else mood=a<p.rise?a/p.rise:a>p.life-p.fall?Math.max(0,(p.life-a)/p.fall):1;
+    }
+    this.moving=false;
+    if(on.beams){
+      const B=[U.uB0,U.uB1,U.uB2],C=[U.uC0,U.uC1,U.uC2],E=[U.uE0,U.uE1,U.uE2],S=U.uS,V=this.beamData,lamps=told.lamps;
+      let any=false;
+      for(let j=0;j<beams.length;j++){
+        const b=beams[j],a=this.aim[j],i=lamps[j],ox=b.x*w,oy=-b.up*h,o=j*12;
+        a.ox=ox;a.oy=oy;
+        const box=i>=0?told.stages[i]:null;
+        if(!box){V.fill(0,o,o+12);C[j][0]=C[j][1]=C[j][2]=C[j][3]=0;S[j]=0;a.set=false;continue;}
+        /* where it is to point: the stage's newest card (its middle at rest, the host's place added by showTell), else
+           the stage's middle with no pool (the box is the board's own: the host's place added here); how strong: none
+           on a won stage */
+        const card=told.targets[i],tx=card?card.x:surface.hostX+box.x+box.w/2,ty=card?card.y:surface.hostY+box.y+box.h/2;
+        const goAng=Math.atan2(tx-ox,ty-oy),goLen=Math.hypot(tx-ox,ty-oy),goPool=card?Math.max(SHOW_POOL_MIN,card.s*SHOW_POOL):0;
+        const goTn=card?Math.min(SHOW_TN_MAX,Math.max(SHOW_TN_MIN,goPool/Math.max(1,goLen))):Math.tan(b.spread),goFade=told.closed[i]?0:1;
+        const key=card?card.uid:'';
+        /* (its way there: from where it was at the tell to the new place, eased out over SHOW_SWING s, or SHOW_FADE s for
+           a fade; a new place before it got there starts from where it was then; at once under Reduce Motion or first) */
+        const T=a.to,F0=a.from;
+        if(a.set&&key!==a.uid){a.uid=key;if(key)this.stats.swings++;}
+        if(!a.set||rm){T[0]=goAng;T[1]=goLen;T[2]=goPool;T[3]=goTn;T[4]=goFade;F0.set(T);a.dur=0;a.set=true;a.uid=key;}
+        else if(Math.abs(goAng-T[0])*goLen>0.5||Math.abs(goLen-T[1])>0.5||Math.abs(goPool-T[2])>0.5||Math.abs(goFade-T[4])>0.01){
+          const at=Math.max(toldAt,a.t0);
+          this._aimAt(a,at);F0[0]=a.ang;F0[1]=a.len;F0[2]=a.pool;F0[3]=a.tn;F0[4]=a.fade;
+          T[0]=goAng;T[1]=goLen;T[2]=goPool;T[3]=goTn;T[4]=goFade;
+          a.t0=at;a.dur=Math.abs(goFade-F0[4])>0.01&&Math.abs(goAng-F0[0])*goLen<=0.5?SHOW_FADE:SHOW_SWING;
+        }
+        this._aimAt(a,t);
+        if(a.dur>0&&t<a.t0+a.dur)this.moving=true;
+        let ang=a.ang+(rm?0:b.sway*Math.sin(2*Math.PI*t/b.period+b.phase)),len=a.len,pool=a.pool,k=b.k*a.fade,col=b.color;
+        if(M&&mood>0){
+          const p=M.p;
+          if(p.turn>0){
+            const m=p.turn*mood;
+            ang+=(Math.atan2(M.x-ox,M.y-oy)-ang)*m;len+=(Math.hypot(M.x-ox,M.y-oy)-len)*m;pool*=1-m;
+          }
+          k*=1+p.gain*mood;col=showMix(col,p.color,mood);
+        }
+        if(!(k>0.002)){V.fill(0,o,o+12);C[j][0]=C[j][1]=C[j][2]=C[j][3]=0;S[j]=0;continue;}
+        const dx=Math.sin(ang),dy=Math.cos(ang),nx=dy,ny=-dx,tn=a.tn;
+        B[j][0]=ox;B[j][1]=oy;B[j][2]=dx;B[j][3]=dy;
+        showRgb(col,C[j],0,k);C[j][3]=k;
+        E[j][0]=len;E[j][1]=pool;S[j]=tn;
+        /* its quad: from the lamp to a little past its card (its fall's end, the pool's edge), as wide as its spread
+           there and as its pool, and a little wider */
+        const far=len+Math.max(pool,24)*1.8,w0=2,w1=Math.max(far*tn*1.05+2,pool*1.9);
+        V[o]=ox+nx*w0;V[o+1]=oy+ny*w0;V[o+2]=j;
+        V[o+3]=ox-nx*w0;V[o+4]=oy-ny*w0;V[o+5]=j;
+        V[o+6]=ox+dx*far-nx*w1;V[o+7]=oy+dy*far-ny*w1;V[o+8]=j;
+        V[o+9]=ox+dx*far+nx*w1;V[o+10]=oy+dy*far+ny*w1;V[o+11]=j;
+        any=true;
+      }
+      S[3]=rm?0:t;
+      if(any){this.beamBuf.update();O.beams=true;}
+    }else U.uS[3]=t;
+    const MU=this.moteU.uniforms.uM;MU[0]=w;MU[1]=h;MU[2]=this.stage.dpr||1;MU[3]=O.beams?1:0;
+    O.motes=on.motes&&!rm;
+    /* the glints asked since the last drawing start now, and those running, each on its stage's box; under Reduce
+       Motion none */
+    for(let i=0;i<SHOW_STAGES_MAX;i++){
+      if(this.glintAsk[i]>=0){const g=askedAt(this.glintAsk[i]);this.glintAsk[i]=-1;if(on.sheen&&!rm)this.glintAt[i]=g;}
+      if(rm)this.glintAt[i]=-1;
+    }
+    if(on.sheen&&!rm){
+      const V=this.sheenData;let n=0;
+      for(let i=0;i<SHOW_STAGES_MAX;i++){
+        const g=this.glintAt[i],s=told.stages[i];if(g<0)continue;
+        const a=t-g;if(!(a>=0&&a<SHOW_SHEEN_LIFE)||!s||told.closed[i]){if(a>=SHOW_SHEEN_LIFE)this.glintAt[i]=-1;continue;}
+        this._quad(V,n++,s,surface,a/SHOW_SHEEN_LIFE);
+      }
+      if(n>0)this.sheenBuf.update();
+      O.sheen=n;
+    }
+    return O.beams||O.motes||O.sheen>0;
+  }
+  /* a stage box's quad, n-th in V: its corners, the box and its radius, and the glint's progress */
+  _quad(V,n,s,surface,pr){
+    const x=s.x+surface.hostX,y=s.y+surface.hostY,X=[x,x+s.w,x+s.w,x],Y=[y,y,y+s.h,y+s.h];
+    for(let k=0;k<4;k++){
+      const o=(n*4+k)*SHOW_SHEEN_FLOATS;
+      V[o]=X[k];V[o+1]=Y[k];V[o+2]=x;V[o+3]=y;V[o+4]=s.w;V[o+5]=s.h;V[o+6]=s.r;V[o+7]=pr;
+    }
+  }
+  /* The lower pass's draws (Stage._drawScene, before THE CELEBRATIONS): res, device px per CSS px; fx, fy, the pass's
+     scale (a knockout's target is drawn in its own whole pixels) */
+  draw(r,res,fx,fy){
+    const O=this.on;
+    if(!O.beams&&!O.motes&&!O.sheen)return;
+    this.local.uniforms.uTransformMatrix.set(fx,0,0,fy,0,0);
+    this.sheenU.uniforms.uSheen[3]=res*Math.max(fx,fy);
+    const o=this.drawOpts,run=(name,geom,size)=>{
+      const s=this.shaders[name];
+      s.groups[100]=r.globalUniforms.bindGroup;
+      o.geometry=geom;o.shader=s;o.state=this.state;o.size=size;o.start=0;o.instanceCount=1;
+      r.encoder.draw(o);
+      this.stats.draws++;this.stage.fc.draws++;
+    };
+    if(O.beams){run('beams',this.beamGeom,SHOW_BEAM_LIST.length*6);this.stats.beams++;}
+    if(O.motes){run('motes',this.moteGeom,SHOW_MOTE_COUNT*6);this.stats.motes++;}
+    if(O.sheen>0){run('sheen',this.sheenGeom,O.sheen*6);this.stats.sheens++;}
+    this.stats.frames++;
+  }
+  /* Every program compiled and drawn once, into a 4 x 4 target of its own (rivals-shader-warm-off-screen): the beams'
+     and the glints' quads empty, the motes off the target */
+  warm(){
+    const P=this.P,r=this.stage.renderer,rt=P.RenderTexture.create({width:4,height:4,resolution:1});
+    const root=new P.Container();
+    root.addChild(new P.RenderContainer({render:rr=>{
+      this.local.uniforms.uTransformMatrix.identity();
+      this.moteU.uniforms.uM[0]=0;this.moteU.uniforms.uM[1]=0;
+      const o=this.drawOpts;
+      for(const [name,geom] of [['beams',this.beamGeom],['motes',this.moteGeom],['sheen',this.sheenGeom]]){
+        const s=this.shaders[name];s.groups[100]=rr.globalUniforms.bindGroup;
+        o.geometry=geom;o.shader=s;o.state=this.state;o.size=6;o.start=0;o.instanceCount=1;
+        rr.encoder.draw(o);
+      }
+    }}));
+    try{
+      r.render({container:root,target:rt,clear:true,clearColor:[0,0,0,0]});
+      this.stats.warmed++;
+    }finally{
+      try{root.destroy({children:true});}catch(_){}
+      this.stage.unbind(rt.source);
+      rt.destroy(true);
+    }
+  }
+  /* a lost context: nothing is let go (the mood, the glints and the beams' ways are on the frame's clock, so they play
+     on from where the clock is when the context comes back, as a run with no loss draws them) */
+  lost(){}
+  /* aim a where its way puts it at t s (eased out; there once its time is up) */
+  _aimAt(a,t){
+    const F0=a.from,T=a.to,u=a.dur>0?Math.min(1,Math.max(0,(t-a.t0)/a.dur)):1,e=1-(1-u)*(1-u)*(1-u);
+    a.ang=F0[0]+(T[0]-F0[0])*e;a.len=F0[1]+(T[1]-F0[1])*e;a.pool=F0[2]+(T[2]-F0[2])*e;a.tn=F0[3]+(T[3]-F0[3])*e;a.fade=F0[4]+(T[4]-F0[4])*e;
+  }
+  report(){
+    const ms=showNow(this.stage.nowMs>0?this.stage.nowMs:performance.now());
+    return {...this.stats,mood:this.mood?(this.mood.p===SHOW_MOOD_WIN?'win':'ko'):'',clock:this.surface?Math.round(this._sec(ms)*100)/100:-1,
+      aims:this.aim.map(a=>a.set?{x:Math.round(a.ox),y:Math.round(a.oy),ang:Math.round(a.ang*10000)/10000,len:Math.round(a.len*10)/10,pool:Math.round(a.pool*10)/10,fade:Math.round(a.fade*100)/100,uid:a.uid}:null)};
+  }
+  destroy(){
+    for(const g of [this.beamGeom,this.moteGeom,this.sheenGeom])try{g.destroy();}catch(_){}
+    for(const b of [this.beamBuf,this.beamIdx,this.moteBuf,this.moteIdx,this.sheenBuf,this.sheenIdx])try{b.destroy();}catch(_){}
+  }
+}
+
+/* ---- THE STAGE (D1, D6, D7, D8, D11, D12) ---- */
+const GL_ATTRS=Object.freeze({alpha:false,antialias:false,depth:false,stencil:false,premultipliedAlpha:true,
+  preserveDrawingBuffer:false,powerPreference:'low-power',desynchronized:false});
+/* ---- THE UPPER DECK (part b's over step, 2026-12-12; plan D2, Integration's rulings of 17:13 and 17:47 UTC) ----
+   The park board's layers over its figures (the three pk-air and the effects' pfx-c) stand over page elements the
+   scene does not draw: the marks, the score rows and the Hype box, and the HUD and the hand the effects fly over. A
+   scene that drew those layers under them would put every figure out of its tile and every effect behind a coin. So a
+   Surface may ask for a deck (Surface.deck): its layers from that stacking level up are drawn in a pass of their own
+   on a cleared, see-through buffer and shown by one page canvas at that level, the stage canvas's twin (canvas.gpu-deck:
+   in the same root, the same box, the same Web Animations), and the layers under it by the stage as before. A deck pass
+   runs only on a frame where one of its layers changed; the stage counts each (deck.copies), and a board at rest
+   makes none. A layer that composites (lighter, destination-out) is isolated as ever, so the deck holds what today's
+   canvases hold and the browser lays it over the page as it lays them.
+   Two ways to bring the pass to the deck's canvas, one function of the engine and its version as the user agent
+   names them (deckPath: the frame report's readers derive the path from the same two, so nothing else may decide it):
+   - bitmap (Chromium from 69): the context is an OffscreenCanvas's, and after each pass its buffer is handed over
+     (transferToImageBitmap) to a 'bitmaprenderer' canvas, the stage's own for the lower pass and the deck's for the
+     upper, with no copy. A drawImage of a WebGL canvas costs Chromium two buffer copies (bare page at the board's
+     size, 12 Dec 2026: 61 ms a frame against 21 at 2x in the cloud's software GL).
+   - copy (Apple's WebKit from Safari 17): the deck pass is drawn first, into the stage canvas's own buffer, and
+     copied (drawImage, 'copy') into the deck's 2D canvas; the lower pass is then drawn over it. From Safari 17 that
+     drawImage wraps the buffer's IOSurface (WebKit bug 252795, fixed April 2023); before it, and in WebKit's other
+     ports, it reads the buffer back through the GPU process on every copy.
+   - none ('': iOS 16 and older, a WebKit that is not Apple's or names no version, Firefox, anything else): the
+     page's stage has no deck, and part b stays off on it altogether: the park view asks (Surface.deckPath) and keeps
+     the tides, the floor and everything over them today's page layers.
+   The deck's see-through pixels need an alpha channel in the context (GL_ATTRS has none); the lower pass still clears
+   to the root's opaque backdrop. All of it only where the deck is wanted when the page's stage starts (STAGE_DECK,
+   which is turned on with the park module's SCENE_FX_OVER, or that switch's global for the suites, the labs and the
+   phone round): everywhere else the stage is made exactly as before. Under D17's smaller scale the deck's layers stay
+   at full density.
+   - patch (Apple's WebKit from Safari 17, in place of copy since 13 Dec 2026: DECK_WEBKIT_WAY; THE UPPER DECK'S PATCH
+     WAY below has the whole of it): the stage canvas draws every layer in ONE pass, the deck's layers over the lower
+     ones, and the deck's 2D canvas holds the deck's layers only inside the boxes of the page elements that stand
+     between the two (the marks, the score rows, the Hype box, the HUD, the hand), read as pixels from a small strip.
+     A frame it cannot serve takes the copy way, and a fault drops the page to copy for good. */
+const STAGE_DECK=true;
+const DECK_Z=7,DECK_CLEAR=Object.freeze([0,0,0,0]);
+const DECK_CHROMIUM_MIN=69,DECK_WEBKIT_MIN=17;
+/* (WebKit's way, each constant alone on its line so a lab or the phone round can build the other arm by one line:
+   'patch' or 'copy'; and how a patch's pixels come to the deck's canvas, 'pixels': one readPixels of the strip and a
+   putImageData a patch; or 'late', THE LATE READ below, built for a phone to price and never the default until the
+   owner says so) */
+const DECK_WEBKIT_WAY='patch';
+const DECK_PATCH_READ='pixels';
+/* THE LATE READ (13 Dec 2026; DECK_PATCH_READ 'late', WebGL 2 only). readPixels into memory is answered only once
+   the graphics process has finished every pass issued before it: on the iPhone 13 the page stood about 3 ms a frame
+   for it, whatever the strip's size (phone round of 13 Dec, the bare page: 1 pixel 3.3 ms, the same read through a
+   buffer and a fence about half). 'late' reads the strip into a pixel buffer on the context, which asks nothing of
+   the page, and takes the buffer's bytes at the next render, when the passes are long done. So the patches the
+   deck's canvas shows are the frame before's: the stage is this frame's everywhere but in those patches' rectangles
+   (its pass leaves out what the canvas holds, not what this frame planned), and a part of a deck draw that
+   lies over a page element is seen one frame, 16.7 ms, after the rest of it; where a draw first comes over an
+   element it is under it for one frame. At rest one more render brings the last patches in and nothing is late.
+   That is a difference a frame-by-frame recording shows, so it ships only on the owner's word with a phone's numbers
+   beside it. A lab or a suite on a loopback host names the read with __GPU_DECK_READ__ 'late' or 'pixels'. */
+function deckRead(){
+  try{const f=globalThis.__GPU_DECK_READ__;if((f==='late'||f==='pixels')&&loopbackHost())return f;}catch(_){}
+  return DECK_PATCH_READ;
+}
+/* (the over step's global as the park module reads it, A PART B SWITCH AS A PAGE READS IT: true asks for the deck on
+   any host; once STAGE_DECK is on, false takes it away again on a loopback host only, for the suites and the labs,
+   and does nothing anywhere else. `local` stands for the host where a suite holds the rule itself.) */
+function switchOn(k,v,local){return v===true||k===true&&!(v===false&&(local===undefined?loopbackHost():local===true));}
+function deckWanted(local){try{return switchOn(STAGE_DECK,globalThis.__PARK_SCENE_FX_OVER__,local);}catch(_){return false;}}
+/* THE UPPER DECK's path for a user agent: 'bitmap', WebKit's way ('patch'; 'copy' before 13 Dec 2026 and where
+   DECK_WEBKIT_WAY says so) or '' (none). The table is pinned by the foundation suite and stands in the wave's final
+   notes for the frame report's readers. */
+function deckPath(ua){
+  const s=String(ua||'');let m=null;
+  /* every browser on an iPhone, an iPad or an iPod is WebKit, of the system's version */
+  if(/\biP(?:hone|ad|od)\b/.test(s)){m=/\bOS (\d+)[_.]/.exec(s);return m&&Number(m[1])>=DECK_WEBKIT_MIN?DECK_WEBKIT_WAY:'';}
+  /* Chromium, whatever browser or web view wears it (the old Edge named a Chrome it was not) */
+  if((m=/(?:Chrome|Chromium)\/(\d+)/.exec(s)))return !/\bEdge\/\d/.test(s)&&Number(m[1])>=DECK_CHROMIUM_MIN?'bitmap':'';
+  /* Safari on a Mac, and on an iPad that asks for desktop pages: the Safari's version. A WebKit web view on a Mac
+     names none, and takes none. */
+  if(/\bMacintosh\b/.test(s)&&/\bAppleWebKit\//.test(s)){m=/\bVersion\/(\d+)/.exec(s);return m&&Number(m[1])>=DECK_WEBKIT_MIN?DECK_WEBKIT_WAY:'';}
+  return '';
+}
+/* (this page's: a suite or a lab on a loopback host may name it, __GPU_DECK_PATH__ 'bitmap', 'copy', 'patch' or
+   'none') */
+function deckPathNow(){
+  try{const f=globalThis.__GPU_DECK_PATH__;if(typeof f==='string'&&loopbackHost()){if(f==='bitmap'||f==='copy'||f==='patch')return f;if(f==='none')return '';}}catch(_){}
+  try{return deckPath(globalThis.navigator?.userAgent);}catch(_){return '';}
+}
+/* ---- THE UPPER DECK'S PATCH WAY (13 Dec 2026; the design: docs/specs/2026-12-11-match-renderer/webkit-deck.md) ----
+   Why: on an iPhone 13 (390 x 844 at 3x, Safari, the phone round of 13 Dec 2026) the copy way cost 11 to 14 ms of
+   page work after a frame against 1.7 ms for the same board with no deck, and the busy match ran 49 to 57 frames a
+   second against 60. On every change of a deck layer, which on a busy board is every frame, the copy way draws the
+   deck's pass into the stage canvas's buffer, copies that WHOLE buffer (1170 x 2532) into the deck's 2D canvas with a
+   drawImage that waits for the graphics process, and draws the lower pass a second time. The deck exists only because
+   page elements stand between the figures and the layers over them, and those elements cover a small part of the
+   board. So on this way:
+   - THE STAGE CANVAS DRAWS EVERY LAYER IN ONE PASS: the lower layers, the celebrations where they always were, then
+     the deck's layers over them, each from a target of its own (every deck layer is isolated here, as each of
+     today's page canvases is laid over the page on its own).
+   - THE BOXES BETWEEN (DeckPatch.boxes) are read off the page on every rendered frame while a deck layer shows
+     something: the box on screen of every element under the stage's root that paints (text of its own, a picture,
+     a background, a border, a shadow, an outline, a painting ::before or ::after), a few pixels of room round it
+     for its shadow, its stroke and the board's shake, in the stage's own device pixels measured from the ROOT's box
+     (the stage canvas's own box moves with the shake). What an element is, is asked of its computed style once and
+     kept (a few elements are asked again every frame in turn, so a class that changes what paints is seen within a
+     few hundred milliseconds); an element not asked yet counts as one that paints, so a box too many, never one
+     too few. An element that is not visible paints nothing of its own; one stacked over the deck's level, or under
+     the stage canvas, is none of the deck's business; both are left out. A box inside another goes, and two that
+     overlap become their union where the union holds no more pixels than the two together (a card's face, its
+     picture and its frame are one box); two that only touch corners stay two, which costs the pixels they share
+     read twice and never a picture: joined whatever the union held, the busy match's hundred boxes ran together
+     into eight holding a third of the screen (cloud Chromium, 13 Dec 2026).
+   - A PATCH is the part of a box the deck's draws can reach this frame: the union of the box's meetings with the
+     draws' own boxes (Layer ops, a pixel of room). The patches are packed into the STRIP, a render target as tall
+     as the frame needs (THE STRIP'S SIZE, below), each deck layer's target is laid into each patch it meets as the
+     scene lays it (the same quad under a scissor, moved so the patch's corner lands on its slot), the strip is read
+     with ONE readPixels, and each patch goes to the deck's 2D canvas by putImageData (premultiplied to straight
+     alpha through a table: c = round(255 p / a), which the browser's own round(c a / 255) turns back into p). The
+     stage's one pass then lays the deck's layers everywhere but inside the patches (THE PATCHES LEFT OUT,
+     Stage._deckPieces; until 13 Dec 2026 they were cleared out of the layers' targets, a pass a layer, and every
+     such target was made again whenever the patches were): inside a patch the stage shows the lower layers alone,
+     the page's element
+     stands over them, and the deck's canvas over it: today's stack. Measured against the copy way on the same held
+     frames of the lab's matches (13 Dec 2026, cloud Chromium at 3x and 2x): outside the patches at most 1 to 2
+     levels on about one pixel in two thousand (each deck layer is laid over the lower ones from its own target,
+     where the copy way blends them in one buffer first: the same sum, rounded at another point); inside a patch
+     the same to the bit, but for a pixel brighter than its alpha (2 to 76 of them a frame, up to 28 levels), which
+     straight alpha cannot hold and putImageData so darkens to its alpha. On the foundation suite's deck scene the
+     patch page is the copy page's picture to the bit, in Chromium and in WebKit.
+   - A frame in which no deck draw meets a box reads nothing; a frame where nothing of the deck changed and the
+     patches are the same keeps what the targets and the deck's canvas hold. The boxes are read only on a frame
+     the stage renders: an element that moves while no layer changes keeps the last frame's patches until one does.
+   - A frame this way cannot serve (a deck layer not laid one to one, patches past the strip's size, more boxes than
+     the list holds, nothing shown under the deck) takes the copy way as it always was (deck.fulls counts them), and
+     the next patch frame clears the deck's canvas whole first.
+   - A throw anywhere in a patch frame's own work is one fault ('deck_patch ...'), and the page's deck is the copy
+     way from then on (deck.dropped): never the Surface given up for it.
+   The phone round prices it (deckInfo: reads, patches, patchPx, stripBytes, fulls, dropped) against the copy way on
+   the same build (DECK_WEBKIT_WAY). No look changes, no second context, no new download; the memory it adds is the
+   strip and the targets of the deck layers that were not isolated before (Textures._targets counts both). */
+/* THE STRIP'S SIZE (13 Dec 2026, after the lab's matches at an iPhone 13's size: with 2 MiB for the strip whatever
+   the screen, 8 frames in a hundred of the busy match and 38 of the worst one took the copy way, each a whole
+   buffer copied where the phone has 16.7 ms a frame, and the first of them makes WebKit keep a copy of the stage
+   canvas's buffer for good. A wash over the whole board reaches every box between, 0.8 to 1.7 million pixels of
+   the screen's 2.96): the strip may hold DECK_STRIP_SHARE of the stage's own pixels, DECK_STRIP_PX at least. It is
+   the stage's width on the grid of 64 and as tall as the frame needs on a grid of DECK_STRIP_ROWS rows, so a burst
+   that grows makes it again a few times and not every frame, and every DECK_STRIP_SLACK renders of this way it
+   comes down to the tallest need among them (a render that reads nothing needs none of it, and a strip none of
+   them needed goes: the final review's read of 13 Dec 2026 found it at 6.9 MB on a quiet board 97 reads after the
+   board's first frames; asked to wait until every one of them needed half of it or less, it never came down in
+   the busy match, where one frame in sixty needs more). The read is of the rows and the columns the
+   patches use. A patch of more than DECK_PATCH_ROWS rows is cut into as many of that height: a board's first
+   frames have one a stage's column tall (363 x 1986 at 3x: the links' own drawings are still on the page then),
+   which alone on a shelf of the strip's width passed the bound, so every board began with three to eight frames
+   the copy way. */
+const DECK_STRIP_PX=524288;
+const DECK_STRIP_SHARE=0.7;
+const DECK_STRIP_SLACK=120;
+const DECK_PATCH_ROWS=512,DECK_STRIP_ROWS=128;
+/* a box's room in CSS px, the most the board's shake adds to it, the elements asked again a frame and the new ones
+   asked at once, the most boxes and patches the lists hold, and the reads between two rounds asked faster
+   (DeckPatch.hurry) */
+const DECK_BOX_PAD=2,DECK_BOX_SHAKE=6,DECK_BOX_SLICE=12,DECK_BOX_NEW=32,DECK_BOXES_MAX=384,DECK_PATCHES_MAX=192,DECK_HURRY_READS=240;
+const DECK_REPLACED=new Set(['img','svg','canvas','video','picture','input','textarea','select','iframe','object','embed','meter','progress']);
+/* (an element that is never a box: the stage's own canvases, a canvas the Surface holds, what an svg holds) */
+const DECK_NO_BOX=Object.freeze({paint:false,pad:0,before:null,after:null,top:null,flex:false,w:0,h:0});
+let DECK_STRAIGHT=null;
+/* premultiplied to straight alpha, by alpha and level: T[a << 8 | p] = round(255 p / a) */
+function deckStraight(){
+  if(DECK_STRAIGHT)return DECK_STRAIGHT;
+  const T=new Uint8Array(65536);
+  for(let a=1;a<256;a++)for(let p=0;p<256;p++)T[(a<<8)|p]=p>=a?255:Math.round(p*255/a);
+  return DECK_STRAIGHT=T;
+}
+/* Whether a computed style makes a stacking context without a z-index (the final review, 13 Dec 2026: such an
+   element sorts at the root's level 0 with all it holds, whatever z a descendant has inside it; taken for no
+   context, a descendant's z over the deck's would drop its box, and the deck's light would be lost under it).
+   A yes too many only costs a box: the deck's canvas is in the page's stack either way, so what it shows inside a
+   box that need not have been one is what the stage would have shown there. So the rule leans to yes: the second
+   group is the review's list of what the first missed in both engines (a context for as long as an animation of
+   el runs, whatever its values are, a style cannot say: any animation the element has counts; el is optional). */
+function deckContext(cs,el){
+  const some=v=>!!v&&v!=='none'&&v!=='auto'&&v!=='normal';
+  if(parseFloat(cs.opacity)<1||some(cs.transform)||some(cs.translate)||some(cs.scale)||some(cs.rotate)||some(cs.filter)
+    ||some(cs.backdropFilter||cs.webkitBackdropFilter)||some(cs.perspective)||some(cs.clipPath)||some(cs.maskImage||cs.webkitMaskImage)
+    ||some(cs.mixBlendMode)||cs.isolation==='isolate'||cs.position==='fixed'||cs.position==='sticky'
+    ||/\b(?:opacity|transform|translate|scale|rotate|filter|perspective|clip-path|mask|z-index|isolation|mix-blend-mode|offset-path)\b/.test(cs.willChange||'')
+    ||/\b(?:paint|layout|strict|content)\b/.test(cs.contain||'')||some(cs.containerType))return true;
+  if(cs.transformStyle==='preserve-3d'||cs.webkitTransformStyle==='preserve-3d'||some(cs.webkitBoxReflect)||some(cs.offsetPath)
+    ||some(cs.viewTransitionName)||cs.contentVisibility==='auto'||cs.contentVisibility==='hidden'
+    ||some(cs.maskBorderSource)||some(cs.webkitMaskBoxImageSource))return true;
+  try{return !!el&&typeof el.getAnimations==='function'&&el.getAnimations().length>0;}catch(_){return false;}
+}
+/* a computed colour that paints nothing */
+function deckClearColour(c){return !c||c==='transparent'||/^rgba\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*,\s*0\s*\)$/.test(c)||/\/\s*0\s*\)$/.test(c);}
+/* how far a computed shadow list reaches past its box, in CSS px (the larger offset, the blur and the spread; an
+   inset shadow paints inside the box and reaches nowhere) */
+function deckReach(s){
+  if(!s||s==='none')return 0;
+  let most=0;
+  for(const part of String(s).split(/,(?![^(]*\))/)){
+    if(/\binset\b/.test(part))continue;
+    const m=part.replace(/\([^)]*\)/g,'').match(/-?[\d.]+px/g);if(!m)continue;
+    const r=Math.max(Math.abs(parseFloat(m[0])||0),Math.abs(parseFloat(m[1])||0))+(parseFloat(m[2])||0)+Math.max(0,parseFloat(m[3])||0);
+    if(r>most)most=r;
+  }
+  return most;
+}
+class DeckPatch{
+  constructor(stage){
+    this.stage=stage;
+    /* THE BOXES BETWEEN: the root they were read under and its elements (a live list, in page order), what each
+       element is, the elements still to ask, the round's place; the boxes as read (raw) and as they were at the
+       last read, and the disjoint list made of them (box), its count and pixels; all: more than the list holds */
+    this.root=null;this.list=null;this.kinds=new WeakMap();this.todo=[];this.at=0;this.rootFlex=false;this.asked=false;
+    this.raw=new Int32Array(4*DECK_BOXES_MAX);this.rawN=0;this.was=new Int32Array(4*DECK_BOXES_MAX);this.wasN=-1;
+    this.box=new Int32Array(4*DECK_BOXES_MAX);this.boxN=0;this.boxPx=0;this.all=false;
+    this.shakeUntil=0;this.shakePx=0;
+    /* THE FRAME'S PATCHES: their rectangles on the stage (device pixels), their slots on the strip, the order they
+       were packed in, their count and pixels, the first deck layer; built: the rectangles the deck's canvas holds,
+       which the stage's pass leaves out of the deck's layers; the deck draws' boxes */
+    this.rect=new Int32Array(4*DECK_PATCHES_MAX);this.slot=new Int32Array(2*DECK_PATCHES_MAX);this.order=new Int32Array(DECK_PATCHES_MAX);
+    this.n=0;this.px=0;this.from=0;
+    this.built=new Int32Array(4*DECK_PATCHES_MAX);this.builtN=0;
+    this.ops=new Float64Array(4*256);this.opN=0;
+    /* THE STRIP: its target and the scene that draws it, its width, the rows this frame uses and the rows it needs
+       on its grid of 16; the bytes read and the straight-alpha bytes handed to the deck's canvas */
+    this.rt=null;this.root3=null;this.stripW=0;this.usedH=0;this.needH=0;
+    this.px8=null;this.px32=null;this.out8=null;this.out32=null;
+    /* (THE STRIP'S SIZE: the most pixels it may hold on this stage, the columns this frame's patches use, and the
+       renders since it was last sized with the tallest need among them; outAt: where each
+       patch's straight-alpha pixels begin) */
+    this.cap=DECK_STRIP_PX;this.readW=0;this.slackN=0;this.slackMost=0;
+    this.outAt=new Int32Array(DECK_PATCHES_MAX+1);
+    /* THE LATE READ: whether this page reads late; its pixel buffer on the context and the bytes it holds; pend: a
+       read is out, with the patches it was made of (pendN 0: a frame that had none, the canvas to be cleared), their
+       slots and the columns and rows read; fresh: the deck's layers or their targets are not what the last read was
+       made from (set by the frame, Stage._render) */
+    this.late=false;this.pbo=null;this.pboBytes=0;this.pend=false;this.pendN=0;this.pendW=0;this.pendH=0;
+    this.pendRect=new Int32Array(4*DECK_PATCHES_MAX);this.pendSlot=new Int32Array(2*DECK_PATCHES_MAX);this.fresh=true;
+    /* stale: what the deck's canvas holds is to be made again (a new size, a context that came back); whole: it holds a
+       whole buffer of the copy way; last: the way of the last frame that drew (1 patch, 2 copy) */
+    this.stale=true;this.whole=false;this.last=0;
+    /* why the last plan sent its frame the copy way: 'layer' (a deck layer not laid one to one), 'boxes' (more than
+       the list holds), 'patches' (the same of patches), 'px' (their pixels past the strip's), 'strip' (they do not
+       pack into it), 'bare' (nothing shown under the deck); '' where it did not. hurry: the elements still to ask
+       again at eight times the pace, one round of them after a frame the boxes sent the copy way, and no more
+       often than every DECK_HURRY_READS reads (reads counts them, hurriedAt is the last round's) */
+    this.why='';this.hurry=0;this.reads=0;this.hurriedAt=-DECK_HURRY_READS;
+  }
+  /* (a plan the boxes or the patches sent the copy way, and why) */
+  _full(why){
+    this.why=why;
+    if(this.reads-this.hurriedAt>=DECK_HURRY_READS){this.hurriedAt=this.reads;this.hurry=this.list?this.list.length:0;}
+    return false;
+  }
+  /* The board's shake (GpuSurface.animate: the same keyframes move the stage canvas and the deck's): for as long as
+     it runs, every box has its reach more room, since the page's elements stay where they are. */
+  shake(keyframes,options){
+    let most=0;
+    try{
+      if(Array.isArray(keyframes)){
+        for(const kf of keyframes){const m=String(kf&&(kf.translate||kf.transform)||'').match(/-?[\d.]+px/g);if(m)for(const v of m){const a=Math.abs(parseFloat(v));if(a>most)most=a;}}
+      }else most=DECK_BOX_SHAKE;
+    }catch(_){most=DECK_BOX_SHAKE;}
+    const d=Number(options&&typeof options==='object'?options.duration:options),w=Number(options&&options.delay);
+    this.shakePx=Math.min(DECK_BOX_SHAKE,Math.ceil(most));
+    this.shakeUntil=performance.now()+(Number.isFinite(d)&&d>0?d:0)+(Number.isFinite(w)&&w>0?w:0)+50;
+  }
+  /* What an element is (THE BOXES BETWEEN), from its computed style; pk, its parent's answer (null under the root).
+     paint: its own box is a box; pad: the room its shadow, outline and stroke ask, CSS px; before, after: a painting
+     pseudo-element placed absolutely inside it, [left, top, width, height, room] from its padding box; top: the
+     stacking level of its outermost ancestor (or itself) that the root's own stacking sorts, null for none; flex: its
+     children take a level without a position; w, h: the element's layout size the pseudo-elements were asked at. */
+  _kind(el,pk){
+    const st=this.stage;
+    if(el===st.canvas||el===st.deck?.el||el.__hrLayer||el.ownerSVGElement)return DECK_NO_BOX;
+    let cs=null;
+    try{cs=getComputedStyle(el);}catch(_){cs=null;}
+    const up=pk?pk.top:null;
+    if(!cs)return {paint:true,pad:0,before:null,after:null,top:up,flex:false,w:0,h:0};
+    const tag=el.localName;
+    /* (an element that is not visible paints nothing of its own: the links' and the amps' drawings while the scene
+       draws them, a card's art under its figure. What it holds is asked by itself, visibility being each element's own;
+       an element at no opacity stays a box, since a fade in starts there.) */
+    const seen=cs.visibility==='visible';
+    let paint=seen&&DECK_REPLACED.has(tag),pad=0,text=false;
+    if(seen){
+      for(let c=el.firstChild;c;c=c.nextSibling)if(c.nodeType===3&&/\S/.test(c.data)){text=true;break;}
+      if(text)paint=true;
+      if(!paint&&(cs.backgroundImage!=='none'||!deckClearColour(cs.backgroundColor)))paint=true;
+      if(!paint&&(parseFloat(cs.borderTopWidth)>0||parseFloat(cs.borderRightWidth)>0||parseFloat(cs.borderBottomWidth)>0||parseFloat(cs.borderLeftWidth)>0))paint=true;
+      const bs=cs.boxShadow;
+      if(bs&&bs!=='none'){paint=true;pad=Math.max(pad,deckReach(bs));}
+      if(cs.outlineStyle!=='none'&&parseFloat(cs.outlineWidth)>0){paint=true;pad=Math.max(pad,parseFloat(cs.outlineWidth)+Math.max(0,parseFloat(cs.outlineOffset)||0));}
+      const bf=cs.backdropFilter||cs.webkitBackdropFilter;
+      if(bf&&bf!=='none')paint=true;
+      if(text||paint){
+        const ts=cs.textShadow;if(ts&&ts!=='none')pad=Math.max(pad,deckReach(ts));
+        const sw=parseFloat(cs.webkitTextStrokeWidth);if(sw>0)pad+=sw;
+      }
+    }
+    let before=null,after=null;
+    for(let q=0;q<2;q++){
+      let ps=null;
+      try{ps=getComputedStyle(el,q?'::after':'::before');}catch(_){ps=null;}
+      if(!ps)continue;
+      const ct=ps.content;
+      if(!ct||ct==='none'||ct==='normal'||ps.display==='none'||ps.visibility!=='visible')continue;
+      const words=ct!=='""'&&ct!=="''";
+      const shows=words||ps.backgroundImage!=='none'||!deckClearColour(ps.backgroundColor)||(ps.boxShadow&&ps.boxShadow!=='none')
+        ||parseFloat(ps.borderTopWidth)>0||parseFloat(ps.borderRightWidth)>0||parseFloat(ps.borderBottomWidth)>0||parseFloat(ps.borderLeftWidth)>0;
+      if(!shows)continue;
+      const reach=Math.max(deckReach(ps.boxShadow),words?deckReach(ps.textShadow)+(parseFloat(ps.webkitTextStrokeWidth)||0):0);
+      let box=null;
+      if(ps.position==='absolute'&&cs.position!=='static'&&(!ps.transform||ps.transform==='none')){
+        const l=parseFloat(ps.left)+(parseFloat(ps.marginLeft)||0),t=parseFloat(ps.top)+(parseFloat(ps.marginTop)||0);
+        let w=parseFloat(ps.width),h=parseFloat(ps.height);
+        if(ps.boxSizing!=='border-box'){
+          w+=(parseFloat(ps.paddingLeft)||0)+(parseFloat(ps.paddingRight)||0)+(parseFloat(ps.borderLeftWidth)||0)+(parseFloat(ps.borderRightWidth)||0);
+          h+=(parseFloat(ps.paddingTop)||0)+(parseFloat(ps.paddingBottom)||0)+(parseFloat(ps.borderTopWidth)||0)+(parseFloat(ps.borderBottomWidth)||0);
+        }
+        if(Number.isFinite(l)&&Number.isFinite(t)&&w>=0&&h>=0)box=[l,t,w,h,reach];
+      }
+      /* (a pseudo-element with no box of its own to ask: its element's box holds it) */
+      if(box){if(q)after=box;else before=box;}else{paint=true;pad=Math.max(pad,reach);}
+    }
+    const zi=cs.zIndex,own=zi!=='auto'&&(cs.position!=='static'||(pk?pk.flex:this.rootFlex))?parseInt(zi,10):NaN;
+    const has=before!==null||after!==null;
+    /* (top: the level the root sorts it at: its parent's where that has one; else its own z; else 0 where it makes a
+       stacking context without one, deckContext) */
+    return {paint,pad,before,after,top:up!==null?up:Number.isFinite(own)?own:deckContext(cs,el)?0:null,flex:/flex|grid/.test(cs.display),w:has?el.offsetWidth:0,h:has?el.offsetHeight:0};
+  }
+  _ask(el,root){
+    const p=el.parentNode,pk=p===root?null:this.kinds.get(p)||null;
+    const kd=this._kind(el,pk);
+    this.kinds.set(el,kd);
+    return kd;
+  }
+  /* THE BOXES BETWEEN, read now for surface (the stage's active one), whose deck starts at its deckZ. */
+  boxes(surface,now){
+    const st=this.stage,root=st.canvas?st.canvas.parentNode:null,R=this.raw;
+    this.all=false;
+    if(!root||root.nodeType!==1||!(st.devW>0&&st.devH>0)){this.rawN=0;this.boxN=0;this.boxPx=0;this.wasN=-1;return;}
+    if(root!==this.root){
+      this.root=root;this.list=root.getElementsByTagName('*');this.kinds=new WeakMap();this.todo.length=0;this.at=0;this.wasN=-1;this.asked=false;
+      try{this.rootFlex=/flex|grid/.test(getComputedStyle(root).display);}catch(_){this.rootFlex=false;}
+    }
+    const L=this.list,n=L.length,K=this.kinds,k=st.dpr||1,z=surface.zoom>0?surface.zoom:1,deckZ=surface.deckZ,W=st.devW,H=st.devH;
+    /* the stage canvas's corner in layout, as _measure reads it: the root's padding box, which no shake moves */
+    let cx=0,cy=0;
+    if(surface.rootBox){const rr=root.getBoundingClientRect();cx=rr.left+((root.clientLeft||0)-(root.scrollLeft||0))*z;cy=rr.top+((root.clientTop||0)-(root.scrollTop||0))*z;}
+    else{const cr=st.canvas.getBoundingClientRect();cx=cr.left;cy=cr.top;}
+    /* (the first read under a root asks every element at once; after it, DECK_BOX_NEW new ones a frame) */
+    const f=k/z,room=DECK_BOX_PAD+(now<this.shakeUntil?this.shakePx:0),first=!this.asked;
+    let rn=0,fresh=DECK_BOX_NEW;
+    for(let i=0;i<n;i++){
+      const el=L[i];
+      let kd=K.get(el);
+      if(kd===undefined){
+        if(first||fresh>0){fresh--;kd=this._ask(el,root);}
+        else{
+          /* (not asked yet: a box, and asked on one of the next frames) */
+          const p=el.parentNode,pk=p===root?null:K.get(p)||null;
+          kd=el===st.canvas||el===st.deck?.el||el.__hrLayer||el.ownerSVGElement?DECK_NO_BOX:{paint:true,pad:0,before:null,after:null,top:pk?pk.top:null,flex:false,w:0,h:0};
+          K.set(el,kd);if(kd!==DECK_NO_BOX)this.todo.push(el);
+        }
+      }
+      if(kd===DECK_NO_BOX||kd.top!==null&&(kd.top>deckZ||kd.top<-1))continue;
+      if(!kd.paint&&!kd.before&&!kd.after)continue;
+      /* (a pseudo-element's place was asked at its element's size, which a tile changes as acts come and go: at
+         another size it is asked again now, or its box stands where the bar was: the effects under a Show Time bar
+         for as long as its tile moved, the lab's busy match, 13 Dec 2026) */
+      let ew=0,eh=0;
+      if(kd.before||kd.after){
+        ew=el.offsetWidth;eh=el.offsetHeight;
+        if(ew!==kd.w||eh!==kd.h){kd=this._ask(el,root);if(!kd.paint&&!kd.before&&!kd.after)continue;}
+      }
+      const r=el.getBoundingClientRect();
+      if(kd.paint&&r.width>0&&r.height>0){
+        const p=(room+kd.pad)*k;
+        const x0=Math.max(0,Math.floor((r.left-cx)*f-p)),y0=Math.max(0,Math.floor((r.top-cy)*f-p)),x1=Math.min(W,Math.ceil((r.right-cx)*f+p)),y1=Math.min(H,Math.ceil((r.bottom-cy)*f+p));
+        if(x1>x0&&y1>y0){if(rn>=DECK_BOXES_MAX){this.all=true;break;}R[4*rn]=x0;R[4*rn+1]=y0;R[4*rn+2]=x1;R[4*rn+3]=y1;rn++;}
+      }
+      if(kd.before||kd.after){
+        /* (the element's own scale on screen, the root's zoom and a pop of its own: its box over its layout size) */
+        const sx=ew>0&&r.width>0?r.width/ew:z,sy=eh>0&&r.height>0?r.height/eh:z;
+        const hx=r.left+(el.clientLeft||0)*sx,hy=r.top+(el.clientTop||0)*sy;
+        for(let q=0;q<2;q++){
+          const b=q?kd.after:kd.before;if(!b)continue;
+          const p=(room+b[4])*k;
+          const x0=Math.max(0,Math.floor((hx+b[0]*sx-cx)*f-p)),y0=Math.max(0,Math.floor((hy+b[1]*sy-cy)*f-p));
+          const x1=Math.min(W,Math.ceil((hx+(b[0]+b[2])*sx-cx)*f+p)),y1=Math.min(H,Math.ceil((hy+(b[1]+b[3])*sy-cy)*f+p));
+          if(x1>x0&&y1>y0){if(rn>=DECK_BOXES_MAX){this.all=true;break;}R[4*rn]=x0;R[4*rn+1]=y0;R[4*rn+2]=x1;R[4*rn+3]=y1;rn++;}
+        }
+        if(this.all)break;
+      }
+    }
+    this.rawN=rn;this.asked=true;
+    /* asked again in turn: the elements left waiting first, then the round. After a frame the boxes sent the copy
+       way, one round goes at eight times the pace: an answer gone stale is put right in a few frames, not a few
+       hundred milliseconds of copies; and one round every few seconds at most, since a board that keeps asking for
+       the copy way with fresh answers would pay the asking on every frame as well (12 elements cost 0.4 ms a frame
+       in the cloud's Chromium, 96 cost 3: the lab's worst match, 13 Dec 2026) */
+    this.reads++;
+    let turn=DECK_BOX_SLICE;
+    if(this.hurry>0){turn=8*DECK_BOX_SLICE;this.hurry-=turn;}
+    while(turn>0&&this.todo.length){const el=this.todo.pop();if(el.isConnected&&root.contains(el)){this._ask(el,root);turn--;}}
+    for(;turn>0&&n>0;turn--){if(this.at>=n)this.at=0;const el=L[this.at++];if(el)this._ask(el,root);}
+    if(this.all){this.wasN=-1;this.boxN=0;this.boxPx=0;return;}
+    /* the same boxes as at the last read: the same list */
+    const Wb=this.was;
+    let same=rn===this.wasN;
+    if(same)for(let i=4*rn-1;i>=0;i--)if(R[i]!==Wb[i]){same=false;break;}
+    if(same)return;
+    Wb.set(R.subarray(0,4*rn));this.wasN=rn;
+    /* a box inside another goes with it, and two that overlap become their union where it holds no more pixels than
+       the two together, until no two do */
+    const B=this.box;
+    B.set(R.subarray(0,4*rn));
+    let bn=rn,again=true;
+    while(again){
+      again=false;
+      for(let i=0;i<bn;i++){
+        for(let j=i+1;j<bn;j++){
+          const a=4*i,b=4*j;
+          if(B[b]<B[a+2]&&B[b+2]>B[a]&&B[b+1]<B[a+3]&&B[b+3]>B[a+1]){
+            const u0=B[b]<B[a]?B[b]:B[a],u1=B[b+1]<B[a+1]?B[b+1]:B[a+1],u2=B[b+2]>B[a+2]?B[b+2]:B[a+2],u3=B[b+3]>B[a+3]?B[b+3]:B[a+3];
+            if((u2-u0)*(u3-u1)>(B[a+2]-B[a])*(B[a+3]-B[a+1])+(B[b+2]-B[b])*(B[b+3]-B[b+1]))continue;
+            if(u0!==B[a]||u1!==B[a+1]||u2!==B[a+2]||u3!==B[a+3]){B[a]=u0;B[a+1]=u1;B[a+2]=u2;B[a+3]=u3;again=true;}
+            bn--;
+            if(j<bn){const e=4*bn;B[b]=B[e];B[b+1]=B[e+1];B[b+2]=B[e+2];B[b+3]=B[e+3];}
+            j--;
+          }
+        }
+      }
+    }
+    let px=0;
+    for(let i=0;i<bn;i++)px+=(B[4*i+2]-B[4*i])*(B[4*i+3]-B[4*i+1]);
+    this.boxN=bn;this.boxPx=px;
+  }
+  /* THE FRAME'S PATCHES for the stage's layers from the first deck layer on: true where the frame can go the patch
+     way (then n, rect, slot and the strip's size are this frame's); false sends it the copy way. */
+  plan(layers,from){
+    this.n=0;this.px=0;this.from=from;this.usedH=0;this.needH=0;this.readW=0;this.why='';
+    const st=this.stage;
+    this.cap=Math.max(DECK_STRIP_PX,Math.floor(st.devW*st.devH*DECK_STRIP_SHARE)||0);
+    let on=0,O=this.ops;
+    for(let i=from;i<layers.length;i++){
+      const l=layers[i],p=l.place;
+      if(!p.visible||l.n===0)continue;
+      if(!p.one){this.why='layer';return false;}
+      const o=l.ops,dx=p.dx,dy=p.dy,any=l.exotic===true;
+      for(let q=0;q<l.n;q++){
+        const k=q*OP_STRIDE;
+        if(o[k+23]<=o[k+21]||o[k+24]<=o[k+22]||(!any&&o[k+18]===COMP_OUT))continue;
+        if(4*on+4>O.length){const g=new Float64Array(O.length*2);g.set(O);O=this.ops=g;}
+        O[4*on]=dx+Math.floor(o[k+21])-1;O[4*on+1]=dy+Math.floor(o[k+22])-1;O[4*on+2]=dx+Math.ceil(o[k+23])+1;O[4*on+3]=dy+Math.ceil(o[k+24])+1;on++;
+      }
+    }
+    this.opN=on;
+    if(on===0)return true;
+    if(this.all)return this._full('boxes');
+    const B=this.box,R=this.rect;
+    let n=0,px=0;
+    for(let i=0;i<this.boxN;i++){
+      const b0=B[4*i],b1=B[4*i+1],b2=B[4*i+2],b3=B[4*i+3];
+      let x0=b2,y0=b3,x1=b0,y1=b1;
+      for(let q=0;q<on;q++){
+        const a0=O[4*q],a1=O[4*q+1],a2=O[4*q+2],a3=O[4*q+3];
+        if(a0>=b2||a2<=b0||a1>=b3||a3<=b1)continue;
+        if(a0<x0)x0=a0<b0?b0:a0;if(a1<y0)y0=a1<b1?b1:a1;if(a2>x1)x1=a2>b2?b2:a2;if(a3>y1)y1=a3>b3?b3:a3;
+        if(x0===b0&&y0===b1&&x1===b2&&y1===b3)break;
+      }
+      if(!(x1>x0&&y1>y0))continue;
+      px+=(x1-x0)*(y1-y0);
+      if(px>this.cap)return this._full('px');
+      /* (THE STRIP'S SIZE: a tall patch cut) */
+      for(let y=y0;y<y1;y+=DECK_PATCH_ROWS){
+        if(n>=DECK_PATCHES_MAX)return this._full('patches');
+        R[4*n]=x0;R[4*n+1]=y;R[4*n+2]=x1;R[4*n+3]=y+DECK_PATCH_ROWS<y1?y+DECK_PATCH_ROWS:y1;n++;
+      }
+    }
+    this.n=n;this.px=px;
+    if(n===0||this._pack())return true;
+    return this._full('strip');
+  }
+  /* The patches on the strip: shelves, the tallest patch first, at the strip's one width (the stage's own on the
+     grid of 64: no patch is wider, and a strip of one width is made again only when it must grow or may come down);
+     false where they need more rows than THE STRIP'S SIZE allows. (Tried on the lab's two matches' own patches, 13
+     Dec 2026: a narrower strip for a frame of few patches read a fifth fewer pixels in the busy match and a twelfth
+     in the worst at half as many rows again: not done.) */
+  _pack(){
+    const n=this.n,R=this.rect,S=this.slot,I=this.order,st=this.stage;
+    let wide=0;
+    for(let i=0;i<n;i++){
+      const w=R[4*i+2]-R[4*i],h=R[4*i+3]-R[4*i+1];
+      if(w>wide)wide=w;
+      let j=i;
+      while(j>0&&R[4*I[j-1]+3]-R[4*I[j-1]+1]<h){I[j]=I[j-1];j--;}
+      I[j]=i;
+    }
+    const W=Math.min(4096,Math.max(64,Math.ceil(st.devW/64)*64));
+    if(wide>W)return false;
+    let x=0,y=0,row=0,most=0;
+    for(let q=0;q<n;q++){
+      const i=I[q],w=R[4*i+2]-R[4*i],h=R[4*i+3]-R[4*i+1];
+      if(x+w>W){y+=row;x=0;row=0;}
+      S[2*i]=x;S[2*i+1]=y;x+=w;if(x>most)most=x;if(h>row)row=h;
+    }
+    const used=y+row,need=Math.ceil(used/16)*16;
+    if(W*need>this.cap)return false;
+    this.stripW=W;this.readW=most;this.usedH=used;this.needH=need;
+    return true;
+  }
+  /* whether this frame's patches are the ones built */
+  same(){
+    if(this.n!==this.builtN)return false;
+    const R=this.rect,B=this.built;
+    for(let i=4*this.n-1;i>=0;i--)if(R[i]!==B[i])return false;
+    return true;
+  }
+  stripBytes(){const t=this.rt;return (t?t.source.pixelWidth*t.source.pixelHeight*4:0)+this.pboBytes;}
+  /* (THE LATE READ's buffer given back, unless a read is out in it; the next read makes it again, the strip's size) */
+  bufFree(){
+    if(!this.pbo||this.pend)return;
+    const q=this.pbo;this.pbo=null;this.pboBytes=0;
+    try{this.stage.gl.deleteBuffer(q);}catch(_){}
+  }
+  /* (the lobby: the strip goes, and the board's root with what was asked of its elements, so no board is kept alive
+     by the next one's deck; what the deck's canvas held went with its size) */
+  empty(){
+    const t=this.rt;
+    if(t){this.rt=null;this.stage.unbind?.(t.source);try{t.destroy(true);}catch(_){}}
+    this.builtN=0;this.n=0;this.whole=false;this.stale=true;this.last=0;this.wasN=-1;this.pend=false;
+    this.bufFree();
+    this.root=null;this.list=null;this.kinds=new WeakMap();this.todo.length=0;this.at=0;this.asked=false;this.rawN=0;this.boxN=0;this.boxPx=0;
+  }
+}
+/* (THE PART OF AN ISOLATED LAYER THAT HOLDS SOMETHING, Layer.isoCells: a suite or a lab on a loopback host may turn it
+   off, __GPU_ISO_CELLS__ false, to lay every isolated layer whole, as before the rule; a parity run compares the
+   two frames to the bit. Stage.isoCellsOk holds it.) */
+function isoCellsNow(){
+  try{return !(globalThis.__GPU_ISO_CELLS__===false&&loopbackHost());}catch(_){return true;}
+}
+/* (THE CELLS OF AN ISOLATED LAYER THAT NEED A TARGET: where a build takes the rule. ISO_PACK, alone on its line:
+   'patch', a page whose deck goes the patch way (Apple's WebKit from Safari 17, deckPath), which is where the lab
+   priced it: the busy board of a GPU-bound iPhone, 13% less graphics time a frame, and level in the worst-case
+   match. Everywhere else it adds draws and build work on the page's thread that no phone has priced (the Galaxy
+   A50's worst case is bound by that thread), so it stays off there until a phone round says (Integration, 13 Dec
+   2026). true: every engine; false: none: a phone check's second folder is this file with another of the three,
+   since a phone's page is no loopback host. A suite or a lab on a loopback host may turn it either way,
+   __GPU_ISO_PACK__ false (every layer that composites is isolated whole, as before the rule; a lab compares the
+   two frames and prices the two counts) or true (the rule whatever the deck's way). Stage.isoPackOk holds the
+   answer, taken at the stage's start with its deck's way.) */
+const ISO_PACK='patch';
+function isoPackNow(deckWay){
+  if(ISO_PACK===false)return false;
+  try{const f=globalThis.__GPU_ISO_PACK__;if(typeof f==='boolean'&&loopbackHost())return f;}catch(_){}
+  return ISO_PACK===true||ISO_PACK===deckWay;
+}
+/* (A VARIANT'S UNIFORMS ONCE A LAYER, Stage._batches: a suite or a lab on a loopback host may turn it off,
+   __GPU_SYNC_ONCE__ false, so every batch takes the engine's whole bind, as before the rule; a parity run compares the
+   two frames to the bit. Stage.syncOnce holds it.) */
+function syncOnceNow(){
+  try{return !(globalThis.__GPU_SYNC_ONCE__===false&&loopbackHost());}catch(_){return true;}
+}
+/* (KEPT FROM A SHAPE'S THIRD SIGHT, bandsOf: a suite or a lab on a loopback host may turn it off, so the two ways
+   are drawn and compared to the bit. Stage.bandOnce holds it.) */
+function bandOnceNow(){
+  try{return !(globalThis.__GPU_BAND_ONCE__===false&&loopbackHost());}catch(_){return true;}
+}
+/* (THE PATCHES LEFT OUT, AS ONE MESH, Stage._pkLayMesh: a suite or a lab on a loopback host may turn it off, so the
+   lay of one mesh and the lay under a scissor a piece are drawn and compared to the bit. Stage.layMesh holds it.) */
+function layMeshNow(){
+  try{return !(globalThis.__GPU_LAY_MESH__===false&&loopbackHost());}catch(_){return true;}
+}
+/* (A PROGRAM THE DEVICE REFUSED, Stage._linked: the fault that names it) */
+function programRefused(name){const e=new Error('program_refused: '+name);e.code='program_refused';return e;}
+/* (A PICTURE HELD BY THE PARTS DRAWN, Textures.part: a suite or a lab on a loopback host may turn it off,
+   __GPU_BY_PARTS__ false, so every picture a module hands a draw is held whole, as before the rule; a parity run
+   compares the two. Stage.byPartsOk holds it.) */
+function byPartsNow(){
+  try{return !(globalThis.__GPU_BY_PARTS__===false&&loopbackHost());}catch(_){return true;}
+}
+/* (AN ISOLATED LAYER'S TARGET, ITS SIZE: a lab on a loopback host may ask for the ladder, __GPU_ISO_LADDER__ true, to
+   price fewer targets made against larger ones held. Stage.isoLadder holds it.) */
+function isoLadderNow(){
+  try{return globalThis.__GPU_ISO_LADDER__===true&&loopbackHost();}catch(_){return false;}
+}
+const FRAME_MS=1000/60;
+const PACE_TOLERANCE_MS=2;
+/* a root's scale on screen nearer 1 than this is taken as 1 (_measure): at most 0.05 px over the HUD's 50 */
+const ZOOM_EPS=1e-3;
+/* THE BOARD WHILE THE GRAPHICS ARE AWAY (Stage._lost): how long a lost context is waited for with the page in view
+   before the board goes to today's canvases, and how long the board is held back, at most, for the pictures coming
+   back after the context did */
+const LOST_WAIT_MS=10000,BACK_WAIT_MS=6000;
+/* the lab's frame intervals: whole milliseconds, the last bin holding every longer one */
+const GAP_BINS=250;
+/* The 60 cap on a faster display (D7): run a frame when the time reaches the next slot, less a little for the
+   display's own jitter; a late frame moves the slots on instead of running a burst to catch up. At 120 Hz every other
+   refresh runs, at 90 Hz two of three. */
+function pace(next,now){
+  if(next>0&&now<next-PACE_TOLERANCE_MS)return {run:false,next};
+  let n=(next>0?next:now)+FRAME_MS;
+  if(n<now-FRAME_MS)n=now;
+  return {run:true,next:n};
+}
+const VERTEX=`in vec2 aPosition;
+in vec2 aUV;
+in vec4 aColor;
+in vec4 aSlope;
+in vec4 aClipSlope;
+in vec4 aClamp;
+in vec4 aEdge;
+in vec4 aClip;
+out vec2 vUV;
+out vec4 vColor;
+out vec4 vSlope;
+out vec4 vClipSlope;
+out vec4 vClamp;
+out vec4 vEdge;
+out vec4 vClip;
+uniform mat3 uProjectionMatrix;
+uniform mat3 uWorldTransformMatrix;
+uniform mat3 uTransformMatrix;
+void main(void){
+  mat3 m=uProjectionMatrix*uWorldTransformMatrix*uTransformMatrix;
+  gl_Position=vec4((m*vec3(aPosition,1.0)).xy,0.0,1.0);
+  vUV=aUV;vColor=aColor;vSlope=aSlope;vClipSlope=aClipSlope;vClamp=aClamp;vEdge=aEdge;vClip=aClip;
+}`;
+/* Coverage, exactly: the area of the fragment's pixel inside the half plane of an edge whose line is d layer pixels
+   from the pixel's centre (d > 0: the centre is inside) and whose unit normal has components a >= b (so the pixel spans
+   a + b across the edge); a strip between two parallel edges covers area(d0) + area(d1) - 1; the two strips of a draw
+   and the two of its rectangle clip multiply, which is exact along the axes. */
+const FRAGMENT_HEAD=`in vec2 vUV;
+in vec4 vColor;
+in vec4 vSlope;
+in vec4 vClipSlope;
+in vec4 vClamp;
+in vec4 vEdge;
+in vec4 vClip;
+uniform sampler2D uTexture;
+uniform float uScale;
+`;
+/* V_EDGESUM's head: its table read at full precision (EDGESUM_MAX's note) */
+const EDGESUM_HEAD=FRAGMENT_HEAD.replace('uniform sampler2D uTexture;','uniform highp sampler2D uTexture;');
+const FRAGMENT_AREA=`out vec4 finalColor;
+float area(float d,float a,float b){
+  float t=d+0.5*(a+b);
+  if(t<=0.0)return 0.0;
+  if(t>=a+b)return 1.0;
+  if(b<0.002)return t/a;
+  if(t<=b)return t*t/(2.0*a*b);
+  if(t<=a)return (t-0.5*b)/a;
+  float u=a+b-t;
+  return 1.0-u*u/(2.0*a*b);
+}
+float strip(float d0,float d1,float a,float b){return clamp(area(d0,a,b)+area(d1,a,b)-1.0,0.0,1.0);}
+float edges(void){vec4 e=vEdge*uScale;return strip(e.x,e.z-e.x,vSlope.x,vSlope.y)*strip(e.y,e.w-e.y,vSlope.z,vSlope.w);}
+float clips(void){vec4 c=vClip*uScale;return strip(c.x,c.z-c.x,vClipSlope.x,vClipSlope.y)*strip(c.y,c.w-c.y,vClipSlope.z,vClipSlope.w);}
+`;
+/* A small shape's coverage of a pixel from its edges, exactly. The script sums signed area along each row (covLine,
+   covSpan, then covEnd's running sum): what that sum holds at a pixel is, for each edge, the share of the pixel right
+   of the edge integrated over the rows of the pixel the edge spans, signed by the edge's direction. Along a straight
+   edge that share is clamp(u, 0, 1) of a u linear in y, whose integral is closed (ramp: 0, u squared over 2, u less a
+   half), so each edge is one step here, and the sum is made a byte as covEnd makes it (its size, held at 1 or folded
+   for even-odd), so a pixel reads what the atlas would have held; the float sums differ from the script's in the last
+   bits only, at most one level where a value sits on a byte's half. vUV: the fragment's centre in the shape's own
+   pixels (its cell's corner at 0, 0); vClamp: where its edges start in the layer's table, how many (less than 0:
+   even-odd), the cell's width plus 4096 times its height (a pixel outside the cell reads 0, as the atlas's gutter
+   does), and one over the table's height. A sum whose edges all lie on one side of the pixel is 1 or 0 at once (so the
+   size of a far edge's numbers never reaches the sum). Where the layer's pixels fall on the screen's one to one (a fragment's centre on a pixel's
+   centre) that one pixel; elsewhere (a layer drawn larger or smaller) the four pixels round the centre, mixed as
+   linear filtering mixes four texels of an atlas cell. */
+const FRAGMENT_EDGESUM=`float ramp(float u){return u<=0.0?0.0:(u>=1.0?u-0.5:0.5*u*u);}
+float pixelSum(vec2 c){
+  float hh=floor((vClamp.z+0.5)/${CELL_PACK}.0),ww=floor(vClamp.z+0.5)-${CELL_PACK}.0*hh;
+  if(c.x<0.0||c.y<0.0||c.x>=ww||c.y>=hh)return 0.0;
+  float x1=c.x+1.0,y1=c.y+1.0,s=0.0,b=floor(vClamp.x+0.5),n=floor(abs(vClamp.y)+0.5);
+  for(int i=0;i<${EDGESUM_MAX};i++){
+    if(float(i)>=n)break;
+    float k=b+float(i),row=floor((k+0.5)/${EDGE_W}.0);
+    vec4 e=texture(uTexture,vec2((k-row*${EDGE_W}.0+0.5)/${EDGE_W}.0,(row+0.5)*vClamp.w));
+    float dir=1.0;
+    if(e.y>e.w){e=e.zwxy;dir=-1.0;}
+    float ya=max(e.y,c.y),yb=min(e.w,y1);
+    if(yb<=ya)continue;
+    float g=(e.z-e.x)/(e.w-e.y),ua=x1-(e.x+(ya-e.y)*g),ub=x1-(e.x+(yb-e.y)*g),lo=min(ua,ub),hi=max(ua,ub),cov;
+    if(lo>=1.0)cov=1.0;
+    else if(hi<=0.0)cov=0.0;
+    else if(hi-lo<0.001)cov=clamp(0.5*(lo+hi),0.0,1.0);
+    else cov=(ramp(hi)-ramp(lo))/(hi-lo);
+    s+=dir*(yb-ya)*cov;
+  }
+  float v=abs(s);
+  if(vClamp.y<0.0){v-=2.0*floor(v/2.0);if(v>1.0)v=2.0-v;}
+  else v=min(v,1.0);
+  return floor(v*255.0+0.5)/255.0;
+}
+float edgeSum(void){
+  vec2 p=vUV-0.5,r=floor(p+0.5);
+  if(abs(p.x-r.x)<0.001&&abs(p.y-r.y)<0.001)return pixelSum(r);
+  vec2 i0=floor(p),f=p-i0;
+  return mix(mix(pixelSum(i0),pixelSum(i0+vec2(1.0,0.0)),f.x),mix(pixelSum(i0+vec2(0.0,1.0)),pixelSum(i0+vec2(1.0,1.0)),f.x),f.y);
+}
+`;
+/* The programs (V_PLAIN, V_MASK, V_SOLID, V_GRAD, V_EDGESUM), each a variant only the draws that ask for it run:
+   - plain: a picture, or a solid rectangle, inside rectangle clips (Painter v1's one program, unchanged);
+   - mask: a picture inside a clip of any shape, whose coverage it reads from the atlas at vClip.xy;
+   - solid: a colour times coverage from the atlas at vUV (a shape, or a rectangle inside a clip of any shape);
+   - grad: a gradient's colours (its row of the gradient atlas, read at how far along the gradient the fragment is:
+     vClamp.x plus the length of vClamp.zw) times coverage from the atlas at vUV;
+   - edgesum: a colour times a small shape's coverage, summed from its edges (FRAGMENT_EDGESUM);
+   - noclip: plain, less the clip's factor: a draw with no clip, whose clips() is 1.0 (NOCLIP_FORCE). */
+const FRAGMENTS=[
+  FRAGMENT_HEAD+FRAGMENT_AREA+`void main(void){
+  finalColor=texture(uTexture,clamp(vUV,vClamp.xy,vClamp.zw))*(vColor*(edges()*clips()));
+}`,
+  FRAGMENT_HEAD+`uniform sampler2D uMask;
+`+FRAGMENT_AREA+`void main(void){
+  finalColor=texture(uTexture,clamp(vUV,vClamp.xy,vClamp.zw))*(vColor*(edges()*texture(uMask,vClip.xy).r));
+}`,
+  FRAGMENT_HEAD+FRAGMENT_AREA+`void main(void){
+  finalColor=vColor*(edges()*clips()*texture(uTexture,vUV).r);
+}`,
+  FRAGMENT_HEAD+`uniform sampler2D uGrad;
+`+FRAGMENT_AREA+`void main(void){
+  float t=clamp(vClamp.x+length(vClamp.zw),0.0,1.0);
+  finalColor=texture(uGrad,vec2((0.5+t*${GRAD_W-1}.0)/${GRAD_W}.0,vClamp.y))*(vColor.a*edges()*clips()*texture(uTexture,vUV).r);
+}`,
+  EDGESUM_HEAD+FRAGMENT_AREA+FRAGMENT_EDGESUM+`void main(void){
+  finalColor=vColor*(clips()*edgeSum());
+}`,
+  FRAGMENT_HEAD+FRAGMENT_AREA+`void main(void){
+  finalColor=texture(uTexture,clamp(vUV,vClamp.xy,vClamp.zw))*(vColor*edges());
+}`];
+const VARIANT_NAMES=['plain','mask','solid','grad','edgesum','noclip'];
+/* Whether this device draws V_EDGESUM: WebGL 2 (its float textures are its own: PixiJS 8.23 names rgba32float's
+   storage RGBA32F, which WebGL 1 has no word for, and a device with WebGL 1 alone seldom has the precision either) and
+   the fragment program's full precision (23 bits: a pixel's sums hold a millionth). Elsewhere every shape takes the
+   script's path, as before. */
+function edgeSumCan(gl,version){
+  try{
+    if(version!==2)return false;
+    const hp=gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER,gl.HIGH_FLOAT);
+    return !!hp&&hp.precision>=23;
+  }catch(_){return false;}
+}
+/* a build's answer: the device's, unless a suite plays a device that cannot; never under D17's smaller pass (there the
+   atlas makes its cells whole at the smaller scale) */
+function edgeSumOn(stage){return stage.edgeSumOk&&EDGESUM_FORCE!=='off'&&!((stage.scale||1)<1);}
+/* THE FIFTH PROGRAM, V_NOCLIP (Integration, 12 Dec 2026: a cheaper program only where it gives the same bytes). The
+   plain program multiplies a picture by its colour and by two coverage factors, the draw's own edges (edges()) and its
+   rectangle clip's (clips()). A draw with no clip carries NO_EDGE as its clip distances (_poly), so both of clips()'s
+   strips take area()'s first branch (1.0) and give 1.0 + 1.0 - 1.0: clips() is exactly 1.0, at half precision too
+   (16384 is a whole number in it). Leaving that factor out, from the same vertices with the same fetch and the same
+   edges(), writes the same bytes. On the live board at 3x every plain draw has no clip (12 Dec 2026); on the cloud
+   lab's GPU over a full 3x screen the plain program took 35.3 ms and V_NOCLIP 29.7. Compiled and warmed off screen
+   with the others (warm(): every entry of FRAGMENTS). NOCLIP_FORCE (the suites): '' as the build finds, 'off' the
+   plain program everywhere, as before. */
+let NOCLIP_FORCE='';
+/* (the suites) the fragment programs' precision: '' as the device gives it (highp where it can), 'mediump' a device
+   without highp; read when the stage makes its programs */
+let FRAGMENT_PRECISION='';
+class Stage{
+  constructor(){
+    this.P=null;this.canvas=null;this.gl=null;this.gl2=false;this.renderer=null;
+    this.rend='canvas';this.why='off';this.family='';this.started=null;
+    /* D17: the scale in effect (the active surface's) and the one the switch gave at start; the lighter step likewise */
+    this.scale=1;this.step='';this.answerScale=1;this.answerStep='';
+    this.lowRT=null;this.passFrom=0;this.passTo=Infinity;this.passScale=1;this.passLow=false;this.passFx=1;this.passFy=1;this.passRT=false;
+    /* (THE UPPER DECK'S PATCH WAY: the first layer a pass lays from its target whatever it is, and the first deck
+       layer a pass lays after the celebrations, -1 for none) */
+    this.passIso=Infinity;this.passDeck=-1;
+    /* (THE PATCHES LEFT OUT: the deck's patches a pass lays its deck layers round, null for none; a layer's
+       rectangles less the patches, four numbers each, and two lists to cut them in) */
+    this.passHoles=null;this.pieces=new Int32Array(4*64);this.pieceA=new Int32Array(4*64);this.pieceB=new Int32Array(4*64);
+    /* (THE CELLS OF AN ISOLATED LAYER THAT NEED A TARGET: what _deckPieces is asked with for a layer built by its
+       cells, the box round its cells as a layer's whole box: _pkLayRound) */
+    this.pkSeed={isoN:0,isoWay:false,isoRects:null,iso:[0,0,0,0]};
+    /* (for the suites: lays round the patches drawn as one mesh, lays drawn a scissored piece at a time, and the
+       meshes written; not a report's fields) */
+    this.layMeshN=0;this.layCutN=0;this.layWriteN=0;
+    this.surfaces=[];this.active=null;this.layers=[];this.orderDirty=true;
+    this.tasks=[];this.dirty=false;this.raf=0;this.next=0;this.last=-1;this.frame=0;this.renders=0;this.nowMs=0;
+    this.cssW=0;this.cssH=0;this.devW=0;this.devH=0;this.dpr=1;this.background=0x000000;
+    this.lost=false;this.lostTimer=0;this.fallen=false;this.shown=false;this.settled=false;this.onFallback=new Set();this.onLost=new Set();this.onRestored=new Set();
+    /* THE BOARD WHILE THE GRAPHICS ARE AWAY: held back from the loss until the board is whole again (away), since when
+       the context is back (awaySince), the wait's cap, the program warm-up's turn, and who is told it is back (onBack) */
+    this.away=false;this.awaySince=0;this.awayTimer=0;this.wholeRaf=0;this.rewarmGen=0;this.onBack=new Set();
+    this.stats={frames:0,renders:0,lost:0,restored:0,skipped:0,notReady:0,fallback:false,faults:0,longest:0,
+      draws:0,binds:0,targets:0,overdraw:0,gaps:new Uint32Array(GAP_BINS),gapMax:0,reads:0,
+      hatched:0,exotic:0,levels:0,small:0,smallFull:0,larger:0,edgeSum:0,bands:0,bandQuads:0,bandsMade:0,noClip:0,esSent:0,esHeld:0,esBytes:0,kept:0,
+      isoMade:0,isoGrown:0,isoShrunk:0,isoFreed:0,backs:0,backMs:0,backCapped:0,rewarmed:0};
+    /* this frame's counts (the frame report's means), the texture bound last, and when the next frame was asked for */
+    this.fc={draws:0,binds:0,targets:0,cover:0};this.lastSrc=null;this.askedAt=-1;
+    this.skippedBy=Object.create(null);
+    this.textures=null;this.levels=null;this.white=null;
+    this._tick=this._tick.bind(this);this._visible=this._visible.bind(this);
+    this.waitLostMs=LOST_WAIT_MS;this.waitBackMs=BACK_WAIT_MS;this.parked=null;
+    /* THE UPPER DECK: the context's own canvas (the stage canvas, or an OffscreenCanvas on the bitmap path), the stage
+       canvas's 'bitmaprenderer' context on that path, and the deck: its path, canvas, context, passes brought to it,
+       and whether its layers had anything on them at the last render */
+    this.glc=null;this.out=null;this.outBytes=0;this.deck=null;
+    /* THE CELEBRATIONS: made the first time a board with them on needs them; passCel, the scene's pass draws them */
+    this.cel=null;this.celOff=false;this.passCel=false;this.celAt=-1;this.presentFrame=-10;
+    /* THE SHOW LIGHTS: made the first time a board with any of them on tells them; passShow, the scene's pass draws them */
+    this.showL=null;this.showOff=false;this.passShow=false;
+  }
+  /* Starts the renderer once a page (D8): {rend, why}. The canvas is made here and never again; later calls answer
+     the first decision unless that was the Canvas Surface for a reason a later match could see differently (lost).
+     A stage that gave its Surface up (fallBack: a context that stayed lost, a fault) is never started again: "lost"
+     there is for the page's life, and a start run again built a second canvas, context and renderer on it, which no
+     board could draw on, while the page's matches reported its webgl2 (final review, 13 Dec 2026). A start that does
+     run again (the engine's download failed, or the context was lost while the engine came) has not answered until
+     it settles, as the first one: surfaceNow says so (null, the match's 'late'), so no match reports the answer of
+     a renderer that is not there yet or is handed a stage whose programs are still to compile, and a second ask
+     while it runs gets the run's own promise, never a second run. */
+  start(options={}){
+    if(this.fallen)return Promise.resolve({rend:this.rend,why:this.why,scale:1,step:''});
+    if(this.started&&(!this.settled||!(this.rend==='canvas'&&this.why==='lost')))return this.started;
+    this.settled=false;
+    this.started=this._start(options).catch(error=>{
+      testContextsEnd();this._fault(error);this.rend='canvas';this.why=error?.code==='engine_load'||error?.code==='engine_timeout'||error?.code==='engine_generation'?'engine':'nogl';
+      this.started=null;return {rend:this.rend,why:this.why};
+    }).then(answer=>{this.settled=true;return answer;});
+    return this.started;
+  }
+  /* options.steps (the game, rivals.js): each part of the start in an idle period of its own, never while
+     options.busy() says a board is up or being made, an idle period waited for at most options.stepWaitMs (STEP_WAIT_MS
+     when not given; the First Show's launch asks sooner). The engine's bytes are asked for at once; while they come,
+     the context is made and the 2D canvas's edge question asked (sourceBleeds), so that once they are in only three
+     steps are left: the engine's evaluation, its renderer, the programs compiled off screen (warm). A device that
+     answers the Canvas Surface (no WebGL, a software one, a family the switch names) needs no engine and runs none.
+     Without steps (the fixtures) the start runs straight through, and the first board asks the edge question. */
+  async _start(options){
+    const override=overrideFor(options.server,options.override===undefined?labOverride():options.override);
+    const early=decide(options.server,override);
+    if(early){this.rend=early.rend;this.why=early.why;return early;}
+    const stepped=options.steps===true,wait=Number(options.stepWaitMs);
+    const step=stepped?()=>idleStep(options.busy,wait>0?wait:STEP_WAIT_MS):()=>null;
+    let needed=true;
+    const engineIn=loadEngine(stepped?()=>needed?step():Promise.reject(Object.assign(new Error('engine_unneeded'),{code:'engine_unneeded'})):undefined,stepped?options.hold:undefined);
+    engineIn.catch(()=>{});
+    await step();
+    const canvas=this.canvas||document.createElement('canvas');
+    canvas.className='gpu-stage';canvas.setAttribute('aria-hidden','true');
+    canvas.style.cssText='position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:-1;display:block;visibility:hidden;';
+    this.canvas=canvas;
+    /* THE UPPER DECK: where it is wanted and this engine has a path, the context has an alpha channel, and on the
+       bitmap path it is an OffscreenCanvas's. An engine that names itself one with that path and has not got it takes
+       no deck, and says so as a fault (the frame report's readers derive the path from the user agent). */
+    let deckWay=deckWanted()?deckPathNow():'',glc=canvas;
+    if(deckWay==='bitmap'){
+      try{
+        const oc=new OffscreenCanvas(1,1),probe=document.createElement('canvas').getContext('bitmaprenderer');
+        if(typeof oc.transferToImageBitmap!=='function'||!probe||typeof probe.transferFromImageBitmap!=='function')throw new Error('deck_bitmap_missing');
+        glc=oc;
+      }catch(error){this._fault(error);deckWay='';glc=canvas;}
+    }
+    const glAttrs=deckWay?{...GL_ATTRS,alpha:true}:GL_ATTRS;
+    const caveat=!override;
+    let gl=null,version=0;
+    const make=(v,cav)=>{try{return glc.getContext(v===2?'webgl2':'webgl',{...glAttrs,failIfMajorPerformanceCaveat:cav})||null;}catch(_){return null;}};
+    if(override!=='webgl1'){gl=make(2,caveat);if(gl)version=2;}
+    if(!gl){gl=make(1,caveat);if(gl)version=1;}
+    let software=false;
+    if(!gl&&caveat){
+      /* no usable GPU: is there a WebGL at all, only a software one? (a 1x1 canvas of its own, released at once) */
+      try{const c=document.createElement('canvas');c.width=c.height=1;const g=c.getContext('webgl',{failIfMajorPerformanceCaveat:false});
+        if(g){software=true;g.getExtension('WEBGL_lose_context')?.loseContext();}}catch(_){}
+    }
+    const family=gl?familyOf(rendererString(gl)):'';
+    this.family=family;
+    const answer=choose(options.server,{webgl2:version===2,webgl1:version===1,software,family,webgpu:false},override);
+    this.rend=answer.rend;this.why=answer.why;this.answerScale=answer.scale||1;this.answerStep=answer.step||'';
+    if(answer.rend==='canvas'){needed=false;if(gl)gl.getExtension('WEBGL_lose_context')?.loseContext();this.canvas=null;return answer;}
+    /* while the engine's bytes come: the edge question, in an idle period of its own */
+    const edge=stepped?step().then(()=>{if(!gl.isContextLost())this.bleeds=deviceBleeds(gl);}).catch(()=>{}):null;
+    let P=null;
+    try{P=await engineIn;}
+    catch(error){gl.getExtension('WEBGL_lose_context')?.loseContext();this.canvas=null;throw error;}
+    if(gl.isContextLost()){
+      /* lost while the engine came: the Canvas Surface for now, and a later start may try again (start) */
+      this.canvas=null;this.rend='canvas';this.why='lost';
+      return {rend:'canvas',why:'lost',scale:1,step:''};
+    }
+    this.P=P;
+    this.gl=gl;this.gl2=version===2;this.glc=glc;
+    if(deckWay){
+      /* the deck's canvas, the stage canvas's twin: put in a root when a surface asks for the deck (_deckPlace) */
+      const el=document.createElement('canvas');
+      el.className='gpu-deck';el.setAttribute('aria-hidden','true');
+      el.style.cssText='position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:'+DECK_Z+';display:block;visibility:hidden;';
+      const ctx=deckWay==='bitmap'?el.getContext('bitmaprenderer'):el.getContext('2d');
+      if(glc!==canvas)this.out=canvas.getContext('bitmaprenderer',{alpha:false});
+      if(!ctx||(glc!==canvas&&!this.out)){gl.getExtension('WEBGL_lose_context')?.loseContext();this.canvas=null;this.glc=null;this.out=null;throw new Error('deck_context');}
+      /* (bytes: what the deck's canvas holds; the stage's outBytes: the bitmap the stage canvas holds on the bitmap
+         path. Textures._targets counts both) */
+      this.deck={path:deckWay,el,ctx,copies:0,lows:0,shown:false,bytes:0,
+        /* (THE UPPER DECK'S PATCH WAY: its state where the page's deck is that way; frames with a strip read, patches
+           put on the deck's canvas, pixels read, frames that took the copy way and why (DeckPatch.why), and whether
+           a fault dropped the page to the copy way) */
+        patch:null,reads:0,patches:0,patchPx:0,readPx:0,lates:0,ms:[0,0,0,0],fulls:0,fullBy:{layer:0,boxes:0,patches:0,px:0,strip:0,bare:0},dropped:false};
+      if(deckWay==='patch'){
+        this.deck.patch=new DeckPatch(this);
+        this.deck.patch.late=deckRead()==='late'&&typeof gl.PIXEL_PACK_BUFFER==='number'&&typeof gl.getBufferSubData==='function';
+      }
+    }
+    /* PixiJS's own ticker never runs (D7): its system ticker would start a frame loop when the renderer's scheduler
+       joins it at init. */
+    try{P.Ticker.system.autoStart=false;P.Ticker.system.stop();}catch(_){}
+    /* THE GPU'S CORNER GRID, MEASURED: the parts of a pixel this GPU puts a corner on (0: not to be told, and no
+       layer is built by its cells). The answer kept for the device, or asked now of the stage's own context while
+       nothing else has it, in an idle step of its own. */
+    this.subpixel=gridKept(gl);
+    if(this.subpixel<0){await step();this.subpixel=gl.isContextLost()?0:deviceGrid(gl);}
+    await step();
+    testContextsBegin();
+    const renderer=new P.WebGLRenderer();
+    await renderer.init({context:gl,canvas:glc,width:1,height:1,resolution:1,autoDensity:false,antialias:false,
+      backgroundAlpha:1,background:this.background,clearBeforeRender:true,preserveDrawingBuffer:false,
+      hello:false,gcActive:false,manageImports:false,skipExtensionImports:true,
+      preferWebGLVersion:version,roundPixels:false});
+    this.renderer=renderer;
+    this._blendModes();
+    renderer.runners.contextChange.add({contextChange:()=>this._blendModes()});
+    this.local=new P.UniformGroup({uTransformMatrix:{value:new P.Matrix(),type:'mat3x3<f32>'},uScale:{value:1,type:'f32'}});
+    this.state=new P.State();this.state.blend=true;this.state.blendMode='normal';this.state.culling=false;this.state.depthTest=false;
+    this.white=P.Texture.WHITE.source;
+    this.textures=new Textures(this);
+    this.levels=new Levels(this);
+    this.masks=new MaskAtlas(this);this.grads=new GradAtlas(this);
+    this.edgeSumOk=edgeSumCan(gl,version);this.esBytes=0;
+    this.isoCellsOk=isoCellsNow();
+    this.isoPackOk=isoPackNow(this.deck?this.deck.path:'');
+    this.byPartsOk=byPartsNow();
+    this.isoLadder=isoLadderNow();
+    this.syncOnce=syncOnceNow();
+    this.bandOnce=bandOnceNow();
+    this.layMesh=layMeshNow();
+    this.batchDraw={geometry:null,shader:null,state:null,size:0,start:0,skipSync:false};
+    this.batchSec=FRAGMENTS.map(()=>null);
+    this.shaders=FRAGMENTS.map((fragment,v)=>new P.Shader({
+      glProgram:new P.GlProgram({name:'hr-painter-'+VARIANT_NAMES[v],vertex:VERTEX,fragment,preferredVertexPrecision:'highp',preferredFragmentPrecision:FRAGMENT_PRECISION||'highp'}),
+      resources:v===V_MASK?{localUniforms:this.local,uTexture:this.white,uMask:this.masks.src}
+        :v===V_GRAD?{localUniforms:this.local,uTexture:this.white,uGrad:this.grads.src}:{localUniforms:this.local,uTexture:this.white}}));
+    this.shader=this.shaders[V_PLAIN];
+    this.testLost=testContextsEnd();
+    const draw=new P.RenderContainer({render:r=>this._drawScene(r)});
+    this.scene=new P.Container();this.scene.addChild(draw);
+    this.isoDraw=new P.RenderContainer({render:r=>this._drawIso(r)});
+    this.isoRoot=new P.Container();this.isoRoot.addChild(this.isoDraw);
+    this.isoLayer=null;this.isoAtlas=false;
+    this.compVerts=new Float32Array(4*VERT_FLOATS);this.compU32=new Uint32Array(this.compVerts.buffer);
+    this.compVbuf=new P.Buffer({data:this.compVerts,usage:P.BufferUsage.VERTEX|P.BufferUsage.COPY_DST});
+    this.compIbuf=new P.Buffer({data:new Uint16Array([0,1,2,0,2,3]),usage:P.BufferUsage.INDEX});
+    this.compGeom=new P.Geometry({attributes:vertexLayout(P,this.compVbuf),indexBuffer:this.compIbuf,topology:'triangle-list'});
+    glc.addEventListener('webglcontextlost',event=>this._lost(event),false);
+    glc.addEventListener('webglcontextrestored',()=>this._restored(),false);
+    this._observe();
+    /* the programs compiled and every blend state used once, before the first match needs them */
+    if(stepped){
+      /* one idle step a program (warm(v)): a program's link waits for the GPU process, so all of them in one step made
+         one long task (0.4-0.5 s in the cloud lab, where a 'late' match's start put it on its result's curtain;
+         Effects, 12 Dec 2026) */
+      for(let v=0;v<FRAGMENTS.length;v++){
+        if(v===V_EDGESUM&&!this.edgeSumOk)continue;await step();try{this.warm(v);}catch(error){this._fault(error);}
+        /* A PROGRAM THE DEVICE REFUSED (_linked): the summed small shapes go the atlas's way; without any other of
+           the painter's programs this device draws no board on the Surface, so the stage gives it up before a match
+           is handed one, and says so */
+        if(this._linked(this.shaders[v].glProgram))continue;
+        this._fault(programRefused('hr-painter-'+VARIANT_NAMES[v]));
+        if(v===V_EDGESUM){this.edgeSumOk=false;continue;}
+        this.fallBack('fault');
+        return {rend:'canvas',why:'fault',scale:1,step:''};
+      }
+      /* the celebrations' programs, where the switch has them on, in an idle step of their own */
+      if(celebrationsOn(options.server)){await step();try{this._celBuild();}catch(error){this._fault(error);}}
+      /* the 2D canvas's edge question (a read of a canvas that waits for the GPU's whole queue; Measurement's trace, 11
+         Dec: one task of a second in the cloud lab), asked once a device (deviceBleeds) while the engine came, and
+         answered before the stage says it is up, so no board asks it */
+      await edge;
+      if(typeof this.bleeds!=='boolean')this.bleeds=deviceBleeds(gl);
+    }
+    return answer;
+  }
+  /* A PROGRAM THE DEVICE REFUSED (final review, 13 Dec 2026). A driver may refuse a program every other device links
+     (a compile error of its own, a limit). PixiJS 8.23.0 only writes that to the console ("Could not initialize
+     shader") and goes on, and every draw with such a program then draws nothing, without a throw: a board with its
+     pictures or its shapes missing for the page's life, on a stage that said webgl2 and reported no fault. So each
+     program is asked once it has been warmed, where the game starts the stage (the stepped start; _celBuild for the
+     celebrations'), before any match can be handed the Surface. Answers false only for a program the context says
+     did not link: a lost context answers nothing here and is D12's, and a read that fails is not a refusal. */
+  _linked(glProgram){
+    const gl=this.gl,r=this.renderer;
+    if(!gl||!r||!glProgram||gl.isContextLost())return true;
+    try{
+      const data=r.shader._getProgramData(glProgram);
+      if(!data||!data.program)return true;
+      return gl.getProgramParameter(data.program,gl.LINK_STATUS)!==false||gl.isContextLost();
+    }catch(_){return true;}
+  }
+  /* The composites beyond PixiJS's own table, added again whenever the context is new. */
+  _blendModes(){
+    const r=this.renderer,gl=this.gl;if(!r||!gl)return;
+    const map=r.state.blendModesMap;
+    map['hr-source-atop']=[gl.DST_ALPHA,gl.ONE_MINUS_SRC_ALPHA];
+    map['hr-destination-over']=[gl.ONE_MINUS_DST_ALPHA,gl.ONE];
+    map['hr-xor']=[gl.ONE_MINUS_DST_ALPHA,gl.ONE_MINUS_SRC_ALPHA];
+  }
+  _observe(){
+    const canvas=this.canvas;
+    if(typeof ResizeObserver==='function'){
+      this.resizer=new ResizeObserver(entries=>{
+        const e=entries[entries.length-1];
+        const dpr=globalThis.devicePixelRatio||1;
+        const box=e.devicePixelContentBoxSize?.[0];
+        const cw=e.contentRect.width,ch=e.contentRect.height;
+        /* the device pixel box is exact where it is right (it knows the canvas's place on the pixel grid); a browser
+           whose box disagrees with its own ratio by more than a pixel (seen under device emulation) is not believed */
+        let dw=Math.round(cw*dpr),dh=Math.round(ch*dpr);
+        if(box&&Math.abs(box.inlineSize-cw*dpr)<=1&&Math.abs(box.blockSize-ch*dpr)<=1){dw=box.inlineSize;dh=box.blockSize;}
+        this._size(cw,ch,dw,dh,dpr);
+      });
+      this._watch();
+    }
+    document.addEventListener('visibilitychange',this._visible);
+  }
+  /* The observer asked afresh for the stage canvas: a new observation is answered at the next rendering update with the
+     canvas's size where it stands now, whatever it last said (_unpark) */
+  _watch(){
+    const r=this.resizer,canvas=this.canvas;if(!r||!canvas)return;
+    try{r.unobserve(canvas);}catch(_){}
+    try{r.observe(canvas,{box:'device-pixel-content-box'});}catch(_){try{r.observe(canvas);}catch(_){}}
+  }
+  _size(cw,ch,dw,dh,dpr){
+    if(dw===this.devW&&dh===this.devH&&cw===this.cssW&&ch===this.cssH)return;
+    this.cssW=cw;this.cssH=ch;this.devW=dw;this.devH=dh;this.dpr=dpr;
+    if(this.renderer&&dw>0&&dh>0){
+      /* the backing store is the canvas's own device pixels, exactly (D1: the screen's full density), under D17's
+         fallback scale too: only the layers below the lowest crisp one are drawn smaller (_render) */
+      this.renderer.resize(dw/dpr,dh/dpr,dpr);
+      const g=this.glc||this.canvas;
+      if(g.width!==dw)g.width=dw;
+      if(g.height!==dh)g.height=dh;
+      /* (the bitmap path: the stage canvas shows the bitmaps it is handed; its own size is kept in step for whoever
+         reads it, and a size set empties it until the next render, which this change asks for) */
+      if(g!==this.canvas){
+        if(this.canvas.width!==dw||this.canvas.height!==dh)this.outBytes=0;
+        if(this.canvas.width!==dw)this.canvas.width=dw;if(this.canvas.height!==dh)this.canvas.height=dh;
+      }
+      /* (and the deck's canvas, which on that path shows bitmaps too; on the copy path _deckOut sizes it, and until
+         its next pass it holds the buffer of its last) */
+      const D=this.deck;
+      if(D&&D.path==='bitmap'){
+        if(D.el.width!==dw||D.el.height!==dh)D.bytes=0;
+        if(D.el.width!==dw)D.el.width=dw;if(D.el.height!==dh)D.el.height=dh;
+      }
+      /* (THE UPPER DECK'S PATCH WAY: its patches are made again at the new size, _patchOut sizes the canvas) */
+      if(D&&D.patch){D.patch.stale=true;D.patch.pend=false;}
+    }
+    this._show(this.shown);
+    this.placementChanged();
+  }
+  /* D17: the scale a surface was made with, in effect while it is the active one (so never changed inside a match).
+     Every layer is rebuilt (its edge pixels grow with the scale); the smaller target is made at the next render. */
+  _scaleTo(scale){
+    const s=Number.isFinite(scale)?Math.min(1,Math.max(SCALE_MIN,scale)):1;
+    if(s===this.scale)return;
+    this.scale=s;
+    for(const surface of this.surfaces)for(const l of surface.layers){l.changed=true;l.rtDirty=true;}
+    if(s===1)this._dropLow();
+    this.dirty=true;this.invalidate();
+  }
+  /* For a match starting now, from the switch the game holds now (the family is this page's GPU's): canvas when the
+     switch's canvas list names the family (so a family moved there takes today's canvases from its next match), else
+     D17's scale and step. A lab's scale (labScale) holds on a loopback host only. */
+  fit(server){
+    const plan=serverPlan(server);
+    const lab=labScale(),celebrate=celebrationsOn(server);
+    if(!plan.gpu)return {canvas:false,scale:lab===null?1:lab,step:'',celebrate};
+    const step=stepFor(plan.lighter,this.family);
+    if(familyListed(plan.canvas,this.family))return {canvas:true,scale:1,step,celebrate:false};
+    return {canvas:false,scale:lab===null?scaleFor(plan.scale,this.family):lab,step,celebrate};
+  }
+  /* ---- hosts (D8) ---- */
+  surface(options){
+    if(!this.renderer)throw new Error('stage_not_started');
+    /* (a match starts: nothing is read ahead beside it, D19) */
+    this.textures?.prefetchStop('match');aheadStop('match');
+    const s=new GpuSurface(this,options||{});
+    this.surfaces.push(s);
+    /* from the first GPU Surface on, the page notes what its Path2D objects and its gradients are made of */
+    watchPath2D();watchGradients();askRoundRectStart();
+    this.attach(s);
+    return s;
+  }
+  attach(surface){
+    if(!this.canvas||!surface||surface.disposed)return;
+    this.active=surface;
+    this._scaleTo(surface.scale);this.step=surface.step;
+    /* the celebrations' programs and buffers before the board's first frame, where its switch has them on */
+    if(surface.celebrations)try{this._celBuild();}catch(error){this._fault(error);}
+    const root=surface.root;
+    if(this.canvas.parentNode!==root||root.firstChild!==this.canvas)root.insertBefore(this.canvas,root.firstChild);
+    this._deckPlace(surface);
+    const bg=backdropOf(root);
+    if(bg!==this.background){this.background=bg;try{this.renderer.background.color=bg;}catch(error){this._fault(error);}}
+    this._unpark();
+    /* (a backing store not measured yet is not shown: _show) */
+    this._show(this.shown);
+    /* a context lost in the lobby is given up only while a surface is active (its board is the one drawn nowhere) */
+    if(this.lost&&!this.lostTimer)this._armGiveUp();
+    this.layersChanged();
+  }
+  surfaceGone(surface){
+    const i=this.surfaces.indexOf(surface);if(i>=0)this.surfaces.splice(i,1);
+    if(this.active===surface){
+      this.active=null;
+      const next=this.surfaces[this.surfaces.length-1];
+      if(next)this.attach(next);
+      else{try{this.canvas?.remove();}catch(_){}this._deckPlace(null);this._dropLow();clearTimeout(this.lostTimer);this.lostTimer=0;
+        /* (a board held back after a context loss went: the next one opens as any does, THE BOARD WHILE THE GRAPHICS ARE
+           AWAY) */
+        if(this.away&&!this.lost)this._back();
+        this._park();this.layersChanged();}
+    }
+  }
+  /* The lobby (no surface on the stage): its backing store goes down to 1 x 1, giving a phone the 5.3 to 11.9 MB it held
+     (a 390 x 844 screen at 2x to 3x; twice that where the browser keeps two buffers) between matches, and the size it had is kept, so a board on a root of that size
+     draws at once (_unpark); any other waits for the resize observer's measure, and nothing is drawn before it
+     (_render). A root of that size is one of that size in layout: the card dialog's replay stands in a root its camera
+     scales on screen (CardReplay.applyCam in rivals.js), puts each case's board up in the task that took the last one
+     down, and the resize observer, which reads layout, says nothing when only the scale changed, so a size read off the
+     screen left every case after the first with a 1 x 1 stage (card replay thread, 12 Dec 2026). */
+  _park(){
+    if(!this.renderer||!(this.devW>0))return;
+    this.parked={cssW:this.cssW,cssH:this.cssH,devW:this.devW,devH:this.devH,dpr:this.dpr};
+    /* (the knockout's target goes with the board, if it still has it) */
+    this.cel?.dropTarget();
+    this.cssW=this.cssH=this.devW=this.devH=0;
+    try{this.renderer.resize(1,1,1);}catch(error){this._fault(error);}
+    if(this.glc&&this.glc!==this.canvas){this.glc.width=1;this.glc.height=1;}
+    if(this.canvas){this.canvas.width=1;this.canvas.height=1;}
+    this._deckEmpty();
+    this._show(this.shown);
+  }
+  /* ---- THE UPPER DECK ---- */
+  /* The deck's canvas stands in the root of the active surface while that surface has a deck (Surface.deck), at its
+     level; in no page otherwise. */
+  _deckPlace(surface){
+    const D=this.deck;if(!D)return;
+    const root=surface&&!surface.disposed&&surface.deckZ>0?surface.root:null;
+    if(!root){
+      if(D.el.parentNode){try{D.el.remove();}catch(_){}}
+      D.shown=false;this._show(this.shown);
+      return;
+    }
+    if(D.el.parentNode!==root)root.appendChild(D.el);
+    const z=String(surface.deckZ);
+    if(D.el.style.zIndex!==z)D.el.style.zIndex=z;
+    this._show(this.shown);
+  }
+  /* (the lobby: what the deck's canvas held is given back, as the stage's backing store is) */
+  _deckEmpty(){
+    const D=this.deck;if(!D)return;
+    try{
+      if(D.path==='bitmap')D.ctx.transferFromImageBitmap(null);
+      D.el.width=1;D.el.height=1;D.bytes=0;
+      if(this.out){this.out.transferFromImageBitmap(null);this.outBytes=0;}
+      /* (THE UPPER DECK'S PATCH WAY: the strip goes with them) */
+      if(D.patch)D.patch.empty();
+    }catch(error){this._fault(error);}
+  }
+  /* A pass just drawn, brought to the page (deckPath has the two ways): the deck's, to its canvas, counted; and on the
+     bitmap path the lower pass, to the stage canvas. */
+  _deckOut(D){
+    const g=this.glc;
+    if(D.path==='bitmap')D.ctx.transferFromImageBitmap(g.transferToImageBitmap());
+    else{
+      const c=D.el,w=g.width,h=g.height;
+      if(c.width!==w||c.height!==h){c.width=w;c.height=h;}
+      const x=D.ctx;x.globalCompositeOperation='copy';x.drawImage(g,0,0);
+      /* (THE UPPER DECK'S PATCH WAY, a frame it sent the copy way: the deck's canvas now holds a whole buffer) */
+      const PW=D.patch;
+      if(PW){PW.whole=true;PW.builtN=0;PW.last=2;if(D.path==='patch'){D.fulls++;if(PW.why)D.fullBy[PW.why]=(D.fullBy[PW.why]||0)+1;}}
+    }
+    D.bytes=g.width*g.height*4;
+    D.copies++;
+  }
+  _lowOut(){const g=this.glc;this.out.transferFromImageBitmap(g.transferToImageBitmap());this.outBytes=g.width*g.height*4;}
+  /* what the suites, the labs and the phone round read: the path, the passes brought to the deck's canvas, and the
+     lower passes drawn while a deck is up (on the copy path one follows every deck pass); and of THE UPPER DECK'S
+     PATCH WAY: the frames with a strip read, the patches put on the deck's canvas, the pixels read in all, the bytes
+     the strip holds now, the frames that took the copy way (copies counts them too) and why (fullBy, DeckPatch.why),
+     whether a fault dropped the page to the copy way (path then reads 'copy'), and the boxes between at the last
+     read with their pixels */
+  deckInfo(){
+    const D=this.deck;if(!D)return null;
+    const PW=D.patch;
+    return {path:D.path,copies:D.copies,lows:D.lows,shown:D.shown,on:!!D.el.parentNode,
+      reads:D.reads,patches:D.patches,patchPx:D.patchPx,stripBytes:PW?PW.stripBytes():0,fulls:D.fulls,fullBy:{...D.fullBy},dropped:D.dropped,
+      boxes:PW?PW.boxN:0,boxPx:PW?PW.boxPx:0,
+      /* (THE LATE READ: lates, the reads brought in a render after they were made; 0 on a page that reads at once) */
+      lates:D.lates,
+      /* (the page thread's milliseconds this way has taken, summed: the boxes read and the plan; the strip drawn and
+         read and the patches cleared out of the targets; the pixels' loop; the puts. One phone run splits the cost.) */
+      ms:[Math.round(D.ms[0]*10)/10,Math.round(D.ms[1]*10)/10,Math.round(D.ms[2]*10)/10,Math.round(D.ms[3]*10)/10]};
+  }
+  /* THE UPPER DECK'S PATCH WAY, a frame's plan: the boxes between read off the page, and the patches the deck's draws
+     make of them. True where this frame goes the patch way. */
+  _patchPlan(D,surface,layers,from){
+    const PW=D.patch,t=performance.now();
+    try{
+      PW.boxes(surface,t);
+      const ok=PW.plan(layers,from);
+      D.ms[0]+=performance.now()-t;
+      return ok;
+    }catch(error){this._patchDrop(D,error);return false;}
+  }
+  /* (whether a deck layer's target is not what the patches were built from: freed while idle, or laid another way) */
+  _patchOld(layers,from){
+    for(let i=from;i<layers.length;i++){
+      const l=layers[i];
+      if(!l.place.visible||l.n===0)continue;
+      /* (a layer built by THE CELLS THAT NEED A TARGET is old once it is built again; its way is its build's) */
+      if(l.pack===true){if(l.rtDirty)return true;continue;}
+      if(l.rtDirty||l.isoWay!==this._isoWay(l))return true;
+    }
+    return false;
+  }
+  /* THE UPPER DECK'S PATCH WAY, a frame's patches brought to the deck's canvas, once its layers are isolated whole:
+     the strip drawn and read, each patch put in its place, what the canvas held before and holds no more cleared.
+     The stage's pass then lays the deck's layers round what the canvas holds (THE PATCHES LEFT OUT). */
+  _patchOut(D,layers,from){
+    const PW=D.patch,gl=this.gl,g=this.glc,w=g.width,h=g.height,t0=performance.now(),m2=D.ms[2],m3=D.ms[3];
+    this._patchCanvas(D);
+    const n=PW.n,R=PW.rect,RW=PW.readW,used=PW.usedH;
+    if(!PW.late){
+      if(n>0){
+        this._patchStrip(PW);
+        /* one read of the rows and the columns used (premultiplied, top row first), on the strip's own framebuffer;
+           the two buffers are the strip's size and are made again only with it */
+        this._patchBufs(PW,RW*used*4,PW.stripW*Math.max(used,PW.rt.source.pixelHeight)*4);
+        gl.readPixels(0,0,RW,used,gl.RGBA,gl.UNSIGNED_BYTE,PW.px8);
+        D.reads++;D.patchPx+=PW.px;D.readPx+=RW*used;
+      }
+      this._patchPut(D,PW,n,R,PW.slot,RW);
+    }else{
+      /* THE LATE READ. The read that was out is in already (_patchIn, before this frame asked anything of the
+         context). This frame's strip is read only where the canvas does not hold this frame already (a deck layer
+         changed, or the patches are other rectangles): into the buffer, which asks nothing of the page, and a frame
+         is asked for to bring it in. A frame with no patch has nothing to wait for: what the canvas held is cleared
+         now. */
+      if(PW.fresh||!PW.same()){
+        if(n>0){
+          this._patchStrip(PW);
+          const bytes=RW*used*4;
+          if(!PW.pbo){PW.pbo=gl.createBuffer();PW.pboBytes=0;}
+          gl.bindBuffer(gl.PIXEL_PACK_BUFFER,PW.pbo);
+          try{
+            /* (the buffer is the strip's size, and comes down with it) */
+            const cap=Math.max(bytes,PW.stripW*PW.rt.source.pixelHeight*4);
+            if(PW.pboBytes!==cap){PW.pboBytes=cap;gl.bufferData(gl.PIXEL_PACK_BUFFER,cap,gl.STREAM_READ);}
+            gl.readPixels(0,0,RW,used,gl.RGBA,gl.UNSIGNED_BYTE,0);
+          }finally{gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);}
+          gl.flush();
+          PW.pendRect.set(R.subarray(0,4*n));PW.pendSlot.set(PW.slot.subarray(0,2*n));PW.pendW=RW;PW.pendH=used;
+          PW.pendN=n;PW.pend=true;
+          D.reads++;D.patchPx+=PW.px;D.readPx+=RW*used;
+          this.invalidate();
+        }else if(PW.builtN>0)this._patchPut(D,PW,0,R,PW.slot,RW);
+      }
+      /* (the stage's pass leaves out what the canvas holds, the frame before's patches) */
+      const on=PW.builtN>0||PW.pend;
+      if(D.shown!==on){D.shown=on;this._show(this.shown);}
+    }
+    D.ms[1]+=performance.now()-t0-(D.ms[2]-m2)-(D.ms[3]-m3);
+    PW.stale=false;
+    D.bytes=w*h*4;
+  }
+  /* (the deck's canvas at the context's size, and emptied of the whole pass a frame of the copy way left on it) */
+  _patchCanvas(D){
+    const PW=D.patch,g=this.glc,c=D.el,w=g.width,h=g.height;
+    if(c.width!==w||c.height!==h){c.width=w;c.height=h;PW.builtN=0;PW.whole=false;PW.pend=false;}
+    if(PW.whole){const x=D.ctx;x.globalCompositeOperation='source-over';x.clearRect(0,0,w,h);PW.whole=false;PW.builtN=0;}
+  }
+  /* THE LATE READ, the read that is out brought in: its bytes off the buffer (the passes it waited for were issued a
+     render ago) and its patches onto the deck's canvas, which then holds that frame's. The render calls it before it
+     asks anything of the context for its own frame: taking a buffer's bytes is answered in the context's order too,
+     after whatever was asked before it. */
+  _patchIn(D){
+    const PW=D.patch,gl=this.gl,t0=performance.now(),m2=D.ms[2],m3=D.ms[3];
+    this._patchCanvas(D);
+    if(!PW.pend)return;
+    const pn=PW.pendN,bytes=PW.pendW*PW.pendH*4;
+    this._patchBufs(PW,bytes,PW.pboBytes);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER,PW.pbo);
+    try{gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,PW.px8,0,bytes);}finally{gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);}
+    this._patchPut(D,PW,pn,PW.pendRect,PW.pendSlot,PW.pendW);
+    PW.pend=false;D.lates++;
+    D.ms[1]+=performance.now()-t0-(D.ms[2]-m2)-(D.ms[3]-m3);
+  }
+  /* (THE STRIP'S SIZE, the strip drawn for this frame's patches and left bound for the read) */
+  _patchStrip(PW){
+    const P=this.P,W=PW.stripW,need=PW.needH;
+    const tall=Math.max(need,Math.min(Math.ceil(need/DECK_STRIP_ROWS)*DECK_STRIP_ROWS,Math.floor(PW.cap/W/16)*16));
+    if(!PW.rt){PW.rt=P.RenderTexture.create({width:W,height:tall,resolution:1,antialias:false});PW.slackN=0;PW.slackMost=0;PW.px8=null;}
+    else{
+      const cw=PW.rt.source.pixelWidth,ch=PW.rt.source.pixelHeight;
+      let th=ch;
+      if(need>PW.slackMost)PW.slackMost=need;
+      if(cw!==W||ch<need)th=tall;
+      else if(++PW.slackN>=DECK_STRIP_SLACK){th=Math.min(ch,Math.ceil(PW.slackMost/DECK_STRIP_ROWS)*DECK_STRIP_ROWS);PW.slackN=0;PW.slackMost=0;}
+      if(cw!==W||th!==ch){PW.rt.resize(W,th,1);PW.slackN=0;PW.slackMost=0;PW.px8=null;}
+    }
+    if(!PW.root3){
+      const draw=new P.RenderContainer({render:r=>this._drawStrip(r)});
+      PW.root3=new P.Container();PW.root3.addChild(draw);
+    }
+    this.fc.targets++;
+    this.renderer.render({container:PW.root3,target:PW.rt,clear:true,clearColor:DECK_CLEAR});
+    this.renderer.renderTarget.bind({target:PW.rt,clear:false});
+  }
+  /* (the bytes read and the straight-alpha bytes handed to the deck's canvas: at least `bytes`, made with `room`) */
+  _patchBufs(PW,bytes,room){
+    if(PW.px8&&PW.px8.length>=bytes)return;
+    const cap=Math.max(bytes,room|0);
+    PW.px8=new Uint8Array(cap);PW.px32=new Uint32Array(PW.px8.buffer);
+    PW.out8=new Uint8ClampedArray(cap);PW.out32=new Uint32Array(PW.out8.buffer);
+  }
+  /* (n patches R, in their slots S of a read RW columns wide, onto the deck's canvas; what the canvas held before and
+     is not put again in the same place is cleared first) */
+  _patchPut(D,PW,n,R,S,RW){
+    const x=D.ctx,B=PW.built;
+    for(let i=0;i<PW.builtN;i++){
+      const a=4*i;
+      let again=false;
+      for(let q=0;q<n&&!again;q++){const b=4*q;again=R[b]===B[a]&&R[b+1]===B[a+1]&&R[b+2]===B[a+2]&&R[b+3]===B[a+3];}
+      if(!again)x.clearRect(B[a],B[a+1],B[a+2]-B[a],B[a+3]-B[a+1]);
+    }
+    PW.builtN=0;
+    if(!(n>0))return;
+    const t1=performance.now();
+    /* each patch out of its slot, premultiplied to straight alpha (a pixel is four bytes R, G, B, A: read as one
+       number, alpha is its top byte on every device the game runs on), and onto the deck's canvas. A pixel the
+       same as the one before it takes that one's answer: most of a patch is clear, and a wash over the board is
+       one colour from end to end. */
+    const I32=PW.px32,O32=PW.out32,O8=PW.out8,T=deckStraight(),A=PW.outAt;
+    let off=0,pv=0,po=0;
+    for(let i=0;i<n;i++){
+      const pw=R[4*i+2]-R[4*i],ph=R[4*i+3]-R[4*i+1],sx=S[2*i],sy=S[2*i+1];
+      A[i]=off;
+      for(let row=0;row<ph;row++){
+        let s=(sy+row)*RW+sx;
+        for(const e=s+pw;s<e;s++){
+          const v=I32[s];
+          if(v!==pv){
+            const a=v>>>24;
+            if(a===255)po=v;
+            else if(a===0)po=0;
+            else{const t=a<<8;po=((a<<24)|(T[t|((v>>>16)&255)]<<16)|(T[t|((v>>>8)&255)]<<8)|T[t|(v&255)])>>>0;}
+            pv=v;
+          }
+          O32[off++]=po;
+        }
+      }
+    }
+    A[n]=off;
+    const t2=performance.now();
+    /* (one ImageData a patch, on purpose: a put hands the browser its ImageData's whole buffer, so one over the
+       whole strip with a rectangle a put would hand over the strip once a patch) */
+    for(let i=0;i<n;i++){
+      const x0=R[4*i],y0=R[4*i+1];
+      x.putImageData(new ImageData(O8.subarray(4*A[i],4*A[i+1]),R[4*i+2]-x0,R[4*i+3]-y0),x0,y0);
+    }
+    D.patches+=n;
+    B.set(R.subarray(0,4*n));PW.builtN=n;
+    D.ms[2]+=t2-t1;D.ms[3]+=performance.now()-t2;
+  }
+  /* THE PATCHES LEFT OUT (13 Dec 2026). Inside a patch the deck's pixels are the deck's canvas's, over the page's
+     element, so the stage must not lay them there a second time. The patches were cleared out of each deck layer's
+     target after the read: one more pass a layer on a target it had to load and store whole, and a target with
+     holes could not feed the next frame's strip, so every deck layer was drawn again on every frame that made
+     patches, changed or not, in front of the read (which waits for all of it). Now the targets stay whole and the
+     stage's pass leaves the patches out: layer l's rectangles (isoCells, or its whole box) less the n patches the
+     deck's canvas holds (PW.built), in the stage's device pixels, into this.pieces; the pass lays the layer's one
+     quad under a scissor on each, so every pixel laid is the pixel the whole quad lays. Returns their count. */
+  _deckPieces(l,p,PW){
+    const B=PW.built,bn=PW.builtN,cells=l.isoN>0&&l.isoWay,n0=cells?l.isoN:1,R=l.isoRects,I=l.iso;
+    let out=0;
+    for(let q=0;q<n0;q++){
+      let a0,a1,a2,a3;
+      if(cells){a0=p.dx+R[4*q];a1=p.dy+R[4*q+1];a2=p.dx+R[4*q+2];a3=p.dy+R[4*q+3];}
+      else{a0=p.dx+I[0];a1=p.dy+I[1];a2=a0+I[2];a3=a1+I[3];}
+      let W=this.pieceA,N=this.pieceB,wn=1;
+      W[0]=a0;W[1]=a1;W[2]=a2;W[3]=a3;
+      for(let b=0;b<bn&&wn>0;b++){
+        const b0=B[4*b],b1=B[4*b+1],b2=B[4*b+2],b3=B[4*b+3];
+        if(b0>=a2||b2<=a0||b1>=a3||b3<=a1)continue;
+        /* (each rectangle the patch meets leaves four at most: over it and under it at the rectangle's width, and
+           beside it between them) */
+        if(16*wn>N.length){
+          const g=new Int32Array(Math.max(32*wn,2*N.length)),h=new Int32Array(g.length);
+          h.set(W.subarray(0,4*wn));
+          if(W===this.pieceA){this.pieceA=h;this.pieceB=g;}else{this.pieceB=h;this.pieceA=g;}
+          W=h;N=g;
+        }
+        let nn=0;
+        for(let k=0;k<wn;k++){
+          const c0=W[4*k],c1=W[4*k+1],c2=W[4*k+2],c3=W[4*k+3];
+          if(b0>=c2||b2<=c0||b1>=c3||b3<=c1){N[4*nn]=c0;N[4*nn+1]=c1;N[4*nn+2]=c2;N[4*nn+3]=c3;nn++;continue;}
+          const y0=b1>c1?b1:c1,y1=b3<c3?b3:c3;
+          if(b1>c1){N[4*nn]=c0;N[4*nn+1]=c1;N[4*nn+2]=c2;N[4*nn+3]=b1;nn++;}
+          if(b3<c3){N[4*nn]=c0;N[4*nn+1]=b3;N[4*nn+2]=c2;N[4*nn+3]=c3;nn++;}
+          if(b0>c0){N[4*nn]=c0;N[4*nn+1]=y0;N[4*nn+2]=b0;N[4*nn+3]=y1;nn++;}
+          if(b2<c2){N[4*nn]=b2;N[4*nn+1]=y0;N[4*nn+2]=c2;N[4*nn+3]=y1;nn++;}
+        }
+        const t=W;W=N;N=t;wn=nn;
+      }
+      if(4*(out+wn)>this.pieces.length){const g=new Int32Array(Math.max(8*(out+wn),2*this.pieces.length));g.set(this.pieces.subarray(0,4*out));this.pieces=g;}
+      this.pieces.set(W.subarray(0,4*wn),4*out);out+=wn;
+    }
+    return out;
+  }
+  /* (a frame's patches out; true where the read failed: the frame is then drawn without its patches, the deck's
+     layers whole on the stage, and the next the copy way) */
+  _patchFrame(D,layers,from,shown){
+    try{this._patchOut(D,layers,from);D.patch.last=1;return false;}
+    catch(error){
+      this._patchDrop(D,error);D.shown=false;this._show(shown);
+      for(let i=from;i<layers.length;i++){const l=layers[i];if(l.place.visible&&l.n>0&&l.rtDirty){try{this._isolate(l);}catch(_){}}}
+      return true;
+    }
+  }
+  /* (THE STRIP'S SIZE: a render of this way that read nothing needed no row of the strip) */
+  _stripRest(PW){
+    const t=PW.rt;
+    if(!t||++PW.slackN<DECK_STRIP_SLACK)return;
+    const th=Math.ceil(PW.slackMost/DECK_STRIP_ROWS)*DECK_STRIP_ROWS;
+    PW.slackN=0;PW.slackMost=0;
+    if(th>0){
+      if(th<t.source.pixelHeight){t.resize(t.source.pixelWidth,th,1);PW.px8=null;PW.px32=null;PW.out8=null;PW.out32=null;PW.bufFree();}
+    }else{
+      PW.rt=null;PW.px8=null;PW.px32=null;PW.out8=null;PW.out32=null;PW.bufFree();
+      this.unbind(t.source);try{t.destroy(true);}catch(_){}
+    }
+  }
+  /* (the strip's scene: every deck layer's target laid into every patch it meets, as _drawScene lays it over the
+     stage: the same quad, under a scissor on the patch's slot, moved so the patch's corner is the slot's) */
+  _drawStrip(r){
+    const D=this.deck,PW=D&&D.patch;if(!PW)return;
+    const gl=this.gl,layers=this.layers,n=PW.n,R=PW.rect,S=PW.slot,V=this.compVerts,U=this.compU32;
+    this.local.uniforms.uScale=1;
+    gl.enable(gl.SCISSOR_TEST);
+    try{
+      for(let i=PW.from;i<layers.length;i++){
+        const l=layers[i],p=l.place;
+        if(l.pack===true){
+          /* (THE CELLS OF AN ISOLATED LAYER THAT NEED A TARGET: its lay, the quads of its cells, into every patch
+             they meet; all it holds under a patch is in those cells) */
+          if(!p.visible||l.n===0||!l.rt||!(l.packN>0))continue;
+          const K=l.pkBox;
+          for(let q=0;q<n;q++){
+            const x0=R[4*q],y0=R[4*q+1],x1=R[4*q+2],y1=R[4*q+3];
+            if(x0>=p.dx+K[2]||x1<=p.dx+K[0]||y0>=p.dy+K[3]||y1<=p.dy+K[1])continue;
+            this.local.uniforms.uTransformMatrix.set(1,0,0,1,p.dx-x0+S[2*q],p.dy-y0+S[2*q+1]);
+            gl.scissor(S[2*q],S[2*q+1],x1-x0,y1-y0);
+            this._batches(r,l,l.layFrom,l.bn);
+          }
+          continue;
+        }
+        if(!p.visible||l.n===0||!l.rt||!l.iso||l.isoNone)continue;
+        const [x,y,w,h]=l.iso,rw=l.rt.width,rh=l.rt.height,lx=p.dx+x,ly=p.dy+y;
+        let laid=false;
+        for(let q=0;q<n;q++){
+          const x0=R[4*q],y0=R[4*q+1],x1=R[4*q+2],y1=R[4*q+3];
+          if(x0>=lx+w||x1<=lx||y0>=ly+h||y1<=ly)continue;
+          if(!laid){
+            plainQuad(V,U,[x,y,0,0,x+w,y,w/rw,0,x+w,y+h,w/rw,h/rh,x,y+h,0,h/rh],packAlpha(p.opacity),[0.5/rw,0.5/rh,(w-0.5)/rw,(h-0.5)/rh]);
+            this.compVbuf.update(4*VERT_BYTES);
+            this._bind(l.rt.source);
+            this.state.blendMode='normal';
+            this.shader.groups[100]=r.globalUniforms.bindGroup;
+            laid=true;
+          }
+          this.local.uniforms.uTransformMatrix.set(1,0,0,1,p.dx-x0+S[2*q],p.dy-y0+S[2*q+1]);
+          gl.scissor(S[2*q],S[2*q+1],x1-x0,y1-y0);
+          r.encoder.draw({geometry:this.compGeom,shader:this.shader,state:this.state,size:6,start:0});
+          this.fc.draws++;
+        }
+      }
+    }finally{gl.disable(gl.SCISSOR_TEST);}
+  }
+  /* THE UPPER DECK'S PATCH WAY given up for the page's life: one fault, and the copy way from the next frame on. The
+     Surface is never given up for it. */
+  _patchDrop(D,error){
+    const PW=D.patch;
+    if(!PW)return;
+    const e=new Error('deck_patch: '+String(error&&error.message||error));e.code='deck_patch';
+    this._fault(e);
+    D.dropped=true;D.path='copy';D.patch=null;
+    try{PW.empty();}catch(_){}
+    try{D.ctx.globalCompositeOperation='source-over';D.ctx.clearRect(0,0,D.el.width,D.el.height);}catch(_){}
+    this.dirty=true;this.invalidate();
+  }
+  /* A root of the parked size takes it back at once; "of that size" is within half a device pixel, and any other root
+     has the observer asked afresh (_watch). The two reads disagree where layout runs in device pixels, as on an Android
+     phone (zoom for DSF) or under a page zoom: the observer's contentRect is snapped to 1/64 CSS px and the computed
+     style is not, up to 0.014 CSS px apart for the same box. A check within 0.01 then missed, and as the canvas left
+     its old root and stood in the new one in the same task (CardReplay.play from its second case on, a board put up
+     again in one task) the observer saw no change and never said a word: the stage stayed unmeasured and hidden, the
+     board's HUD over the arena's backdrop with no stage or performer (owner, 14 Dec 2026, the card dialog on the web
+     on Android). A root that does differ within the half pixel is measured again by the observer at its next update. */
+  _unpark(){
+    const p=this.parked;this.parked=null;
+    if(!p||this.devW>0||!this.canvas)return;
+    let w=NaN,h=NaN;try{const cs=getComputedStyle(this.canvas);w=parseFloat(cs.width);h=parseFloat(cs.height);}catch(_){w=h=NaN;}
+    const dpr=globalThis.devicePixelRatio||1,near=0.5/dpr;
+    if(dpr===p.dpr&&Math.abs(w-p.cssW)<near&&Math.abs(h-p.cssH)<near){this._size(p.cssW,p.cssH,p.devW,p.devH,p.dpr);return;}
+    this._watch();
+  }
+  /* A render target is taken off the shader before it is destroyed (the engine warns about one destroyed while bound) */
+  unbind(source){
+    if(!source||!this.shaders)return;
+    for(const sh of this.shaders)if(sh.resources.uTexture===source)sh.resources.uTexture=this.white;
+  }
+  _dropLow(){const t=this.lowRT;if(!t)return;this.lowRT=null;this.unbind(t.source);try{t.destroy(true);}catch(_){}}
+  layersChanged(){this.orderDirty=true;this.placementChanged();}
+  placementChanged(){this.dirty=true;this.invalidate();}
+  /* ---- the frame loop (D7) ---- */
+  add(task){this.tasks.push(task);this.invalidate();return ()=>{const i=this.tasks.indexOf(task);if(i>=0)this.tasks.splice(i,1);};}
+  invalidate(){if(!this.raf&&this._runnable()){this.askedAt=performance.now();this.raf=requestAnimationFrame(this._tick);}}
+  /* A lost context or a stage given up draws nothing, so it asks for no frame either: a changed layer would keep the loop
+     asking 60 times a second through a loss, and for good after a fallback (picture store's notes, 11 Dec). The context
+     coming back asks again (_restored). */
+  _runnable(){
+    if(!this.renderer||!this.active||this.lost||this.fallen||document.visibilityState==='hidden')return false;
+    /* (and a board held back after the context came back runs no frame until its pictures are: _held) */
+    if(this.away&&this._held())return false;
+    return this.tasks.length>0||this.dirty||this._anyChanged()||this._lateDue();
+  }
+  /* (THE LATE READ: a read of the deck's strip is out, to be brought in by the next render) */
+  _lateDue(){const D=this.deck,PW=D&&D.patch;return !!PW&&PW.pend===true&&D.path==='patch';}
+  _anyChanged(){for(const l of this.active?.layers||[])if(l.changed)return true;const ms=this.nowMs>0?this.nowMs:performance.now();return this._celWants(ms)||this._showWants(ms);}
+  /* a show lights' mood, glint or beam's swing playing (THE SHOW LIGHTS ask for no other frame) */
+  _showWants(ms){return this.showL!==null&&!!this.active?.showOn&&this.showL.wants(ms,this.active);}
+  /* a celebration alive (or the frame that clears its last pieces): the scene is drawn every frame until it ends */
+  _celWants(ms){return this.cel!==null&&!!this.active?.celebrations&&this.cel.wants(ms);}
+  _visible(){
+    /* (the wait for a lost context counts the page's time in view only: THE BOARD WHILE THE GRAPHICS ARE AWAY) */
+    if(document.visibilityState==='hidden'){if(this.raf){cancelAnimationFrame(this.raf);this.raf=0;}clearTimeout(this.lostTimer);this.lostTimer=0;}
+    else{
+      if(this.lost&&this.active&&!this.fallen&&!this.lostTimer)this._armGiveUp();
+      this.next=0;this.last=-1;this.dirty=true;this.invalidate();
+    }
+  }
+  _tick(now){
+    this.raf=0;
+    if(!this._runnable())return;
+    const p=pace(this.next,now);
+    if(!p.run){this.raf=requestAnimationFrame(this._tick);return;}
+    this.next=p.next;
+    const gap=this._frameAt(now);
+    for(const task of this.tasks.slice()){try{task(now,gap);}catch(error){this._fault(error);}}
+    try{this._render(false,true);}catch(error){this._fault(error);this.fallBack('fault');}
+    if(this._runnable()&&!this.raf){this.askedAt=now;this.raf=requestAnimationFrame(this._tick);}
+  }
+  /* A frame of the stage's, once a frame (its own or the writer's, present): the interval since the last. An interval is
+     the lab's frame time only where this frame was asked for within a frame of the last one (the stage had work on every
+     frame between them); a stage resting between changes counts none. */
+  _frameAt(now){
+    if(this.last>=0&&now<=this.last)return 0;
+    const gap=this.last<0?0:now-this.last;
+    if(this.last>=0&&this.askedAt>=0&&this.askedAt-this.last<=1.5*FRAME_MS)this._gap(gap);
+    this.last=now;this.nowMs=now;this.frame++;this.stats.frames++;
+    if(gap>this.stats.longest&&this.stats.frames>60)this.stats.longest=gap;
+    return gap;
+  }
+  /* Draws now what changed, in the frame it was drawn in (Scenery, 11 Dec). The match's frame writer calls it at the
+     end of its frame, once the board and the effects have drawn (rivals.js parkPresent). Without it the stage's own
+     frame, asked for during the writer's, ran first in the next frame and showed the one before: the scene a frame
+     behind the page's elements and canvases over it (held-clock lab at 3x: 1 to 3% of the screen on a frame where a
+     pose changes, 0.03% with it). The stage's own frame stays for a change made anywhere else, and for its tasks. The
+     frame's time is the animation frame's (document.timeline), so a frame the stage draws here counts as its own does. */
+  present(){
+    if(!this._runnable()||!(this.dirty||this._anyChanged()||this._lateDue()))return false;
+    let now=performance.now();
+    try{const t=document.timeline?.currentTime;if(typeof t==='number'&&t>0&&t<=now)now=t;}catch(_){}
+    const p=pace(this.next,now);if(p.run)this.next=p.next;
+    /* The stage's tasks run once a stage frame, from whichever of the two opens it (picture store, 11 Dec): where the
+       writer's frame came first and took the pace, the stage's own frame after it in the same animation frame is told
+       to wait, and its tasks would get a turn only on frames where the board changed nothing. */
+    const opens=this.last<0||now>this.last,gap=this._frameAt(now);
+    this.presentFrame=this.frame;
+    if(opens)for(const task of this.tasks.slice()){try{task(now,gap);}catch(error){this._fault(error);}}
+    let drawn=false;
+    try{drawn=this._render()===true;}catch(error){this._fault(error);this.fallBack('fault');}
+    if(this.raf&&!this._runnable()){cancelAnimationFrame(this.raf);this.raf=0;}
+    return drawn;
+  }
+  /* Renders now if anything changed (D6). Also what the fixtures call to draw without waiting for a frame. */
+  renderNow(){try{this._render(true);}catch(error){this._fault(error);if(this.active?.strict)throw error;this.fallBack('fault');}}
+  _gap(ms){const s=this.stats,i=Math.min(GAP_BINS-1,Math.max(0,Math.round(ms)));s.gaps[i]++;if(ms>s.gapMax)s.gapMax=ms;}
+  _render(force,tick){
+    const surface=this.active;
+    if(!surface||this.fallen||!this.renderer||this._gone())return false;
+    /* (a board held back after the context came back draws nothing until its pictures are up again, the fixtures'
+       renderNow too: THE BOARD WHILE THE GRAPHICS ARE AWAY) */
+    if(this.away&&this._held())return false;
+    /* a backing store not measured yet (the stage's first size, or its root's after the lobby) draws nothing: the
+       resize observer's measure comes before the next frame */
+    if(!(this.devW>0&&this.devH>0))return false;
+    this._measure(surface);
+    const layers=this._ordered(surface);
+    /* THE UPPER DECK: its layers are the list's from the first one in the page at the deck's level (the list is in
+       stacking order, the layers off the page at its end); `up` and `low` say which pass has something new to show */
+    const D=this.deck&&surface.deckZ>0?this.deck:null;
+    let from=layers.length;
+    if(D)for(let i=0;i<layers.length;i++){const l=layers[i];if(l.el.isConnected&&l.place.z>=surface.deckZ){from=i;break;}}
+    const now=this.nowMs>0?this.nowMs:performance.now(),cel=surface.celebrations?this.cel:null;
+    /* (a celebration asks for one drawing a stage frame. Where the match's frame writer presents (it did within the
+       last two stage frames), the stage's own frame leaves it to present(), which draws it with the writer's changes
+       of the same frame: a drawing for it first and the writer's after it drew the whole scene twice a frame (Lab,
+       12 Dec). A writer that stops presenting hands it back to the stage's own frames within two frames.) */
+    const writer=tick===true&&this.presentFrame>=this.frame-2;
+    /* (THE CELEBRATIONS are the lower pass's last draw, so one that wants a drawing asks for that pass) */
+    let low=this.dirty||force===true,up=low;
+    if(cel!==null&&!writer&&(cel.queue.length>0||this.celAt!==now&&cel.wants(now)))low=true;
+    /* (THE SHOW LIGHTS draw in the lower pass too, and ask for it only while a mood, a glint or a beam's swing plays) */
+    const show=surface.showOn&&surface.showTold&&!this.showOff?this.showL:null;
+    if(show!==null&&!writer&&show.wants(now,surface))low=true;
+    for(let i=0;i<layers.length;i++){const l=layers[i];if(l.changed||l.placeChanged){if(i<from)low=true;else up=true;}}
+    /* (THE LATE READ: a read that is out is brought in by the next render though nothing changed; where the match's
+       frame writer presents, by its present(), so the stage's own frame before it does not draw the scene twice) */
+    if(!writer&&this._lateDue())low=true;
+    if(!low&&!up)return false;
+    /* The stage is on screen only while a layer has something on it: an opaque canvas with nothing drawn would hide
+       what the root shows behind the board, where today's transparent canvases show it (a Surface no module draws on
+       yet changes nothing on screen). */
+    let shown=false,upShown=false;
+    for(let i=0;i<layers.length;i++){const l=layers[i];if(l.place.visible&&l.n>0){if(i<from)shown=true;else upShown=true;}}
+    /* THE UPPER DECK'S PATCH WAY: whether this frame goes it (patch: one pass on the stage canvas, the deck's layers
+       in it, and the deck's canvas only the patches). The plan reads the page's boxes and the layers' lists, not
+       what a build makes of them, and comes before the builds: a deck layer's build is told the frame's patches
+       (THE CELLS OF AN ISOLATED LAYER THAT NEED A TARGET). */
+    let PW=D&&D.path==='patch'?D.patch:null,patch=false,deckNew=false,redo=false;
+    if(PW){
+      if(shown&&upShown)patch=this._patchPlan(D,surface,layers,from);
+      else if(shown){patch=true;PW.n=0;PW.px=0;PW.from=from;PW.why='';}
+      else PW.why='bare';
+      PW=D.patch;
+      if(!PW){patch=false;low=true;up=true;}
+    }
+    /* THE CELLS OF AN ISOLATED LAYER THAT NEED A TARGET: the layers built that way this frame (_packWant), and for a
+       deck layer of the patch way the patches its cells give way to; a layer built the other way, or for other
+       cells, is built again */
+    for(let i=0;i<layers.length;i++){
+      const l=layers[i];
+      if(!l.place.visible||l.n===0)continue;
+      const over=patch&&i>=from,want=this._packWant(l,over),fn=want&&over?PW.n:0,fr=fn>0?PW.rect:null;
+      if(!l.changed&&l.built&&(want!==l.packWas||(want&&l.pkForceDiffers(fr,fn)))){l.changed=true;if(i<from)low=true;else up=true;}
+      l.packNext=want;l.pkForceR=fr;l.pkForceN=fn;
+    }
+    /* built until the atlases hold the frame. A build that found the coverage atlas full frees the shelves no layer
+       reads, and the layers that found no room build again; the next time it is emptied and every layer that reads
+       it builds again; then it is made larger (MaskAtlas.settle). The gradient atlas is emptied at once. */
+    const M=this.masks,G=this.grads;
+    for(let pass=0;;pass++){
+      for(const l of layers){
+        l.placeChanged=false;
+        if(l.changed||!l.built||((l.short||(l.usesMask&&l.maskEpoch!==M.epoch)||(l.usesGrad&&l.gradEpoch!==G.epoch))&&l.el.isConnected))l.build(this.frame);
+      }
+      if(!(M.overflow||G.overflow))break;
+      if(pass>=4){this.stats.skipped++;this.skippedBy['atlas(full)']=(this.skippedBy['atlas(full)']||0)+1;M.overflow=G.overflow=false;break;}
+      const src=M.src;
+      M.settle(pass);G.settle();
+      if(M.src!==src){
+        /* a larger atlas: no shader may still read the old one when it is destroyed */
+        this.unbind(src);
+        this.shaders[V_MASK].resources.uMask=M.src;
+        try{src.destroy();}catch(_){}
+      }
+    }
+    M.flush();G.flush();
+    /* THE UPPER DECK'S PATCH WAY: whether what the deck's canvas and the deck layers' targets hold is to be made
+       again (deckNew: a deck layer changed, the patches are not the ones built, the canvas is stale). A frame it
+       cannot serve goes the copy way below, whole; a change of way draws both anew. */
+    if(PW){
+      if(patch){
+        /* (THE LATE READ: fresh, what a new read is made for; a read that is out is brought in by this frame) */
+        PW.fresh=up||PW.stale||PW.last!==1||this._patchOld(layers,from);
+        deckNew=PW.fresh||!PW.same()||PW.pend;
+        if(up||deckNew)low=true;
+      }else if(upShown&&PW.last!==2){low=true;up=true;}
+    }
+    if(PW&&!patch)PW.pend=false;
+    if(D)D.shown=patch?PW.n>0||(PW.late&&(PW.builtN>0||PW.pend)):upShown;
+    this._show(shown);
+    if(!shown&&!upShown){this.dirty=false;if(this.away)this._back();return false;}
+    /* the passes this frame draws: the deck's when one of its layers changed and it shows something; the lower one when
+       one of its own did, and on the copy path after every deck pass, which was drawn into the stage canvas's buffer */
+    const drawUp=!patch&&!!D&&up&&upShown,drawLow=shown&&(low||(drawUp&&!this.out));
+    if(!drawUp&&!drawLow){this.dirty=false;return false;}
+    const F=this.fc;F.draws=0;F.binds=0;F.targets=0;F.cover=0;this.lastSrc=null;
+    /* (THE UPPER DECK'S PATCH WAY, THE READ'S WAIT: the read of the strip is answered only once every pass issued
+       before it is done, so on a frame that reads, the deck's layers' targets and the strip go first and the lower
+       layers' targets after the read. They are the same passes in another order: no target is read before the scene's
+       pass but the deck's by the strip. Lab, 13 Dec 2026, 390 x 844 at 3x: the lower layers' targets were 17% of the
+       pixels drawn before the read in the busy match and 26% in the worst.) */
+    /* (THE LATE READ: the read that is out comes in here, before the frame's first pass. A fault in it is the patch
+       way's fault: the page goes the copy way, this frame first) */
+    if(patch&&PW.pend){
+      try{this._patchIn(D);}
+      catch(error){this._patchDrop(D,error);return this._render(true,tick);}
+    }
+    const count=layers.length,first=patch&&deckNew?from:0;
+    let read=!(patch&&deckNew);
+    for(let k=0;k<count;k++){
+      if(!read&&k===count-first){read=true;redo=this._patchFrame(D,layers,from,shown);}
+      const i=k<count-first?k+first:k-(count-first),l=layers[i];
+      if(!l.place.visible||l.n===0)continue;
+      /* (THE UPPER DECK'S PATCH WAY: every deck layer is isolated; its target stays whole, so it is made again only
+         when the layer itself changed: THE PATCHES LEFT OUT) */
+      const over=patch&&i>=from,pk=l.pack===true;
+      /* (THE CELLS OF AN ISOLATED LAYER THAT NEED A TARGET: a layer built that way has a target while it has such
+         cells, and none otherwise; its atlas stays whole too) */
+      const iso=pk?l.packN>0:l.isolated||l.place.opacity<1||over;
+      /* (wanted this render, whichever pass draws: a deck layer's target is not idle while the lower pass draws alone) */
+      if(iso)l.rtAt=this.renders;
+      if(!(over?deckNew:i<from?drawLow:drawUp))continue;
+      if(pk){if(l.rtDirty||(iso&&!l.rt))this._isolate(l);}
+      else if(iso&&(l.rtDirty||!l.rt||l.isoWay!==this._isoWay(l)))this._isolate(l);
+    }
+    if(!read)redo=this._patchFrame(D,layers,from,shown);
+    if(patch&&D.patch&&!(deckNew&&D.patch.n>0))this._stripRest(D.patch);
+    if(drawUp){
+      this.passFrom=from;this.passTo=layers.length;this.passScale=1;this.passLow=false;
+      this.renderer.render({container:this.scene,clear:true,clearColor:DECK_CLEAR});
+      this._deckOut(D);
+    }
+    /* D17: under a fallback scale the layers below the lowest visible crisp one draw into one smaller target, drawn up
+       with one linear quad under the rest, which draw at full density as always */
+    let cut=0;
+    if(drawLow&&this.scale<1){
+      cut=from;
+      for(let i=0;i<from;i++){const l=layers[i];if(l.crisp&&l.place.visible&&l.n>0){cut=i;break;}}
+      if(cut>0){
+        const P=this.P,w=this.renderer.screen.width,h=this.renderer.screen.height,res=this.dpr*this.scale;
+        const pw=Math.max(1,Math.round(w*res)),ph=Math.max(1,Math.round(h*res));
+        /* The target is made in its own whole pixels (resolution 1) and the pass maps the stage's w by h onto all of it.
+           Made at the stage's size and a resolution, its pixels (rounded) would hold a little more or less than the
+           stage where the stage's device size times the scale is not whole, and its last row or column read darker;
+           and until first drawn, PixiJS gives such a texture its unrounded size. */
+        if(!this.lowRT)this.lowRT=P.RenderTexture.create({width:pw,height:ph,resolution:1,antialias:false});
+        else if(this.lowRT.source.pixelWidth!==pw||this.lowRT.source.pixelHeight!==ph)this.lowRT.resize(pw,ph,1);
+        this.passFx=pw/w;this.passFy=ph/h;this.passRT=true;
+        this.passFrom=0;this.passTo=cut;this.passScale=this.scale;this.passLow=false;F.targets++;
+        try{this.renderer.render({container:this.scene,target:this.lowRT,clear:true,clearColor:this.background});}
+        finally{this.passFx=1;this.passFy=1;this.passRT=false;}
+      }
+    }
+    if(drawLow){
+      this.passFrom=cut;this.passTo=from;this.passScale=1;this.passLow=cut>0;this.passIso=patch?from:Infinity;
+      this.passHoles=patch&&D&&D.patch?D.patch:null;
+      /* THE CELEBRATIONS: the scene's last draw in this pass, the lower one (with a deck up they stay where batch 25's
+         board has them against the page: over the figures, under the marks, the air and the effects over the figures,
+         which the knockout's pass does not bend either); under a knockout the lower layers into its target (the
+         stage's device pixels, made once the knockout is decided), then the knockout's pass from it to the screen */
+      /* THE SHOW LIGHTS: this frame's, drawn just before the celebrations */
+      if(show!==null&&show.begin(now,surface,this.renderer.screen.width,this.renderer.screen.height))this.passShow=true;
+      let ko=null;
+      if(cel){
+        this.passCel=true;this.celAt=now;
+        ko=cel.begin(now,this.renderer.screen.width,this.renderer.screen.height,this.devW,this.devH);
+      }
+      if(ko){
+        this.passFx=ko.source.pixelWidth/this.renderer.screen.width;this.passFy=ko.source.pixelHeight/this.renderer.screen.height;F.targets++;
+        this.passRT=true;
+        try{this.renderer.render({container:this.scene,target:ko,clear:true,clearColor:this.background});}
+        finally{this.passFx=1;this.passFy=1;this.passRT=false;}
+        cel.end();
+        /* (THE UPPER DECK'S PATCH WAY under a knockout: its pass has drawn the lower layers to the screen; the deck's
+           layers are laid over that, which the knockout does not bend, as the deck's canvas never was) */
+        if(patch&&upShown){
+          this.passCel=false;this.passShow=false;this.passLow=false;this.passFrom=from;this.passTo=layers.length;
+          this.renderer.render({container:this.scene,target:this.renderer.view.renderTarget,clear:false});
+        }
+      }else{
+        /* (THE UPPER DECK'S PATCH WAY: the deck's layers after the celebrations, in this same pass, _drawScene) */
+        this.passDeck=patch&&upShown?from:-1;
+        try{this.renderer.render({container:this.scene,clear:true});}
+        finally{this.passDeck=-1;}
+      }
+      this.passCel=false;this.passShow=false;
+      if(this.out)this._lowOut();
+      if(D)D.lows++;
+    }
+    this.passFrom=0;this.passTo=Infinity;this.passScale=1;this.passLow=false;this.passCel=false;this.passShow=false;this.passIso=Infinity;this.passDeck=-1;this.passHoles=null;
+    this.dirty=redo;this.renders++;this.stats.renders++;
+    {const s=this.stats,px=Math.max(1,(this.canvas?.width|0)*(this.canvas?.height|0));
+      s.draws+=F.draws;s.binds+=F.binds;s.targets+=F.targets;s.overdraw+=F.cover/px;}
+    this._isoIdle();
+    this.textures.rendered();
+    /* (the first whole frame after a context loss: the board is shown again with it, THE BOARD WHILE THE GRAPHICS ARE
+       AWAY) */
+    if(this.away)this._back();
+    return true;
+  }
+  /* Each layer's place in the scene, read from its element: where the module put it (style left and top inside its
+     host, the host's own place inside the stage's root), its size by style over its size in pixels, its visibility,
+     opacity and stacking. A style that did not change costs four string comparisons. */
+  _measure(surface){
+    const host=surface.host,canvas=this.canvas;
+    if(host&&canvas&&host.isConnected){
+      /* The stage canvas's place is the root's padding box (it sits at left 0, top 0 of its positioned root), read off the
+         root so an animation of the stage canvas's own translate (Surface.animate: the board shake) moves the whole
+         scene on screen and never moves the layers inside it the other way. A root that is not positioned falls back on
+         the canvas's own box. */
+      const root=canvas.parentNode;
+      if(root!==surface.measuredRoot){surface.measuredRoot=root;surface.rootBox=!!root&&root.nodeType===1&&getComputedStyle(root).position!=='static';}
+      /* The root's scale on screen, z: 1 unless something scales the root, as the card dialog's camera scales and moves
+         its replay's root every frame (CardReplay.applyCam in rivals.js). Read as the stage canvas's width on screen over
+         its width in layout (the resize observer's), and taken only where it is clearly not 1 and the height says the
+         same, so a root resized a frame before the observer's notice is not taken for a scaled one. An offset read off
+         the screen is the layout offset times z: divided back, to the layout unit (1/64 px) it is, each layer keeps its
+         place in the root whatever the camera does, and the scene is snapped on the root's own pixel grid (stageX and
+         stageY 0), so a camera's move alone places nothing again and draws nothing (card replay thread, 12 Dec 2026:
+         the ground stood (1 - z) x the HUD's 50 px off in the replay). Where z is 1 every number is the one it was
+         before (x*1 and x/1 are x): a match's board is placed as before, to the bit. */
+      const cr=canvas.getBoundingClientRect();
+      let z=1;
+      if(this.cssW>0&&this.cssH>0){const zw=cr.width/this.cssW,zh=cr.height/this.cssH;if(Math.abs(zw-1)>ZOOM_EPS&&Math.abs(zw-zh)<=ZOOM_EPS*zw)z=zw;}
+      let cx,cy;
+      if(surface.rootBox){const rr=root.getBoundingClientRect();cx=rr.left+(root.clientLeft||0)*z-(root.scrollLeft||0)*z;cy=rr.top+(root.clientTop||0)*z-(root.scrollTop||0)*z;}
+      else{cx=cr.left;cy=cr.top;}
+      const hr=host.getBoundingClientRect();
+      let hx=(hr.left-cx)/z+(host.clientLeft||0),hy=(hr.top-cy)/z+(host.clientTop||0);
+      if(z!==1){hx=Math.round(hx*64)/64;hy=Math.round(hy*64)/64;cx=0;cy=0;}
+      surface.zoom=z;
+      if(hx!==surface.hostX||hy!==surface.hostY||cx!==surface.stageX||cy!==surface.stageY){
+        surface.hostX=hx;surface.hostY=hy;surface.stageX=cx;surface.stageY=cy;for(const l of surface.layers)l.css.left=null;
+      }
+    }
+    const k=this.dpr||1;
+    if(k!==surface.snapK){surface.snapK=k;for(const l of surface.layers)l.css.left=null;}
+    /* The browser draws each of today's canvases in its box snapped to whole device pixels: an edge at
+       round((page place)*ratio), the stage canvas's own edges likewise. A layer is placed so, measured from the stage
+       canvas's snapped edge, or the whole scene would be resampled by the fraction of a pixel the host sits off the
+       grid (Scenery port, 11 Dec: 3x, host 0.39 CSS px off, every pixel moved, up to 224 levels). */
+    const ox=surface.stageX,oy=surface.stageY,ox0=Math.round(ox*k),oy0=Math.round(oy*k);
+    for(const l of surface.layers){
+      const s=l.el.style,c=l.css;
+      if(s.left===c.left&&s.top===c.top&&s.width===c.width&&s.height===c.height&&s.visibility===c.visibility&&s.display===c.display
+        &&s.opacity===c.opacity&&s.zIndex===c.zIndex&&s.transform===c.transform&&l.el.isConnected===c.connected)continue;
+      if(s.zIndex!==c.zIndex||l.el.isConnected!==c.connected)this.orderDirty=true;
+      c.left=s.left;c.top=s.top;c.width=s.width;c.height=s.height;c.visibility=s.visibility;c.display=s.display;c.opacity=s.opacity;
+      c.zIndex=s.zIndex;c.transform=s.transform;c.connected=l.el.isConnected;
+      const p=l.place,cw=parseFloat(s.width),ch=parseFloat(s.height);
+      const x=surface.hostX+(parseFloat(s.left)||0),y=surface.hostY+(parseFloat(s.top)||0);
+      const x0=Math.round((ox+x)*k)-ox0,y0=Math.round((oy+y)*k)-oy0;
+      p.x=x0/k;p.y=y0/k;p.dx=x0;p.dy=y0;
+      p.sx=l.w>0&&cw>=0?(Math.round((ox+x+cw)*k)-ox0-x0)/k/l.w:1;p.sy=l.h>0&&ch>=0?(Math.round((oy+y+ch)*k)-oy0-y0)/k/l.h:1;
+      p.one=l.w>0&&l.h>0&&(cw>=0?Math.round((ox+x+cw)*k)-ox0-x0:l.w*k)===l.w&&(ch>=0?Math.round((oy+y+ch)*k)-oy0-y0:l.h*k)===l.h;
+      p.visible=l.el.isConnected&&s.visibility!=='hidden'&&s.display!=='none'&&l.w>0&&l.h>0;
+      const op=s.opacity===''?1:parseFloat(s.opacity);p.opacity=Number.isFinite(op)?Math.max(0,Math.min(1,op)):1;
+      p.z=parseInt(s.zIndex,10)||0;
+      if(s.transform&&s.transform!=='none')l.painter._unsup('layer(transform)');
+      l.placeChanged=true;
+    }
+  }
+  /* The layers in today's stacking order: z-index, then their order in the page (D2: positioned siblings in one
+     stacking context paint exactly so). A surface keeps the layer of a canvas taken out of the page until it is
+     disposed; such a layer draws nothing, and the page has no order for it: compareDocumentPosition answers a node
+     out of the document with an order of the engine's own (WebKit's and Blink's by address), which is no order
+     among the rest, so one sort over both could put two layers in the page the wrong way round (the foundation
+     suite's moving layer under its still one, 12 Dec 2026; flaky register 301). The layers in the page are sorted;
+     the rest follow in the order they were made. */
+  _ordered(surface){
+    if(!this.orderDirty&&this.layers.length===surface.layers.length)return this.layers;
+    const list=[],away=[];
+    for(const l of surface.layers)(l.el.isConnected?list:away).push(l);
+    list.sort((a,b)=>{
+      if(a.place.z!==b.place.z)return a.place.z-b.place.z;
+      if(a.el===b.el)return 0;
+      const pos=a.el.compareDocumentPosition(b.el);
+      if(pos&Node.DOCUMENT_POSITION_FOLLOWING)return -1;
+      if(pos&Node.DOCUMENT_POSITION_PRECEDING)return 1;
+      return surface.layers.indexOf(a)-surface.layers.indexOf(b);
+    });
+    for(const l of away)list.push(l);
+    this.layers=list;this.orderDirty=false;
+    return list;
+  }
+  /* Which way an isolated layer is laid over the scene. The target is the same either way (every draw's box). True:
+     by the cells of it that hold something (Layer.isoCells), and not at all where its draws only take away, for a
+     layer laid one to one while the stage draws at its full scale: every pixel of the scene reads one texel at its
+     centre there, so the scene is the same to the bit. False: whole, as before the rule: a layer shown larger or
+     smaller or off the grid, a stage under D17's smaller scale (read between texels, the last bit of a coordinate
+     moves a level: the foundation suite's case), a page that turned the rule off. A layer whose way changed is
+     isolated again (_render). */
+  _isoWay(l){return this.isoCellsOk!==false&&l.place.one===true&&!(this.scale<1);}
+  /* THE CELLS OF AN ISOLATED LAYER THAT NEED A TARGET: whether a layer's next build goes that way. One that
+     composites (or a deck layer of the patch way, over: its cells under the patches need a target), laid one to
+     one at full opacity while the stage draws at its full scale, its list one a blend state draws; not on a page
+     that turned the rule off, nor on one that lays its targets whole (isoCellsOk: the comparison a suite makes),
+     nor on a GPU whose corner grid could not be told (Stage.subpixel 0: a cut draw would not read as it does
+     whole). */
+  _packWant(l,over){
+    if(this.isoPackOk===false||this.isoCellsOk===false||!(this.subpixel>0)||l.exotic===true||!(l.isolated===true||over===true))return false;
+    /* (THE LATE READ leaves the frame before's patches out of a deck layer, and this build's cells were made for
+       this frame's: a straight draw could lie in one. Under it a deck layer is isolated whole) */
+    if(over===true&&this.deck&&this.deck.patch&&this.deck.patch.late)return false;
+    const p=l.place;
+    return p.one===true&&p.opacity===1&&!(this.scale<1);
+  }
+  /* (a layer built by its cells: the atlas made, at the size the build gave it, and the cells' list drawn into it;
+     no target where no cell needs one) */
+  _isolatePack(l){
+    l.isoWay=this._isoWay(l);l.isoNone=false;l.isoN=0;
+    if(!(l.packN>0)){l.rtDirty=false;return;}
+    const P=this.P,S=this.stats,w=l.packW,h=l.packH;
+    l.rtAt=this.renders;
+    if(l.rt&&!l.rtPack){const t=l.rt;l.rt=null;this.unbind(t.source);try{t.destroy(true);}catch(_){}}
+    if(!l.rt){l.rt=P.RenderTexture.create({width:w,height:h,resolution:1,antialias:false});l.rtPack=true;S.isoMade++;}
+    else{
+      const rw=l.rt.width,rh=l.rt.height;
+      if(rw!==w||rh!==h){l.rt.resize(w,h,1);if(w*h>rw*rh)S.isoGrown++;else S.isoShrunk++;}
+    }
+    l.batches[l.layFrom].src=l.rt.source;
+    this.isoLayer=l;this.isoAtlas=true;this.fc.targets++;
+    try{this.renderer.render({container:this.isoRoot,target:l.rt,clear:true,clearColor:[0,0,0,0]});}
+    finally{this.isoLayer=null;this.isoAtlas=false;}
+    l.rtDirty=false;
+  }
+  /* (a reader of one layer alone, layerPixels and readLayer: its atlas made where it is not the build's; the next
+     render makes it again in its own order, before the strip reads it) */
+  _packFresh(l){
+    if(l.pack!==true||!(l.packN>0))return;
+    if(l.rtDirty||!l.rt||!l.rtPack){this._isolatePack(l);l.rtDirty=true;}
+  }
+  /* THE PATCHES LEFT OUT, for a layer built by its cells. Its straight draws need no cut: they lie in no cell a
+     patch meets (Layer._pkPlan). Its lay is the runs of its atlas, a quad each, read texel for pixel at the
+     texel's centre (nearest, one to one, on whole pixels), so a run less the patches is laid by the quads of its
+     pieces and every pixel laid is the pixel the whole quad lays.
+     AS ONE MESH (14 Dec 2026): until then the lay was drawn once a piece of its cells' box less the patches,
+     under a scissor (_pkLayCut): a draw call a piece, on every frame with patches, 19% more draw calls in the
+     lab's worst-case match. Now each run's pieces (Stage._deckPieces, asked with the run as a layer's whole box)
+     are written once as quads into a small mesh of the layer's own (Layer.lr) and drawn by one call; the mesh is
+     kept while the build (Layer.pkGen), the layer's place and the patches are the same, so a still board writes
+     nothing. A place off whole pixels, a lay of more than one batch, or the lab's word (__GPU_LAY_MESH__ false,
+     loopback only) takes the scissor way. */
+  _pkLayRound(r,l,p,PW){
+    const b=l.batches[l.layFrom];
+    if(this.layMesh===true&&l.bn-l.layFrom===1&&b&&b.count>0&&p.dx===Math.floor(p.dx)&&p.dy===Math.floor(p.dy)){this._pkLayMesh(r,l,p,PW,b);this.layMeshN++;}
+    else{this._pkLayCut(r,l,p,PW);this.layCutN++;}
+  }
+  _pkLayMesh(r,l,p,PW,b){
+    const B=PW.built,bn=PW.builtN,dx=p.dx,dy=p.dy;
+    let M=l.lr,same=M!==null&&M.gen===l.pkGen&&M.dx===dx&&M.dy===dy&&M.pn===bn;
+    if(same){const Q=M.pr;for(let k=0;k<4*bn;k++)if(Q[k]!==B[k]){same=false;break;}}
+    if(!same){
+      if(M===null){
+        const verts=new Float32Array(VERT_FLOATS*4*16);
+        M=l.lr={verts,u32:new Uint32Array(verts.buffer),idx:new Uint16Array(6*16),vbuf:null,ibuf:null,geom:null,quads:0,gen:-1,dx:0,dy:0,pn:0,pr:new Int32Array(4*8),
+          batch:{src:null,comp:0,smooth:0,variant:0,start:0,count:0},as:null};
+        M.as={geom:null,batches:[M.batch],bn:1,pack:true};
+      }
+      const R=l.pkRuns,n=l.packN,iw=1/l.packW,ih=1/l.packH,S=this.pkSeed,I=S.iso;
+      let quads=0;
+      for(let q=0;q<n;q++){
+        const a=6*q,x0=R[a],y0=R[a+1],x1=R[a+2],y1=R[a+3],au=R[a+4],av=R[a+5];
+        I[0]=x0;I[1]=y0;I[2]=x1-x0;I[3]=y1-y0;
+        const k=this._deckPieces(S,p,PW),C=this.pieces;
+        if(k===0)continue;
+        if((quads+k)*4*VERT_FLOATS>M.verts.length){const v=new Float32Array(Math.max(2*M.verts.length,(quads+k)*4*VERT_FLOATS));v.set(M.verts.subarray(0,quads*4*VERT_FLOATS));M.verts=v;M.u32=new Uint32Array(v.buffer);}
+        if((quads+k)*6>M.idx.length){const x=new Uint16Array(Math.max(2*M.idx.length,(quads+k)*6));x.set(M.idx.subarray(0,quads*6));M.idx=x;}
+        const V=M.verts,U=M.u32,X=M.idx;
+        /* (the run's own clamp, as its whole quad has it: Layer._pkEnd) */
+        const u0=au*iw,v0=av*ih,u1=(au+x1-x0)*iw,v1=(av+y1-y0)*ih,c0=u0+0.5*iw,c1=v0+0.5*ih,c2=u1-0.5*iw,c3=v1-0.5*ih;
+        for(let j=0;j<k;j++){
+          const px0=C[4*j]-dx,py0=C[4*j+1]-dy,px1=C[4*j+2]-dx,py1=C[4*j+3]-dy;
+          const s0=(au+px0-x0)*iw,t0=(av+py0-y0)*ih,s1=(au+px1-x0)*iw,t1=(av+py1-y0)*ih,base=4*quads;
+          for(let v=0;v<4;v++){
+            const o=(base+v)*VERT_FLOATS,right=v===1||v===2,low=v>=2;
+            V[o]=right?px1:px0;V[o+1]=low?py1:py0;V[o+2]=right?s1:s0;V[o+3]=low?t1:t0;U[o+4]=0xffffffff;U[o+5]=AXIS_SLOPES;U[o+6]=AXIS_SLOPES;
+            V[o+7]=c0;V[o+8]=c1;V[o+9]=c2;V[o+10]=c3;
+            V[o+11]=NO_EDGE;V[o+12]=NO_EDGE;V[o+13]=2*NO_EDGE;V[o+14]=2*NO_EDGE;
+            V[o+15]=NO_EDGE;V[o+16]=NO_EDGE;V[o+17]=2*NO_EDGE;V[o+18]=2*NO_EDGE;
+          }
+          const e=6*quads;X[e]=base;X[e+1]=base+1;X[e+2]=base+2;X[e+3]=base;X[e+4]=base+2;X[e+5]=base+3;
+          quads++;
+        }
+      }
+      M.quads=quads;M.gen=l.pkGen;M.dx=dx;M.dy=dy;M.pn=bn;
+      if(4*bn>M.pr.length)M.pr=new Int32Array(Math.max(8*bn,2*M.pr.length));
+      for(let k=0;k<4*bn;k++)M.pr[k]=B[k];
+      if(quads>0){
+        const P=this.P;
+        if(!M.geom){
+          M.vbuf=new P.Buffer({data:M.verts,usage:P.BufferUsage.VERTEX|P.BufferUsage.COPY_DST,shrinkToFit:false});
+          M.ibuf=new P.Buffer({data:M.idx,usage:P.BufferUsage.INDEX|P.BufferUsage.COPY_DST,shrinkToFit:false});
+          M.geom=new P.Geometry({attributes:vertexLayout(P,M.vbuf),indexBuffer:M.ibuf,topology:'triangle-list'});
+        }else{
+          if(M.vbuf.data!==M.verts)M.vbuf.data=M.verts;else M.vbuf.update(quads*4*VERT_BYTES);
+          if(M.ibuf.data!==M.idx)M.ibuf.data=M.idx;else M.ibuf.update(quads*12);
+        }
+      }
+      this.layWriteN++;
+    }
+    if(M.quads===0)return;
+    const lb=M.batch,L=M.as;
+    lb.src=b.src;lb.comp=b.comp;lb.smooth=b.smooth;lb.variant=b.variant;lb.start=0;lb.count=6*M.quads;
+    L.geom=M.geom;
+    this._batches(r,L,0,1);
+    lb.src=null;
+  }
+  /* (the scissor way: the whole lay under a scissor on each piece of the cells' box less the patches, Stage.
+     _deckPieces asked with the box as a layer's whole one; the same draw again skips the shader's sync) */
+  _pkLayCut(r,l,p,PW){
+    const K=l.pkBox,S=this.pkSeed,I=S.iso;
+    I[0]=K[0];I[1]=K[1];I[2]=K[2]-K[0];I[3]=K[3]-K[1];
+    const n=this._deckPieces(S,p,PW);
+    if(n===0)return;
+    const gl=this.gl,R=this.pieces,dh=gl.drawingBufferHeight,one=l.bn-l.layFrom===1,b=l.batches[l.layFrom];
+    gl.enable(gl.SCISSOR_TEST);
+    try{
+      for(let q=0;q<n;q++){
+        const x0=R[4*q],y0=R[4*q+1],x1=R[4*q+2],y1=R[4*q+3];
+        gl.scissor(x0,dh-y1,x1-x0,y1-y0);
+        if(q===0||!one||b.count===0)this._batches(r,l,l.layFrom,l.bn);
+        else{r.encoder.draw({geometry:l.geom,shader:this.shaders[b.variant||0],state:this.state,size:b.count,start:b.start,skipSync:true});this.fc.draws++;}
+      }
+    }finally{gl.disable(gl.SCISSOR_TEST);}
+  }
+  _isolate(l){
+    if(l.pack===true){this._isolatePack(l);return;}
+    /* (a target that was an atlas is made again whole) */
+    if(l.rt&&l.rtPack){const t=l.rt;l.rt=null;l.rtPack=false;this.unbind(t.source);try{t.destroy(true);}catch(_){}}
+    const cells=this._isoWay(l),b=l.isoBounds();
+    l.isoWay=cells;
+    /* (nothing in it can show: no draw with a box; or draws that only take away, with nothing under them) */
+    l.isoNone=!b||(cells&&!l.isoAny);
+    if(l.isoNone){l.isoN=0;l.rtDirty=false;return;}
+    if(cells)l.isoCells();else l.isoN=0;
+    const P=this.P,w=b[2],h=b[3],S=this.stats;
+    /* AN ISOLATED LAYER'S TARGET, ITS SIZE: the box's sides on the grid of 64 (on the ladder where a lab asks, the
+       layer's own side on the grid at most) */
+    const gw=Math.ceil(w/64)*64,gh=Math.ceil(h/64)*64,ri=isoRung(w),rj=isoRung(h);
+    let nw=gw,nh=gh;
+    if(this.isoLadder){nw=Math.max(gw,Math.min(ISO_LADDER[ri],Math.ceil(l.w/64)*64));nh=Math.max(gh,Math.min(ISO_LADDER[rj],Math.ceil(l.h/64)*64));}
+    l.rtAt=this.renders;
+    if(!l.rt){
+      l.rt=P.RenderTexture.create({width:nw,height:nh,resolution:1,antialias:false});l.rtPack=false;
+      l.isoUnderW=l.isoUnderH=l.isoMostW=l.isoMostH=0;S.isoMade++;
+    }else{
+      const rw=l.rt.width,rh=l.rt.height;
+      let tw=rw,th=rh;
+      if(rw<w){tw=nw;l.isoUnderW=0;l.isoMostW=0;}
+      else if(isoRung(rw)-ri>=2){
+        if(w>l.isoMostW)l.isoMostW=w;
+        if(++l.isoUnderW>=ISO_SHRINK_AFTER){tw=Math.ceil(l.isoMostW/64)*64;l.isoUnderW=0;l.isoMostW=0;}
+      }else{l.isoUnderW=0;l.isoMostW=0;}
+      if(rh<h){th=nh;l.isoUnderH=0;l.isoMostH=0;}
+      else if(isoRung(rh)-rj>=2){
+        if(h>l.isoMostH)l.isoMostH=h;
+        if(++l.isoUnderH>=ISO_SHRINK_AFTER){th=Math.ceil(l.isoMostH/64)*64;l.isoUnderH=0;l.isoMostH=0;}
+      }else{l.isoUnderH=0;l.isoMostH=0;}
+      if(tw!==rw||th!==rh){
+        l.rt.resize(tw,th,1);
+        if(tw>rw||th>rh)S.isoGrown++;else S.isoShrunk++;
+      }
+    }
+    this.isoLayer=l;this.fc.targets++;
+    this.renderer.render({container:this.isoRoot,target:l.rt,clear:true,clearColor:[0,0,0,0]});
+    this.isoLayer=null;l.rtDirty=false;
+  }
+  /* (the targets no layer wanted for ISO_IDLE_RENDERS renders go: after each render, before the store counts what
+     the targets hold. A layer of a Surface that is not the stage's active one wants none.) */
+  _isoIdle(){
+    const at=this.renders-ISO_IDLE_RENDERS;
+    for(const s of this.surfaces)for(const l of s.layers){
+      const t=l.rt;
+      if(!t||l.rtAt>=at)continue;
+      l.rt=null;l.rtDirty=true;l.rtPack=false;l.packRows=0;this.stats.isoFreed++;
+      this.unbind(t.source);try{t.destroy(true);}catch(_){}
+    }
+  }
+  /* (D10, FrameCopies) rectangle x, y, w by h of picture src (W by H) drawn alone into a target of its own size, one
+     fetch a pixel at the texel's own centre, and read back without waiting for the GPU (readCollect). Called from the
+     store's turn, outside a render. Null where it cannot be made now. */
+  copyFrame(src,W,H,x,y,w,h){
+    if(!this.renderer||!(w>0&&h>0)||this._gone())return null;
+    const P=this.P,gl=this.gl,max=gl.getParameter(gl.MAX_TEXTURE_SIZE)|0;
+    if(!(w<=max&&h<=max))return null;
+    const l=this.levelLayer||(this.levelLayer={iso:[0,0,0,0],geom:null,bn:1,batches:[{src:null,comp:0,smooth:1,variant:V_PLAIN,start:0,count:6}]});
+    const pts=FRAME_PTS,cl=FRAME_CLAMP,keep=this.isoLayer,u0=x/W,v0=y/H,u1=(x+w)/W,v1=(y+h)/H;
+    pts[2]=u0;pts[3]=v0;pts[4]=w;pts[6]=u1;pts[7]=v0;pts[8]=w;pts[9]=h;pts[10]=u1;pts[11]=v1;pts[13]=h;pts[14]=u0;pts[15]=v1;
+    cl[0]=(x+0.5)/W;cl[1]=(y+0.5)/H;cl[2]=(x+w-0.5)/W;cl[3]=(y+h-0.5)/H;
+    plainQuad(this.compVerts,this.compU32,pts,0xffffffff,cl);
+    this.compVbuf.update(4*VERT_BYTES);
+    l.iso[2]=w;l.iso[3]=h;l.geom=this.compGeom;l.batches[0].src=src;
+    const rt=P.RenderTexture.create({width:w,height:h,resolution:1,antialias:false});
+    this.isoLayer=l;
+    let read=null;
+    try{
+      this.renderer.render({container:this.isoRoot,target:rt,clear:true,clearColor:[0,0,0,0]});
+      this.renderer.renderTarget.bind({target:rt,clear:false});
+      if(this.gl2){
+        const buf=gl.createBuffer();
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER,buf);
+        gl.bufferData(gl.PIXEL_PACK_BUFFER,w*h*4,gl.STREAM_READ);
+        gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,0);
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);
+        const sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+        gl.flush();
+        read={px:null,buf,sync,w,h};
+      }else{
+        const px=new Uint8Array(w*h*4);
+        gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,px);
+        read={px,buf:null,sync:null,w,h};
+      }
+      this.stats.draws++;this.stats.targets++;
+    }catch(error){this._fault(error);read=null;}
+    finally{this.isoLayer=keep;l.batches[0].src=null;this.unbind(rt.source);try{rt.destroy(true);}catch(_){}}
+    return read;
+  }
+  /* a read copyFrame started: its pixels (w * h * 4 bytes, premultiplied, top row first) once its fence has passed,
+     else null (asked again on a later turn) */
+  readCollect(read){
+    if(read.px)return read.px;
+    const gl=this.gl;
+    if(gl.getSyncParameter(read.sync,gl.SYNC_STATUS)!==gl.SIGNALED)return null;
+    const px=new Uint8Array(read.w*read.h*4);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER,read.buf);
+    gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,px);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);
+    gl.deleteSync(read.sync);gl.deleteBuffer(read.buf);read.sync=null;read.buf=null;
+    return px;
+  }
+  /* (D9 as amended) a picture drawn whole into a texture of one of its levels' size, one linear fetch a pixel at the
+     pixel's own centre mapped back: the browser's smaller copy (levelOf). The picture is the whole W x H texture, or
+     the rectangle r ({x, y, w, h}) of it, a picture of the store's on a sheet or a page (Textures.level): read only
+     inside it, as a separate image of that rectangle would be; or, open, a rectangle of a larger picture whose texels
+     stand round it in this texture (Textures.part: a part's texels of a level), read as the whole picture's are, the
+     fetch stopping only at the texture's own edge. Called while the display lists are built, before the frame's own
+     render. */
+  copyLevel(rt,src,W,H,w,h,r,open){
+    if(!this.renderer||this.lost)return false;
+    const l=this.levelLayer||(this.levelLayer={iso:[0,0,0,0],geom:null,bn:1,batches:[{src:null,comp:0,smooth:1,variant:V_PLAIN,start:0,count:6}]});
+    const pts=LEVEL_PTS,cl=LEVEL_CLAMP,keep=this.isoLayer;
+    const x0=r?r.x:0,y0=r?r.y:0,x1=r?r.x+r.w:W,y1=r?r.y+r.h:H;
+    pts[4]=w;pts[8]=w;pts[9]=h;pts[13]=h;
+    pts[2]=x0/W;pts[3]=y0/H;pts[6]=x1/W;pts[7]=y0/H;pts[10]=x1/W;pts[11]=y1/H;pts[14]=x0/W;pts[15]=y1/H;
+    if(open===true){cl[0]=0.5/W;cl[1]=0.5/H;cl[2]=1-0.5/W;cl[3]=1-0.5/H;}
+    else{cl[0]=(x0+0.5)/W;cl[1]=(y0+0.5)/H;cl[2]=(x1-0.5)/W;cl[3]=(y1-0.5)/H;}
+    plainQuad(this.compVerts,this.compU32,pts,0xffffffff,cl);
+    this.compVbuf.update(4*VERT_BYTES);
+    l.iso[2]=w;l.iso[3]=h;l.geom=this.compGeom;l.batches[0].src=src;
+    this.isoLayer=l;
+    let ok=true;
+    try{this.renderer.render({container:this.isoRoot,target:rt,clear:true,clearColor:[0,0,0,0]});}
+    catch(error){ok=false;this._fault(error);}
+    finally{this.isoLayer=keep;l.batches[0].src=null;}
+    /* a draw into a target of the frame it is made for: counted into the report's means (the frame's own counts start
+       after the lists are built) */
+    if(ok){this.stats.draws++;this.stats.targets++;}
+    return ok;
+  }
+  _drawIso(r){
+    const l=this.isoLayer;if(!l)return;
+    if(l.pack===true){
+      /* THE CELLS OF AN ISOLATED LAYER THAT NEED A TARGET: into its atlas, the cells' list, already at their
+         places there; alone on nothing (a reader's), its straight list and the lay of its atlas, as the scene
+         draws it */
+      this.local.uniforms.uScale=1;
+      if(this.isoAtlas){this.local.uniforms.uTransformMatrix.set(1,0,0,1,0,0);this.fc.cover+=l.coverIso||0;this._batches(r,l,l.isoFrom,l.layFrom);return;}
+      this.local.uniforms.uTransformMatrix.set(1,0,0,1,-l.iso[0],-l.iso[1]);
+      this.fc.cover+=this._pkCover(l);
+      this._batches(r,l,0,l.isoFrom);
+      if(l.packN>0&&l.rt)this._batches(r,l,l.layFrom,l.bn);
+      return;
+    }
+    this.local.uniforms.uTransformMatrix.set(1,0,0,1,-l.iso[0],-l.iso[1]);this.local.uniforms.uScale=1;
+    this._batches(r,l);
+  }
+  _drawScene(r){
+    if(this.passLow&&this.lowRT){
+      /* the smaller target of the layers below the crisp one, drawn up over the whole stage */
+      const t=this.lowRT,w=this.renderer.screen.width,h=this.renderer.screen.height,pw=t.source.pixelWidth,ph=t.source.pixelHeight,V=this.compVerts,U=this.compU32;
+      /* (at the pass's scale: 1 onto the screen, the target's own pixels under a knockout, THE CELEBRATIONS) */
+      this.local.uniforms.uTransformMatrix.set(this.passFx,0,0,this.passFy,0,0);this.local.uniforms.uScale=1;
+      plainQuad(V,U,[0,0,0,0,w,0,1,0,w,h,1,1,0,h,0,1],0xffffffff,[0.5/pw,0.5/ph,1-0.5/pw,1-0.5/ph]);
+      this.compVbuf.update(4*VERT_BYTES);
+      const style=t.source.style;if(style&&style.magFilter!=='linear'){style.scaleMode='linear';style.update();}
+      this._bind(t.source);
+      this.state.blendMode='normal';
+      this.shader.groups[100]=r.globalUniforms.bindGroup;
+      r.encoder.draw({geometry:this.compGeom,shader:this.shader,state:this.state,size:6,start:0});
+      this.fc.draws++;this.fc.cover+=(this.canvas?.width|0)*(this.canvas?.height|0);
+    }
+    const layers=this.layers,to=Math.min(layers.length,this.passTo);
+    /* (THE UPPER DECK'S PATCH WAY: a second run of the same loop lays the deck's layers after the celebrations, part
+       1; from passIso on a layer is laid from its target whatever it is) */
+    for(let part=0;part<2;part++){
+    if(part===1&&!(this.passDeck>=0))break;
+    const i0=part===1?this.passDeck:this.passFrom,i1=part===1?layers.length:to;
+    for(let i=i0;i<i1;i++){
+      const l=layers[i],p=l.place;
+      if(!p.visible||l.n===0)continue;
+      const fx=this.passFx,fy=this.passFy;
+      this.local.uniforms.uTransformMatrix.set(p.sx*fx,0,0,p.sy*fy,p.x*fx,p.y*fy);this.local.uniforms.uScale=this.passScale;
+      if(l.pack===true){
+        /* THE CELLS OF AN ISOLATED LAYER THAT NEED A TARGET: its straight draws, then the cells that needed a
+           target, laid from its atlas by one draw of quads; a deck layer of the patch way's round the patches the
+           deck's canvas holds, as a whole target is laid (THE PATCHES LEFT OUT) */
+        this.fc.cover+=this._pkCover(l)*this._k2(p,this.passScale);
+        this._batches(r,l,0,l.isoFrom);
+        if(l.packN>0&&l.rt){
+          if(i>=this.passIso&&this.passHoles!==null&&this.passHoles.builtN>0&&p.one&&fx===1&&fy===1&&this.passScale===1&&!this.passRT)this._pkLayRound(r,l,p,this.passHoles);
+          else this._batches(r,l,l.layFrom,l.bn);
+        }
+        continue;
+      }
+      if(l.isolated||p.opacity<1||i>=this.passIso){
+        if(!l.rt||!l.iso||l.isoNone)continue;
+        const [x,y,w,h]=l.iso,rw=l.rt.width,rh=l.rt.height,V=this.compVerts,U=this.compU32,col=packAlpha(p.opacity);
+        plainQuad(V,U,[x,y,0,0,x+w,y,w/rw,0,x+w,y+h,w/rw,h/rh,x,y+h,0,h/rh],col,[0.5/rw,0.5/rh,(w-0.5)/rw,(h-0.5)/rh]);
+        this.compVbuf.update(4*VERT_BYTES);
+        this._bind(l.rt.source);
+        this.state.blendMode='normal';
+        this.shader.groups[100]=r.globalUniforms.bindGroup;
+        const draw={geometry:this.compGeom,shader:this.shader,state:this.state,size:6,start:0};
+        let area=w*h;
+        const holes=i>=this.passIso&&this.passHoles!==null&&this.passHoles.builtN>0?this.passHoles:null;
+        if((holes!==null||(l.isoN>0&&l.isoWay))&&p.one&&fx===1&&fy===1&&this.passScale===1&&!this.passRT){
+          /* THE PART OF AN ISOLATED LAYER THAT HOLDS SOMETHING: the same quad, once for each of its rectangles
+             (Layer.isoCells) under a scissor, so a pixel laid is the whole quad's own (another quad would carry the
+             picture coordinate another way in its last bit: one quad a rectangle read two pixels of 131 million a
+             level apart on the cloud's software GL). Only for a layer laid one to one in a pass onto the stage's
+             own canvas at its density: a rectangle is whole device pixels there, the layer's place (place.dx,
+             dy) and its own, counted from the canvas's last row as GL counts. No draw of this build asks for a
+             scissor but these, so it is off before and after. */
+          /* THE PATCHES LEFT OUT: a deck layer of the patch way is laid the same way on its rectangles (or its whole
+             box) less the patches the deck's canvas holds, which are the stage's own device pixels (_deckPieces). */
+          const gl=this.gl,dh=gl.drawingBufferHeight;
+          let R=l.isoRects,n=l.isoN,ox=p.dx,oy=p.dy;
+          if(holes!==null){n=this._deckPieces(l,p,holes);R=this.pieces;ox=0;oy=0;}
+          /* (the same quad again: nothing of the shader changed since its first draw, so the later ones skip its sync) */
+          const again=n>1?{geometry:this.compGeom,shader:this.shader,state:this.state,size:6,start:0,skipSync:true}:draw;
+          area=0;
+          gl.enable(gl.SCISSOR_TEST);
+          try{
+            for(let q=0;q<n;q++){
+              const x0=R[4*q],y0=R[4*q+1],x1=R[4*q+2],y1=R[4*q+3];
+              gl.scissor(ox+x0,dh-(oy+y1),x1-x0,y1-y0);
+              r.encoder.draw(q===0?draw:again);
+              area+=(x1-x0)*(y1-y0);
+            }
+          }finally{gl.disable(gl.SCISSOR_TEST);}
+          this.fc.draws+=n;
+        }else{
+          r.encoder.draw(draw);
+          this.fc.draws++;
+        }
+        this.fc.cover+=area*this._k2(p,this.passScale);
+        continue;
+      }
+      this._batches(r,l);
+    }
+    if(part===0&&this.passShow&&this.showL)this.showL.draw(r,this.dpr,this.passFx,this.passFy);
+    if(part===0&&this.passCel&&this.cel)this.cel.draw(r,this.nowMs>0?this.nowMs:performance.now(),this.dpr,this.passFx,this.passFy);
+    }
+  }
+  /* what a layer built by its cells covers where it is drawn: its straight pieces and the cells of its lay */
+  _pkCover(l){return (l.cover||0)-(l.coverIso||0)+(l.packN>0&&l.rt?l.coverLay||0:0);}
+  /* A VARIANT'S UNIFORMS ONCE A LAYER (the Android worst case, 13 Dec 2026). The engine's draw binds the whole shader
+     every time. On a page that may not eval (CSP) its bind walks the shader's groups and resources by name, a for-in
+     over each that makes the list of names anew, sends the layer's matrix again and looks each sampler up; between
+     two batches of one layer only the picture differs. The lab's worst case (24 acts, about 150 to 185 batches a
+     render; Chromium on the cloud's software GL, worst-profile.mjs) read 1.30 ms of the page's thread a render in
+     this loop and 105 KB of garbage a frame from the engine's bind, with the matrix sent 178 times a render; with
+     the rule 0.43 ms, 16 KB and 53 times, and the whole render 3.5 ms where it was 4.3 (a phone's thread is
+     several times slower). Now the first batch of each variant in a layer's draw takes the engine's whole bind, and
+     every later batch of that variant binds its own picture (unit 0, where the engine put the variant's first; the
+     mask's or the ramp's atlas on unit 1, which another variant's bind may have taken) and draws with the engine's
+     skipSync: the same program with the same uniforms, the same textures on the same units, the same draw call. The
+     engine is asked where it put them after each whole bind, and a stage that finds a sampler anywhere else keeps
+     the whole bind for every batch from then on (syncOnce false).
+     shader.resources.uTexture then names a variant's first picture of the layer drawn last, not its last: every draw
+     that binds whole sets its own first (_bind), and unbind finds a target there as before.
+     THE CELLS OF AN ISOLATED LAYER THAT NEED A TARGET: a layer built by its cells is drawn in parts, batches
+     [from, to) a call (its straight list, the list of its atlas, its lay); each call binds a variant whole at
+     its first batch, since the stage may have moved the matrix between two of them (the strip's patches). */
+  _batches(r,l,from,to){
+    if(!l.geom)return;
+    /* the device pixels its draws cover: in an isolation target, the layer's own pixels; on the stage or the smaller
+       target, through its place at the pass's density (a layer built by its cells is counted by who draws it:
+       _pkCover on the stage, its atlas's pieces in its atlas, as a layer isolated whole counts its lay and its
+       list) */
+    const i0=from===undefined?0:from,i1=to===undefined?l.bn:to;
+    if(i0===0&&l.pack!==true)this.fc.cover+=(l.cover||0)*(this.isoLayer===l?1:this._k2(l.place,this.passScale));
+    const draw=this.batchDraw,tex=r.texture,bound=tex?tex._boundTextures:null,sec=this.batchSec;
+    let synced=0;
+    draw.geometry=l.geom;draw.state=this.state;
+    for(let i=i0;i<i1;i++){
+      const b=l.batches[i];
+      if(b.count===0)continue;
+      const style=b.src.style;
+      const mode=b.smooth?'linear':'nearest';
+      if(style&&style.magFilter!==mode){style.scaleMode=mode;style.update();}
+      const v=b.variant||0,shader=this.shaders[v],bit=1<<v,whole=(synced&bit)===0;
+      if(whole){
+        shader.groups[100]=r.globalUniforms.bindGroup;
+        this._bind(b.src,shader);
+      }else{
+        if(b.src!==this.lastSrc){this.fc.binds++;this.lastSrc=b.src;}
+        tex.bind(b.src,0);
+        if(sec[v])tex.bind(sec[v],1);
+      }
+      this.state.blendMode=BLEND_MODES[b.comp];
+      draw.shader=shader;draw.size=b.count;draw.start=b.start;draw.skipSync=!whole;
+      r.encoder.draw(draw);
+      if(whole&&this.syncOnce){
+        const two=v===V_MASK?shader.resources.uMask:v===V_GRAD?shader.resources.uGrad:null;
+        if(bound&&bound[0]===b.src&&(!two||bound[1]===two)){sec[v]=two;synced|=bit;}
+        else this.syncOnce=false;
+      }
+      this.fc.draws++;
+    }
+    draw.geometry=null;draw.shader=null;
+  }
+  /* the texture a draw samples, a bind counted where it is not the one bound last this frame */
+  _bind(src,shader){if(src!==this.lastSrc){this.fc.binds++;this.lastSrc=src;}(shader||this.shader).resources.uTexture=src;}
+  /* device pixels per layer pixel squared, for a place drawn at a pass's density */
+  _k2(p,s){const k=this.dpr*(s||1);return Math.abs(p.sx*p.sy)*k*k;}
+  /* (shown: a layer had something on it at the last render. A backing store not measured, or parked in the lobby, is
+     never shown whatever the last render had: the stage then showed the parked pixel, stretched black over the card
+     dialog's replay from its second case on, card replay thread 12 Dec 2026; Foundation's form, one owner of the
+     canvas's visibility, so a context restored while parked does not show it either) */
+  _show(on){
+    this.shown=on===true;
+    /* (a board held back after a context loss is not shown until its first whole frame: THE BOARD WHILE THE GRAPHICS
+       ARE AWAY) */
+    const v=this.lost||this.away||this.fallen||!this.shown||!(this.devW>0&&this.devH>0)?'hidden':'';
+    if(this.canvas&&this.canvas.style.visibility!==v)this.canvas.style.visibility=v;
+    /* (THE UPPER DECK's canvas, by the same rule: shown while its layers had something on them at the last render) */
+    const D=this.deck;
+    if(D){const dv=this.lost||this.away||this.fallen||!D.shown||!(this.devW>0&&this.devH>0)?'hidden':'';if(D.el.style.visibility!==dv)D.el.style.visibility=dv;}
+  }
+  /* ---- context loss (D12) ---- */
+  /* A lost context is heard where the stage next touches it, not only from its event (Effects, 12 Dec 2026). The
+     browser marks the context lost at once (isContextLost) and sends webglcontextlost on a later task; a frame drawn
+     between the two, on a context given back moments before, had the engine compile its programs again on a dead
+     one, and that threw (the engine's uniform upload read a uniform the dead context never named): the First Show
+     at 3x fell to today's canvases saying fault, not lost (context-loss D, Integration's batch 28, strokes on). The
+     event, when it comes, finds the stage lost and only keeps the context restorable (preventDefault). */
+  _gone(){
+    if(this.lost)return true;
+    let dead=false;try{dead=!!this.gl&&this.gl.isContextLost()===true;}catch(_){dead=false;}
+    if(dead)this._lost(null);
+    return dead;
+  }
+  /* THE BOARD WHILE THE GRAPHICS ARE AWAY (the owner's card, 15:36 UTC 14 Dec 2026, "Plain board with the cards", on a
+     colleague's "the board can remain blank for up to three seconds following WebGL context loss ... A fallback may
+     subsequently require downloading the old WebP performer sheets during the match. Recovery should preserve as much
+     visual continuity as possible"). A context is lost when the system ends the browser's graphics process: iOS does it
+     to WebKit's mid-match (today's canvases lose their pictures in about one Apple match in eight, PictureLoss, 11 to 14
+     Dec 2026), a GPU's driver resets, a page held in the background. The stage's canvases are hidden at once (a frozen
+     last frame is no option: after a real loss, CDP's crashGpuProcess, the canvas shows white), and the board's owner
+     is told (onLost): the match shows the park board without its pictures, its stage panels, scores and the cards on
+     their tiles (rivals.js, Match.parkAway), and goes on. When the context is back the board is held back (away: no
+     frame runs and nothing is shown) while the pictures it held come back (Textures.restoring, their turns one after
+     another, the programs compiled again meanwhile, _rewarm), at most waitBackMs; its first whole frame shows it again
+     and tells the owner (onBack), who puts the park board back with it. Cloud lab, 14 Dec 2026, a dense board of 16
+     performers, restore to every performer drawn, before this: Chromium 2x 0.28 s, 3x 0.61 s; WebKit 2x 1.9 s, 3x 5.1
+     to 6.0 s, the board shown empty and filling one figure a quarter second meanwhile. A real loss in Chromium came back
+     in about 1.1 s. A context still lost after waitLostMs of the page in view (the browser never gave it back) sends
+     the board to today's canvases, as before (_giveUp). */
+  _lost(event){
+    if(event)try{event.preventDefault();}catch(_){}
+    if(this.lost)return;
+    this.lost=true;this.away=true;this.stats.lost++;
+    clearTimeout(this.awayTimer);this.awayTimer=0;this.rewarmGen++;
+    if(this.wholeRaf>0)cancelAnimationFrame(this.wholeRaf);this.wholeRaf=0;
+    /* (a celebration playing is dropped: nothing of it resumes once the context is back) */
+    this.cel?.lost();this.showL?.lost();
+    if(this.raf){cancelAnimationFrame(this.raf);this.raf=0;}
+    if(this.canvas)this.canvas.style.visibility='hidden';
+    if(this.deck)this.deck.el.style.visibility='hidden';
+    clearTimeout(this.lostTimer);this.lostTimer=0;
+    if(this.active)this._armGiveUp();
+    for(const fn of this.onLost)try{fn();}catch(error){this._fault(error);}
+  }
+  /* The wait for a lost context runs only while a surface is active (Integration, 11 Dec): lost in the lobby, the page
+     keeps waiting with nothing to give up; a match that starts while it is still lost draws on today's canvases, saying
+     lost (surfaceNow), and the next match after it comes back has the GPU Surface again. It counts the page's time in
+     view only (_visible): a page out of view gets its context back when it is in view again, and a wait that ran out
+     in the background gave the board up the moment the player came back (THE BOARD WHILE THE GRAPHICS ARE AWAY). */
+  _armGiveUp(){
+    clearTimeout(this.lostTimer);this.lostTimer=0;
+    if(document.visibilityState==='hidden')return;
+    this.lostTimer=setTimeout(()=>{this.lostTimer=0;this._giveUp();},this.waitLostMs);
+  }
+  /* whether a board held back after a context loss is still to wait: pictures it held still on their way back, within
+     waitBackMs of the context coming back */
+  _held(){
+    if(this.lost)return true;
+    if(performance.now()-this.awaySince>=this.waitBackMs)return false;
+    let n=0;try{n=this.textures?this.textures.restoring():0;}catch(_){n=0;}
+    if(n>0){if(this.wholeRaf>0)cancelAnimationFrame(this.wholeRaf);this.wholeRaf=0;return true;}
+    /* (every picture up: one animation frame more, in which the board's views draw them, before the frame that shows
+       it; shown on the frame the last one went up, the lab's Chromium 2x showed 4 of 16 tiles empty for a frame) */
+    if(this.wholeRaf===0){this.wholeRaf=requestAnimationFrame(()=>{this.wholeRaf=-1;this.dirty=true;this.invalidate();});return true;}
+    return this.wholeRaf>0;
+  }
+  /* the board whole again: shown with the frame just drawn, and its owner told */
+  _back(){
+    if(!this.away||this.lost)return;
+    this.away=false;clearTimeout(this.awayTimer);this.awayTimer=0;this.rewarmGen++;
+    if(this.wholeRaf>0)cancelAnimationFrame(this.wholeRaf);this.wholeRaf=0;
+    const S=this.stats;S.backs++;
+    if(this.awaySince>0){S.backMs=Math.round(performance.now()-this.awaySince);if(S.backMs>=this.waitBackMs)S.backCapped++;}
+    this._show(this.shown);
+    for(const fn of this.onBack)try{fn();}catch(error){this._fault(error);}
+  }
+  /* the programs compiled again while the board is held back, one a task (as at the stage's start), so its first frame
+     back does not compile them all (cloud lab, WebKit 3x: the first frame after a restore took 374 ms) */
+  _rewarm(){
+    const gen=++this.rewarmGen;
+    let v=0;
+    const next=()=>{
+      if(gen!==this.rewarmGen||!this.away||this.lost||this.fallen||!this.renderer)return;
+      while(v<FRAGMENTS.length&&v===V_EDGESUM&&!this.edgeSumOk)v++;
+      if(v>=FRAGMENTS.length)return;
+      try{if(this.warm(v))this.stats.rewarmed++;}catch(error){this._fault(error);return;}
+      v++;setTimeout(next,0);
+    };
+    setTimeout(next,0);
+  }
+  _restored(){
+    if(!this.lost)return;
+    clearTimeout(this.lostTimer);this.lostTimer=0;
+    this.lost=false;this.stats.restored++;
+    if(this.fallen||this._gone())return;
+    /* (THE BOARD WHILE THE GRAPHICS ARE AWAY: held back until its pictures are up again, waitBackMs at most; with no
+       board up, nothing is held back, and the next board opens as any does) */
+    this.awaySince=performance.now();
+    clearTimeout(this.awayTimer);this.awayTimer=0;
+    if(!this.active)this._back();
+    else{this.awayTimer=setTimeout(()=>{this.awayTimer=0;this.dirty=true;this.invalidate();},this.waitBackMs);this._rewarm();}
+    if(this.masks){this.masks.d0=0;this.masks.d1=this.masks.h;this.grads.d0=0;this.grads.d1=this.grads.n;}
+    for(const s of this.surfaces)for(const l of s.layers){l.changed=true;l.rtDirty=true;
+      try{l.el.dispatchEvent(new Event('contextrestored'));}catch(_){}}
+    /* (THE UPPER DECK'S PATCH WAY: its patches are made again from the layers drawn again) */
+    if(this.deck&&this.deck.patch){const q=this.deck.patch;q.stale=true;q.pend=false;q.pbo=null;q.pboBytes=0;}
+    /* the celebrations' programs compiled again off screen, never at their next moment */
+    if(this.cel)try{this.cel.warm();this.textures?.account('celebrations',this.cel.bufferBytes);}catch(error){this._fault(error);}
+    /* (and THE SHOW LIGHTS') */
+    if(this.showL)try{this.showL.warm();this.textures?.account('show',this.showL.bufferBytes);}catch(error){this._fault(error);}
+    this._show(this.shown);
+    this.dirty=true;this.invalidate();
+    for(const fn of this.onRestored)try{fn();}catch(error){this._fault(error);}
+  }
+  /* A context that did not come back in time: the match goes on on the Canvas Surface (its owner rebuilds it there),
+     and the report says so. */
+  _giveUp(){
+    if(!this.lost||this.fallen)return;
+    this.fallBack('lost');
+  }
+  /* The page's GPU Surface given up for good: a context that stayed lost (lost), or a board that threw at create or in
+     its frames on it, or a render that threw (fault). Hidden at once; each board on it is told (its owner puts it up
+     again on today's canvases) and every later match draws on today's canvases with this why. Answers whether it
+     fell now. */
+  fallBack(why){
+    if(this.fallen)return false;
+    this.fallen=true;this.stats.fallback=true;this.rend='canvas';this.why=why==='lost'?'lost':'fault';
+    if(this.raf){cancelAnimationFrame(this.raf);this.raf=0;}
+    this._show(this.shown);
+    for(const fn of this.onFallback)try{fn(this.why);}catch(error){this._fault(error);}
+    return true;
+  }
+  _fault(error){
+    this.stats.faults++;
+    try{app?.fault?.(error,'MatchRenderer');}catch(_){}
+  }
+  /* ---- THE CELEBRATIONS ---- */
+  /* made once a page (programs compiled and drawn once off screen, their buffers): at the stage's start where the switch
+     has them on, else as the first board with them seats */
+  _celBuild(){
+    if(this.cel||this.celOff||!this.renderer||this.fallen||this._gone())return this.cel;
+    const cel=new Celebrations(this);
+    this.cel=cel;
+    cel.warm();
+    /* (A PROGRAM THE DEVICE REFUSED, _linked: a knockout whose pass to the screen draws nothing would leave the board
+       undrawn for its window. A page whose device refuses one of its way's has no celebrations: every ask answers
+       false, as on today's canvases, and the fault says which.) */
+    for(const program of Object.values(cel.programs)){
+      if(this._linked(program))continue;
+      this._fault(programRefused(cel.names.get(program)||'hr-cel'));
+      this.cel=null;this.celOff=true;
+      try{cel.destroy();}catch(_){}
+      return null;
+    }
+    this.textures?.account('celebrations',cel.bufferBytes);
+    return cel;
+  }
+  /* surface's moment (GpuSurface.celebrate): at in the board's CSS px, the host's place added (as every layer's is) */
+  celebrate(surface,kind,at){
+    if(surface!==this.active||!surface.celebrations||this.fallen||!this.renderer||this._gone())return false;
+    const x=Number(at?.x),y=Number(at?.y);
+    if(!Number.isFinite(x)||!Number.isFinite(y))return false;
+    if(kind!=='win'&&kind!=='ko')return false;
+    const cel=this.cel||this._celBuild();
+    if(!cel)return false;
+    /* it starts at the stage's next drawing, on the frame's own time (the time every later frame ages it by), so its
+       start and its age never come from two clocks (the lab's frame control runs them on different bases) */
+    cel.play(kind,surface.hostX+x,surface.hostY+y);
+    this.invalidate();
+    return true;
+  }
+  /* surface's knockout decided (GpuSurface.celebrateSoon): its target made at the next drawing */
+  celebrateSoon(surface,kind){
+    if(surface!==this.active||!surface.celebrations||this.fallen||!this.renderer||kind!=='ko'||this._gone())return false;
+    const cel=this.cel||this._celBuild();
+    if(!cel)return false;
+    cel.soon();
+    this.invalidate();
+    return true;
+  }
+  /* what the celebrations did on this page (the suites and the lab): null where none were made */
+  celebrations(){return this.cel?this.cel.report():null;}
+  /* ---- THE SHOW LIGHTS ---- */
+  /* made once a page, the first time a board with any of them on tells them (programs compiled and drawn once off
+     screen, their buffers); a device that refuses one of their programs has none, and the fault says which */
+  _showBuild(){
+    if(this.showL||this.showOff||!this.renderer||this.fallen||this._gone())return this.showL;
+    const L=new ShowLights(this);
+    this.showL=L;
+    L.warm();
+    for(const program of Object.values(L.programs)){
+      if(this._linked(program))continue;
+      this._fault(programRefused(L.names.get(program)||'hr-show'));
+      this.showL=null;this.showOff=true;
+      try{L.destroy();}catch(_){}
+      return null;
+    }
+    this.textures?.account('show',L.bufferBytes);
+    return L;
+  }
+  /* surface's board told its Reduce Motion, its stages' boxes, their newest cards and the stages won
+     (GpuSurface.showLights): each by stage (stage i at [i]; an old tell's stages, a list, taken in its order) */
+  showTell(surface,o){
+    if(!surface.showOn||this.fallen||!this.renderer||this._gone())return false;
+    const L=this.showL||this._showBuild();
+    if(!L)return false;
+    const n=SHOW_STAGES_MAX,stages=new Array(n).fill(null),targets=new Array(n).fill(null),closed=new Array(n).fill(false);
+    const list=(v,i)=>Array.isArray(v)?v[i]:undefined;
+    for(let i=0;i<n;i++){
+      const b=list(o.stages,i);
+      const x=Number(b?.x),y=Number(b?.y),w=Number(b?.w),h=Number(b?.h),r=Number(b?.r);
+      if(Number.isFinite(x)&&Number.isFinite(y)&&w>0&&h>0&&Number.isFinite(w)&&Number.isFinite(h))stages[i]={x,y,w,h,r:Number.isFinite(r)&&r>0?r:0};
+      const c=list(o.targets,i);
+      const cx=Number(c?.x),cy=Number(c?.y),cs=Number(c?.s);
+      if(stages[i]&&Number.isFinite(cx)&&Number.isFinite(cy))targets[i]={x:surface.hostX+cx,y:surface.hostY+cy,s:Number.isFinite(cs)&&cs>0?cs:0,uid:String(c.uid??'')||('c'+i)};
+      closed[i]=list(o.closed,i)===true;
+    }
+    /* the lamps, left to right, each on a stage, the stages taken by their boxes' x (-1: a lamp with no stage) */
+    const order=[];for(let i=0;i<n;i++)if(stages[i])order.push(i);
+    order.sort((a,b)=>stages[a].x-stages[b].x);
+    const lamps=SHOW_BEAM_LIST.map((_,j)=>order.length===SHOW_BEAM_LIST.length?order[j]:order.length===1&&j===1?order[0]:order.length===2&&j!==1?order[j>>1]:-1);
+    surface.showTold={rm:o.rm===true,stages,targets,closed,lamps,at:showNow(performance.now())};
+    L.stats.tells++;
+    /* (drawn at the next frame even on a board at rest: a beam swinging to a new card asks for its own frames from there) */
+    this.dirty=true;this.invalidate();
+    return true;
+  }
+  /* surface's stage i's glint (GpuSurface.showGlint): only on the board drawn, never under Reduce Motion */
+  showGlint(surface,i){
+    if(surface!==this.active||!surface.showOn?.sheen||!surface.showTold||surface.showTold.rm||!this.showL||this.fallen)return false;
+    if(!(Number.isInteger(i)&&i>=0&&i<SHOW_STAGES_MAX)||!surface.showTold.stages[i]||surface.showTold.closed[i])return false;
+    this.showL.glint(i);
+    this.invalidate();
+    return true;
+  }
+  /* surface's moment (GpuSurface.celebrate): at in the board's CSS px, the host's place added */
+  showMoment(surface,kind,at){
+    if(surface!==this.active||!surface.showOn?.mood||!surface.showTold||surface.showTold.rm||!this.showL||this.fallen)return false;
+    const x=Number(at?.x),y=Number(at?.y);
+    if(!Number.isFinite(x)||!Number.isFinite(y)||(kind!=='win'&&kind!=='ko'))return false;
+    this.showL.moment(kind,surface.hostX+x,surface.hostY+y);
+    this.invalidate();
+    return true;
+  }
+  /* what the show lights did on this page (the suites and the lab): null where none were made */
+  showReport(){return this.showL?this.showL.report():null;}
+  /* Programs compiled and every blend state used once, off screen, before a match needs them (plan: warm-up during
+     match search). One small render into a texture of its own. warm(v): that program alone (the stepped start
+     takes one an idle step); warm(): every one. */
+  warm(only){
+    if(!this.renderer||this._gone())return false;
+    const P=this.P;
+    /* every program variant (or the one asked for) with every blend state */
+    const batches=[];
+    if(this.edgeSumOk&&!this.esWarm&&(only===undefined||only===V_EDGESUM))this.esWarm=new P.BufferImageSource({resource:new Float32Array(4*EDGE_W),width:EDGE_W,height:1,
+      format:'rgba32float',alphaMode:'no-premultiply-alpha',scaleMode:'nearest',addressMode:'clamp-to-edge',autoGenerateMipmaps:false});
+    for(let v=0;v<FRAGMENTS.length;v++)for(let i=0;i<BLEND_MODES.length;i++){
+      if(v===V_EDGESUM&&!this.edgeSumOk||only!==undefined&&v!==only)continue;
+      batches.push({src:v===V_SOLID||v===V_GRAD?this.masks.src:v===V_EDGESUM?this.esWarm:this.white,comp:i,smooth:v===V_EDGESUM?0:1,variant:v,start:0,count:6});
+    }
+    if(!batches.length)return false;
+    const rt=P.RenderTexture.create({width:4,height:4,resolution:1});
+    const l={iso:[0,0,4,4],geom:this.compGeom,bn:batches.length,batches};
+    const V=this.compVerts,U=this.compU32,pts=[0,0,0,0,4,0,1,0,4,4,1,1,0,4,0,1];
+    plainQuad(V,U,pts,0,[0.5,0.5,0.5,0.5]);
+    this.compVbuf.update(4*VERT_BYTES);
+    this.isoLayer=l;
+    try{this.renderer.render({container:this.isoRoot,target:rt,clear:true,clearColor:[0,0,0,0]});}finally{this.isoLayer=null;this.unbind(rt.source);rt.destroy(true);}
+    return true;
+  }
+  /* What the match's frame report carries (Measurement thread, plan 6.3 item 4). */
+  /* Where one match's counts start (rivals.js marks the stage as a board goes up): report(mark) gives that match's
+     means and intervals, and its own context losses, restores, skipped calls, faults and hatched draws, and whether
+     the stage fell back during it; report() the page's. (Tests, 12 Dec 2026: the counts were the page's, so a clean
+     match after one that lost its context reported that loss again.) */
+  mark(){const s=this.stats;return {renders:s.renders,draws:s.draws,binds:s.binds,targets:s.targets,overdraw:s.overdraw,gaps:s.gaps.slice(),gapMax:s.gapMax,
+    lost:s.lost,restored:s.restored,skipped:s.skipped,faults:s.faults,hatched:s.hatched,exotic:s.exotic,fallback:s.fallback};}
+  report(mark){
+    const s=this.stats,m=mark&&mark.gaps?mark:null;
+    const since=k=>Math.max(0,(s[k]||0)-(m&&typeof m[k]==='number'?m[k]:0));
+    /* texture memory: the store's peak, which counts the vector side's smaller copies and both its atlases as well
+       (they tell it what they hold, Textures.account) */
+    const T=this.textures;
+    const n=s.renders-(m?m.renders:0),mean=(v,w)=>n>0?Math.round((v-(m?w:0))/n*100)/100:0;
+    /* the lab's frame intervals (p99Ms, longestMs): the game's own frame clock is the frame report's */
+    let total=0;const g=new Uint32Array(GAP_BINS);
+    for(let i=0;i<GAP_BINS;i++){g[i]=s.gaps[i]-(m?m.gaps[i]:0);total+=g[i];}
+    let p99=0,top=0;
+    if(total>0){let need=Math.ceil(total*0.99),acc=0;for(let i=0;i<GAP_BINS;i++){acc+=g[i];if(acc>=need){p99=i;break;}}
+      for(let i=GAP_BINS-1;i>=0;i--)if(g[i]>0){top=i;break;}
+      if(top===GAP_BINS-1)top=Math.round(s.gapMax);}
+    return {rend:this.rend,why:this.why,family:this.family,scale:this.scale,step:this.step,
+      texMb:T?Math.round(T.peak/1048576*10)/10:0,
+      /* the picture set this device draws (D19: 'astc' where the GPU reads ASTC 5x5, else today's WebP as RGBA); every
+         picture is WebP until the picture store reads its own */
+      texSet:this.textures?.set==='astc'?'astc':'webp',
+      lost:since('lost'),restored:since('restored'),skipped:since('skipped'),fallback:s.fallback&&!(m&&m.fallback===true),renders:s.renders,frames:s.frames,faults:since('faults'),
+      overdraw:mean(s.overdraw,m&&m.overdraw),draws:mean(s.draws,m&&m.draws),binds:mean(s.binds,m&&m.binds),targets:mean(s.targets,m&&m.targets),
+      p99Ms:p99,longestMs:top,
+      hatched:since('hatched'),exotic:since('exotic'),
+      warnings:this.P?.warnings?.().length||0};
+  }
+  skipped(){return {...this.skippedBy};}
+  /* What the vector side did (the lab and the fixtures read it): shapes rasterised and their pixels, cells found
+     again, times the coverage atlas was emptied and times it was freed, its size, gradient rows in use. */
+  vectors(){
+    const M=this.masks,G=this.grads;
+    return M?{rasters:M.rasters,pixels:M.pixels,hits:M.hits,resets:M.resets,frees:M.frees,atlasW:M.w,atlasH:M.h,cells:M.nc,figures:M.nf,parts:M.np,gradRows:G.n,
+      hatched:this.stats.hatched,exotic:this.stats.exotic,levels:this.stats.levels,small:this.stats.small,smallFull:this.stats.smallFull,
+      edgeSum:this.stats.edgeSum,bands:this.stats.bands,bandQuads:this.stats.bandQuads,noClip:this.stats.noClip,draws:this.stats.draws,
+      esSent:this.stats.esSent,esHeld:this.stats.esHeld,esBytes:this.stats.esBytes}:null;
+  }
+  /* One layer's own pixels as the scene draws them, alone on nothing (the parity harness and the fixtures): w * h * 4
+     bytes, premultiplied, top row first. */
+  layerPixels(layer){
+    if(!this.renderer||this._gone())return null;
+    this._render(true);
+    /* a layer off the page, whose atlas room was freed, is built here (the frame's render builds it only on the page) */
+    const M=this.masks,G=this.grads;
+    if(M&&(layer.changed||!layer.built||layer.short||(layer.usesMask&&layer.maskEpoch!==M.epoch)||(layer.usesGrad&&layer.gradEpoch!==G.epoch)))this._buildNow(layer);
+    const P=this.P,gl=this.gl,w=layer.w,h=layer.h;
+    if(!(w>0&&h>0))return new Uint8Array(0);
+    const rt=P.RenderTexture.create({width:w,height:h,resolution:1,antialias:false});
+    const out=new Uint8Array(w*h*4),keep=layer.iso;
+    this._packFresh(layer);
+    layer.iso=[0,0,w,h];this.isoLayer=layer;
+    try{
+      this.renderer.render({container:this.isoRoot,target:rt,clear:true,clearColor:[0,0,0,0]});
+      this.renderer.renderTarget.bind({target:rt,clear:false});
+      gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,out);
+    }finally{this.isoLayer=null;layer.iso=keep;layer.rtDirty=true;this.unbind(rt.source);rt.destroy(true);}
+    return out;
+  }
+  /* One layer built outside a render (readLayer): as _render builds the frame's layers, until the atlases hold its
+     shapes and gradients (as there: freed, emptied, made larger; the other layers that read an emptied one build
+     again at the next render, which their epochs ask for), and the rows it wrote are uploaded before it is drawn. */
+  _buildNow(l){
+    const M=this.masks,G=this.grads;
+    for(let pass=0;;pass++){
+      l.build(this.frame);
+      if(!(M.overflow||G.overflow))break;
+      if(pass>=4){this.stats.skipped++;this.skippedBy['atlas(full)']=(this.skippedBy['atlas(full)']||0)+1;M.overflow=G.overflow=false;break;}
+      const src=M.src;
+      M.settle(pass);G.settle();
+      if(M.src!==src){
+        this.unbind(src);
+        this.shaders[V_MASK].resources.uMask=M.src;
+        try{src.destroy();}catch(_){}
+      }
+    }
+    M.flush();G.flush();
+  }
+  /* Layer l's pixels x, y, w by h (its own pixels, as its canvas holds them) drawn alone, as the stage draws it (its
+     draws, composites and coverage; not its place, opacity or density on screen), into a target of their own, and read
+     back unpremultiplied as getImageData answers. Null where nothing can be drawn. For the suites (Painter.getImageData
+     on a test page): it waits for the GPU. */
+  readLayer(l,x,y,w,h){
+    if(!this.renderer||this.fallen||!l||!(w>0&&h>0)||this._gone())return null;
+    const gl=this.gl,max=gl?gl.getParameter(gl.MAX_TEXTURE_SIZE)|0:0;
+    if(!(w<=max&&h<=max))return null;
+    const P=this.P,iso=l.iso,keep=[iso[0],iso[1],iso[2],iso[3]];
+    let rt=null,out=null;
+    try{
+      /* a layer drawn on since the last render is built now, and what it rasterised is in the atlases before it is
+         drawn (_buildNow); the screen still takes the change at its next render */
+      const M=this.masks,G=this.grads;
+      if(l.changed||!l.built||l.short||(l.usesMask&&l.maskEpoch!==M.epoch)||(l.usesGrad&&l.gradEpoch!==G.epoch)){this._buildNow(l);this.dirty=true;this.invalidate();}
+      rt=P.RenderTexture.create({width:w,height:h,resolution:1,antialias:false});
+      this._packFresh(l);
+      iso[0]=x;iso[1]=y;iso[2]=w;iso[3]=h;
+      this.isoLayer=l;
+      this.renderer.render({container:this.isoRoot,target:rt,clear:true,clearColor:[0,0,0,0]});
+      const got=this.renderer.texture.getPixels(rt),src=got.pixels,data=new Uint8ClampedArray(w*h*4);
+      for(let i=0;i<data.length;i+=4){
+        const a=src[i+3];
+        if(a===0)continue;
+        if(a===255){data[i]=src[i];data[i+1]=src[i+1];data[i+2]=src[i+2];data[i+3]=255;continue;}
+        const k=255/a;data[i]=Math.round(src[i]*k);data[i+1]=Math.round(src[i+1]*k);data[i+2]=Math.round(src[i+2]*k);data[i+3]=a;
+      }
+      out=new ImageData(data,w,h);
+      this.stats.reads++;
+    }catch(error){this._fault(error);out=null;}
+    finally{
+      this.isoLayer=null;iso[0]=keep[0];iso[1]=keep[1];iso[2]=keep[2];iso[3]=keep[3];
+      if(rt){this.unbind(rt.source);try{rt.destroy(true);}catch(_){}}
+    }
+    return out;
+  }
+}
+let PAGE_STAGE=null;
+const StageApi=Object.freeze({
+  /* the page's one Stage (D8) */
+  page(){return PAGE_STAGE||(PAGE_STAGE=new Stage());},
+  pace,
+  FRAME_MS,
+});
+
+/* MatchRenderer.prefetch(list[, {astc}]): the next board's picture files read ahead, between matches (readAhead has
+   the contract). On a stage that draws, its store reads them, on its own probe. With none (not started, still
+   starting, or a page that draws today's canvases) the caller's fact decides which version; without the fact there
+   is nothing it may read: stopped is 'off'. */
+/* WOULD IT FIT, AND A HOLD, asked of the page's stage with no board up (the park module's lobby, Scenery's g2): the
+   stage's store's fits and hold (Textures.fits has the contract). false and null where no stage draws. */
+function fits(url,options){
+  const st=PAGE_STAGE;
+  if(!st||!st.settled||!st.renderer||st.fallen||!st.textures)return false;
+  try{return st.textures.fits(url,options)===true;}catch(error){try{app?.fault?.(error,'MatchRenderer');}catch(_){}return false;}
+}
+function hold(url,options){
+  const st=PAGE_STAGE;
+  if(!st||!st.settled||!st.renderer||st.fallen||!st.textures)return null;
+  try{return st.textures.hold(url,options)||null;}catch(error){try{app?.fault?.(error,'MatchRenderer');}catch(_){}return null;}
+}
+function prefetch(list,options){
+  const alongside=!!(options&&typeof options==='object'&&options.alongside===true);
+  if(!alongside)aheadStop('again');
+  const st=PAGE_STAGE;
+  if(st&&st.settled&&st.renderer&&!st.fallen&&st.textures)return st.textures.prefetch(list,{alongside});
+  const fact=options&&typeof options==='object'?options.astc:undefined;
+  if(fact!==true&&fact!==false)return aheadNone(list,'off');
+  const job=readAhead(list,{astc:fact===true&&!(st&&st.fallen),here:()=>false,
+    fault:error=>{try{app?.fault?.(error,'MatchRenderer');}catch(_){}},
+    begin:j=>{AHEAD=j;AHEADS.add(j);},end:j=>{AHEADS.delete(j);if(AHEAD===j){AHEAD=null;for(const o of AHEADS)AHEAD=o;}}});
+  return {stop(){job.stop('stopped');},done:job.done};
+}
+/* (a board is going up, whatever it draws on: nothing is read ahead beside it) */
+function boardUp(stage){aheadStop('match');stage?.textures?.prefetchStop('match');}
+
+/* ---- the switch, as the match asks it ----
+   surfaceFor(options): the Surface a match draws its board with, and why. Options: server (the boot payload's
+   match_renderer), override (the lab's; labOverride() when omitted), root (the match's root element: the stage
+   covers it), host (the element the module's canvases are positioned in), strict (fixtures). The Canvas Surface
+   whenever the answer is canvas. */
+async function surfaceFor(options={}){
+  const stage=StageApi.page();
+  boardUp(stage);
+  const answer=await stage.start({server:options.server,override:options.override});
+  /* (a stage that gave its Surface up says so in its own two words, as surfaceNow, whatever its start had answered) */
+  if(stage.fallen)return {surface:CanvasSurface,rend:stage.rend,why:stage.why,stage,scale:1,step:''};
+  if(answer.rend==='canvas'||!stage.renderer)return {surface:CanvasSurface,rend:answer.rend,why:answer.why,stage,scale:1,step:''};
+  if(stage.lost)return {surface:CanvasSurface,rend:'canvas',why:'lost',stage,scale:1,step:''};
+  const surface=stage.surface({root:options.root,host:options.host,strict:options.strict===true,scale:options.scale,step:options.step,celebrate:options.celebrate});
+  return {surface,rend:answer.rend,why:answer.why,stage,scale:surface.scale,step:surface.step};
+}
+/* The same answer without waiting, for a match that is starting (rivals.js, matchSurfaceFor): null while the page's
+   stage has not answered yet (its start, Stage.start, is what waits for the engine and the device). A match never
+   waits for the renderer. */
+function surfaceNow(options={}){
+  const stage=StageApi.page();
+  boardUp(stage);
+  if(!stage.settled)return null;
+  if(stage.rend==='canvas'||!stage.renderer||stage.fallen)return {surface:CanvasSurface,rend:stage.rend,why:stage.why,stage,scale:1,step:''};
+  /* a context lost in the lobby and not back yet: this match on today's canvases, saying so (D12) */
+  if(stage.lost)return {surface:CanvasSurface,rend:'canvas',why:'lost',stage,scale:1,step:''};
+  /* D17's scale and step from the switch the game holds now (server), so a change between two matches reaches the next */
+  const fit=options.server===undefined?{}:stage.fit(options.server);
+  if(fit.canvas)return {surface:CanvasSurface,rend:'canvas',why:'family',stage,scale:1,step:fit.step};
+  const surface=stage.surface({root:options.root,host:options.host,strict:options.strict===true,scale:fit.scale,step:fit.step,celebrate:fit.celebrate});
+  return {surface,rend:stage.rend,why:stage.why,stage,scale:surface.scale,step:surface.step};
+}
+
+const TEST=Object.freeze({parseColour,backdropOf,packPremultiplied,makeClip,intersectClips,versionedCanvas,OFFSCREEN_VERSION,pace,GL_ATTRS,sheetCuts,bandRows,pictureThread,pagesOf,readPage,readManifest,pageBytes,PAGE_LAYOUT,PIC_MAX_SIDE,PIC_BUDGET_BYTES,PIC_BUDGET_APPLE,APPLE_WEBKIT,PIC_GRACE_MS,UPLOAD_BAND_TEXELS,
+  PathData,strokeOutline,SK,covBegin,covPolys,covEnd,cornerRadii,arcSweep,CAPS,JOINS,makeGradient,GRADS,PATH2D,VARIANT_NAMES,BLEND_MODES,
+  cacheOnly,cacheOnlyForget:()=>{CACHE_ONLY=null;},STAND_MAX_BYTES,STAND_WAIT_MS,CACHE_ONLY_KEY,
+  linkRate,linkSpan,linkForget:()=>{LINK.spans.length=0;},pagesBytes,
+  levelOf,levelSide,heldInMemory,IN_MEMORY,sourceBleeds,BY_PARTS,PART_MARGINS,PART_IDLE_RENDERS,ISO_LADDER,ISO_SHRINK_AFTER,ISO_IDLE_RENDERS,PK_CELL,PK_ROW,PK_FULL_IN,PK_FULL_OUT,ISO_PACK,isoPackNow,layMeshNow,gridRead,gridAt,gridPut,GRID_KEY,GRID_FINE,GRID_N,GRID_LEAD,GRID_W,GRID_H,roundRectStart:()=>RRECT_ASKED?(RRECT_FROM_LEFT?'left':'top'):'',
+  deckPath,deckWanted,switchOn,DECK_CHROMIUM_MIN,DECK_WEBKIT_MIN,DECK_WEBKIT_WAY,DECK_PATCH_READ,deckRead,DECK_STRIP_PX,DECK_STRIP_SHARE,DECK_STRIP_SLACK,DECK_PATCH_ROWS,DeckPatch,deckContext,deckReach,deckStraight,
+  edgeSumForce:f=>{if(f!==undefined)EDGESUM_FORCE=f==='off'||f==='small'?f:'';return EDGESUM_FORCE;},edgeSumCan,EDGESUM_MAX,
+  noClipForce:f=>{if(f!==undefined)NOCLIP_FORCE=f==='off'?'off':'';return NOCLIP_FORCE;},
+  fragmentPrecision:f=>{if(f!==undefined)FRAGMENT_PRECISION=f==='mediump'?'mediump':'';return FRAGMENT_PRECISION;},storeKindWebp});
+/* THE UPPER DECK's path this page's stage has, or would have once it starts: 'bitmap', 'copy', or '' where it shows
+   none (the deck not wanted here, or the engine has no way: iOS 16 and older, the other WebKits, Firefox). The park
+   module asks it before its first board, through rivals.js (parkStoreStage, the pages read ahead), so a page with no
+   deck never walks the store's pages for a board that will draw today's (THE PAGE'S DECK BEFORE ITS FIRST BOARD). */
+function deckPathPage(){return deckWanted()?deckPathNow():'';}
+/* THE STORE'S KIND FOR A LOOK'S COMPARISON (Integration, 13 Dec 2026, for part b's flip): with the over step on, the
+   store draws the performers from their ASTC pages wherever the GPU reads them, the cloud's included, and a parity
+   or camera run then reads the compression the owner approved (09:27 UTC 12 Dec), judged apart, as a difference in
+   the figures themselves. A suite or a lab on a loopback host may keep the store on its WebP kind,
+   __PARK_STORE_KIND__ 'webp': the store's probe then answers no ASTC (Textures._probe) and a read-ahead reads the
+   WebP (prefetch), so such a run compares compositing alone. Off loopback it is never read, as __GPU_BY_PARTS__. */
+function storeKindWebp(host){
+  try{return globalThis.__PARK_STORE_KIND__==='webp'&&loopbackHost(host);}catch(_){return false;}
+}
+return Object.freeze({MatchRenderer,Stage:StageApi,CanvasSurface,surfaceFor,surfaceNow,loadEngine,ENGINE_PATH,ENGINE_VERSION,deckPathNow:deckPathPage,_test:TEST});
+};
+globalThis.__HYPE_RIVALS_ROUTE_GPU__ = "RIVALS_ROUTE_GPU_V4";
+})();
+/* RIVALS_ROUTE_GPU_V4 */
