@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#140d30">
+<title>Hype Rivals</title>
+<style>
+html,body{margin:0;height:100%;background:#140d30;color:#fff;font:17px/1.45 system-ui,sans-serif}
+main{display:flex;min-height:100%;align-items:center;justify-content:center;text-align:center;padding:24px;box-sizing:border-box}
+</style>
+</head>
+<body>
+<main><p id="m">Loading the game&hellip;</p></main>
+<script>
+"use strict";
+/* The game's test copy (fake server in the page, no account): its files are answered by sw.js from this folder, so the
+   worker is registered and active before the game's page opens. */
+(async () => {
+    const m = document.getElementById("m");
+    const go = () => location.replace("play.html?server_locale=en&economy=1&chest_queue=empty&match_renderer=gpu");
+    if (!("serviceWorker" in navigator)) { m.textContent = "This browser cannot open the test game. Please open the link in Samsung Internet or Chrome."; return; }
+    try {
+        await navigator.serviceWorker.register("sw.js?20261214-1106", { scope: "./" });
+        await navigator.serviceWorker.ready;
+        go();
+    } catch (e) { m.textContent = "The test game could not start (" + e.message + "). Please reload the page."; }
+})();
+</script>
+</body>
+</html>
