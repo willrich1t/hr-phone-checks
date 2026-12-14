@@ -9,6 +9,7 @@
         gradient and path, Bl a blur, F and K the game's own fill and gradient paints, c a plain CSS colour).
    Nothing here changes the game. */
 (function () {
+    const SWATCHES = false;
     "use strict";
     const ENV = ["--rr-kcur", "--rr-kem", "--rr-krem", "--rr-kvw", "--rr-kvh"];
     const SIDES = ["t", "r", "b", "l"];
@@ -112,6 +113,9 @@
             row.appendChild(d);
         } else row.appendChild(label("no Gems button in this dialog"));
         strip.appendChild(row);
+        /* (d4: the swatch rows of d2 and d3 answered their question, 14 Dec 15:00 UTC: a repeated paint is dimmed, one
+           placed once is exact; the game now places every paint once, so this strip shows only the game's own Gems) */
+        if (SWATCHES) {
         /* one gold swatch per kind of paint input (dark-diag-w.js): which kind does this phone dim? */
         const kinds = document.createElement("div");
         kinds.setAttribute("style", "display:flex;gap:4px;align-items:center;margin-top:3px;flex-wrap:wrap");
@@ -153,6 +157,7 @@
         framed("T5", "background-image:paint(rr-k-f);--rr-kf:#F7C454;--rr-kcur:#fff");
         framed("T6", "background-image:paint(rr-k-f);--rr-kf:#F7C454;--rr-kcur:#fff;background-origin:border-box");
         strip.appendChild(borders);
+        }
         document.body.appendChild(strip);
     }
     const look = () => {
@@ -162,7 +167,7 @@
         shown = dialog;
         setTimeout(() => { if (document.querySelector(".card-dialog") === dialog) show(dialog); }, 2500);
     };
-    try {
+    if (SWATCHES) try {
         const reg = (name, syntax, initialValue) => { try { CSS.registerProperty({ name, syntax, inherits: false, initialValue }); } catch (_) { } };
         reg("--dgc", "<color>", "black"); reg("--dgl", "<length>", "0px"); reg("--dgn", "<number>", "0"); reg("--dgs", "*", "x");
         CSS.paintWorklet.addModule(new URL("dark-diag-w.js?v=1", document.currentScript ? document.currentScript.src : location.href).href).catch(() => undefined);

@@ -22,7 +22,7 @@ main{display:flex;min-height:100%;align-items:center;justify-content:center;text
     const go = () => location.replace("play.html?server_locale=en&economy=1&chest_queue=empty&match_renderer=gpu");
     if (!("serviceWorker" in navigator)) { m.textContent = "This browser cannot open the test game. Please open the link in Samsung Internet or Chrome."; return; }
     try {
-        await navigator.serviceWorker.register("sw.js?20261214-1252", { scope: "./" });
+        await navigator.serviceWorker.register("sw.js?20261214-1532", { scope: "./" });
         await navigator.serviceWorker.ready;
         go();
     } catch (e) { m.textContent = "The test game could not start (" + e.message + "). Please reload the page."; }
