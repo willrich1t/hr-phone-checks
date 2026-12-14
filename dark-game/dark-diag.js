@@ -134,6 +134,25 @@
         swatch("K", "background-image:paint(rr-k-g0);--rr-kg0:linear-gradient(#F7C454,#F7C454)");
         swatch("c", "background:#F7C454");
         strip.appendChild(kinds);
+        /* the same gold paint in a box with a border: repeated under the border (as the game's panels are), drawn once
+           over the whole box, drawn once inside it, clipped to the inside */
+        const borders = document.createElement("div");
+        borders.setAttribute("style", "display:flex;gap:4px;align-items:center;margin-top:3px;flex-wrap:wrap");
+        const framed = (name, style) => {
+            const w = document.createElement("span");
+            w.setAttribute("style", "display:inline-flex;align-items:center;gap:2px");
+            const b = document.createElement("b"); b.textContent = name; b.setAttribute("style", "font:700 11px system-ui;color:#fff");
+            const box = document.createElement("i");
+            box.setAttribute("style", "display:block;box-sizing:border-box;width:44px;height:26px;border:4px solid transparent;background-image:paint(dg-u);--dgu:1;" + style);
+            w.appendChild(b); w.appendChild(box); borders.appendChild(w);
+        };
+        framed("T1", "");
+        framed("T2", "background-origin:border-box");
+        framed("T3", "background-repeat:no-repeat");
+        framed("T4", "background-clip:padding-box");
+        framed("T5", "background-image:paint(rr-k-f);--rr-kf:#F7C454;--rr-kcur:#fff");
+        framed("T6", "background-image:paint(rr-k-f);--rr-kf:#F7C454;--rr-kcur:#fff;background-origin:border-box");
+        strip.appendChild(borders);
         document.body.appendChild(strip);
     }
     const look = () => {
