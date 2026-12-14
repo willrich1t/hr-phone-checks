@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Dark mode test 6</title>
+<style>
+html,body{margin:0;background:#140d30;color:#fff;font:11px/1.2 system-ui,sans-serif}
+#mark{display:block;width:100%;height:6px}
+h1{font-size:13px;margin:4px 8px 2px;font-weight:600}
+.row{position:relative;height:88px;margin:0 8px}
+.row b{position:absolute;left:0;top:0;font-weight:600;font-size:10px;color:#ddd}
+.cell{position:absolute;top:13px;background:#ff00ff}
+.S{left:0;width:40px;height:16px}.M{left:48px;width:110px;height:40px}.L{left:166px;width:228px;height:72px}
+.lay{will-change:opacity}
+.kt{--a:1;background-image:paint(kt)}.km{--a:1;background-image:paint(km)}
+.half{position:absolute;top:0;bottom:0;width:50%}.half.r{right:0}.half.l{left:0}
+.cssg{background:#F5C84C}.cssp{background:#2A1F63}
+.flg{background:#000;filter:url(#fg)}.flp{background:#000;filter:url(#fp)}
+</style>
+</head>
+<body>
+<canvas id="mark"></canvas>
+<h1>Test 6: big panels (phone in dark theme, take one screenshot)</h1>
+<svg width="0" height="0" style="position:absolute">
+ <filter id="fg" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feFlood flood-color="#F5C84C"/><feComposite operator="in" in2="SourceAlpha"/></filter>
+ <filter id="fp" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feFlood flood-color="#2A1F63"/><feComposite operator="in" in2="SourceAlpha"/></filter>
+</svg>
+<div class="row" id="r1"><b>1 canvas (reference)</b></div>
+<div class="row" id="r2"><b>2 paint, compositor thread</b></div>
+<div class="row" id="r3"><b>3 paint, main thread</b></div>
+<div class="row lay" id="r4"><b>4 paint, compositor thread, in a layer</b></div>
+<div class="row lay" id="r5"><b>5 paint, main thread, in a layer</b></div>
+<div class="row" id="r6"><b>6 black + flood filter</b></div>
+<div class="row" id="r7"><b>7 plain CSS colour (control)</b></div>
+<script>
+"use strict";
+const dpr = devicePixelRatio || 1;
+const mk = document.getElementById("mark");
+mk.width = Math.round(mk.clientWidth * dpr); mk.height = Math.round(6 * dpr);
+{ const x = mk.getContext("2d"); x.fillStyle = "#00FF00"; x.fillRect(0, 0, mk.width, mk.height); }
+const SIZES = ["S", "M", "L"];
+const add = (row, size, cls, inner) => { const d = document.createElement("div"); d.className = "cell " + size + (cls ? " " + cls : ""); if (inner) d.innerHTML = inner; document.getElementById(row).appendChild(d); return d; };
+for (const s of SIZES) {
+  const c = document.createElement("canvas"); c.className = "cell " + s; document.getElementById("r1").appendChild(c);
+  requestAnimationFrame(() => { c.width = Math.round(c.clientWidth * dpr); c.height = Math.round(c.clientHeight * dpr); const x = c.getContext("2d");
+    x.fillStyle = "#F5C84C"; x.fillRect(0, 0, c.width / 2, c.height); x.fillStyle = "#2A1F63"; x.fillRect(c.width / 2, 0, c.width - c.width / 2, c.height); });
+  add("r2", s, "kt"); add("r3", s, "km"); add("r4", s, "kt"); add("r5", s, "km");
+  add("r6", s, "", '<i class="half l flg"></i><i class="half r flp"></i>');
+  add("r7", s, "", '<i class="half l cssg"></i><i class="half r cssp"></i>');
+}
+CSS.paintWorklet.addModule("w.js?1");
+</script>
+</body>
+</html>
