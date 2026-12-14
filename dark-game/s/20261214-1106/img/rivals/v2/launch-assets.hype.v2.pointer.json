@@ -1,0 +1,9 @@
+{
+  "$schema": "richdog://hype-rivals/launch-assets-pointer.hype.v2.schema.json",
+  "schemaVersion": "rivals.launch-assets-pointer.hype.v2",
+  "revision": "sha256-86e515bfb06945c1600e1630710feba4632ff79da841a4cdf8c68942f8bd5d6a",
+  "cacheName": "hype-rivals-launch-v2-86e515bfb06945c1600e1630",
+  "manifestUrl": "/img/rivals/v2/launch-assets.hype.v2.json?v=86e515bfb06945c1600e1630710feba4632ff79da841a4cdf8c68942f8bd5d6a",
+  "manifestSha256": "0180cd8dc9681236cdb8d6d017575fdad97b672bf86a14dbedb0aa753630181f",
+  "manifestByteSize": 222657
+}
