@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#131a44">
+<title>Hype Rivals: dark mode test 4</title>
+<!-- Test 3 (../) showed which ways Samsung Internet's dark mode leaves alone: canvas, paint() worklets, SVG colour
+     filters, text strokes. This card tries the ways the game would draw its text, rims, glows, pictures and icons
+     through them, each beside a canvas reference in the same row (column 1). -->
+<style>
+  html,body{margin:0;background:#0d0b2a;color:#d8d8ea;font:10px/1.15 system-ui,-apple-system,Roboto,sans-serif}
+  body{padding:4px 6px 40px}
+  h1{font-size:11px;margin:0 0 3px;font-weight:700}
+  #who{font:700 11px/1.2 system-ui,sans-serif;padding:3px 6px;margin:0 0 3px}
+  #who.yes{background:#0a7a33;color:#fff} #who.no{background:#a01818;color:#fff}
+  #read{font:9.5px/1.25 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;margin:0 0 4px;color:#e8e8f4}
+  .r{display:grid;grid-template-columns:104px repeat(6,1fr);column-gap:3px;align-items:center;height:20px;margin-bottom:2px}
+  .l{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#d0d0e4}
+  .l b{display:inline-block;width:20px;color:#fff}
+  .c{position:relative;height:20px;overflow:hidden}
+  .c>*{position:absolute;inset:0;width:100%;height:100%;display:block;box-sizing:border-box;border:0;margin:0;padding:0}
+  .tx{display:flex!important;align-items:center;justify-content:center;font:900 15px/1 system-ui,sans-serif;white-space:nowrap}
+  .sep{margin:4px 0 2px;color:#9a9ab8;font-size:9px}
+  .ring{background:transparent;border:5px solid transparent!important}
+</style>
+</head>
+<body>
+<h1>Hype Rivals: dark mode test 4 (text, rims, glows, pictures, icons)</h1>
+<div id="who" class="no">checking browser...</div>
+<div id="read">reading...</div>
+<div id="rows"></div>
+<svg width="0" height="0" style="position:absolute;left:-9px;top:-9px" aria-hidden="true"><defs id="fdefs"></defs></svg>
+<script>
+'use strict';
+(function(){
+const rows=document.getElementById('rows'),defs=document.getElementById('fdefs');
+const SVGNS='http://www.w3.org/2000/svg';
+const out=[];function say(s){out.push(s);document.getElementById('read').textContent=out.join('\n');}
+function row(id,label){const r=document.createElement('div');r.className='r';const l=document.createElement('div');l.className='l';l.innerHTML='<b>'+id+'</b>'+label;r.appendChild(l);rows.appendChild(r);return r;}
+function cell(r){const c=document.createElement('div');c.className='c';r.appendChild(c);return c;}
+function sep(t){const d=document.createElement('div');d.className='sep';d.textContent=t;rows.appendChild(d);}
+function hex01(h){return [1,3,5].map(i=>parseInt(h.substr(i,2),16)/255);}
+function filt(id,inner){const f=document.createElementNS(SVGNS,'filter');f.setAttribute('id',id);f.setAttribute('x','-10%');f.setAttribute('y','-10%');f.setAttribute('width','120%');f.setAttribute('height','120%');
+  f.setAttribute('color-interpolation-filters','sRGB');f.innerHTML=inner;defs.appendChild(f);}
+function ground(c,col){const g=document.createElement('canvas');g.width=60;g.height=20;const x=g.getContext('2d');x.fillStyle=col;x.fillRect(0,0,60,20);c.appendChild(g);return x;}
+const FONT='900 15px system-ui,sans-serif';
+/* ---------- text: 1 canvas, 2 plain, 3 bg-clip:text + paint() ink, 4 paint() ground + paint() ink on one element,
+   5 a child span inside an inked parent, 6 black text + colour matrix filter (test 3: exact) ---------- */
+sep('Text: 1 canvas (ref), 2 plain, 3 clip:text + paint() ink, 4 paint() ground + paint() ink, 5 child of inked parent, 6 black + matrix');
+function textRow(id,label,ink,gnd){
+  const k=id.replace(/\W/g,'');const [r0,g0,b0]=hex01(ink.length===7?ink:'#EAF0FF');
+  filt('ink-'+k,'<feColorMatrix type="matrix" values="0 0 0 0 '+r0+' 0 0 0 0 '+g0+' 0 0 0 0 '+b0+' 0 0 0 1 0"/>');
+  const r=row(id,label);
+  for(let i=0;i<6;i++){const c=cell(r);
+    if(i===3){const t=document.createElement('div');t.className='tx';t.textContent='Ag8';
+      t.style.cssText='--rr-c:'+gnd+';--rr-k:'+ink+';background-image:paint(rr-k),paint(rr-c);-webkit-background-clip:text,border-box;background-clip:text,border-box;-webkit-text-fill-color:transparent;color:transparent';c.appendChild(t);continue;}
+    const x=ground(c,gnd);
+    if(i===0){x.fillStyle=ink;x.font=FONT;x.textAlign='center';x.textBaseline='middle';x.fillText('Ag8',30,11);continue;}
+    const t=document.createElement('div');t.className='tx';
+    if(i===1){t.textContent='Ag8';t.style.color=ink;}
+    if(i===2){const s=document.createElement('span');s.textContent='Ag8';s.style.cssText='--rr-k:'+ink+';background-image:paint(rr-k);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent';t.appendChild(s);}
+    if(i===4){t.style.cssText+=';--rr-k:'+ink+';background-image:paint(rr-k);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent';const s=document.createElement('span');s.textContent='Ag8';t.appendChild(s);}
+    if(i===5){const s=document.createElement('span');s.textContent='Ag8';s.style.cssText='color:#000;filter:url(#ink-'+k+')';t.appendChild(s);}
+    c.appendChild(t);}
+}
+textRow('T1','dark on gold','#1A1446','#F5C84C');
+textRow('T2','gold on navy','#F5C84C','#140D30');
+textRow('T3','ink EAF0FF','#EAF0FF','#140D30');
+textRow('T4','green 57E389','#57E389','#140D30');
+textRow('T5','dim ink .7','rgba(234,240,255,.7)','#140D30');
+textRow('T6','gold FFE08A','#FFE08A','#2A2470');
+/* emoji: 1 canvas, 2 plain, 3 inside a transparent-fill clip:text paint() ink, 4 plain under brightness(1/.7), 5 under brightness(1/.5), 6 plain on paint() ground */
+sep('Emoji: 1 canvas (ref), 2 plain, 3 inside clip:text ink, 4 plain + brightness 1/.7, 5 plain + brightness 2, 6 on paint() ground');
+(function(){const r=row('EM','emoji');const E='⭐🔥';
+  for(let i=0;i<6;i++){const c=cell(r);
+    if(i===5){const t=document.createElement('div');t.className='tx';t.textContent=E;t.style.cssText='--rr-c:#140D30;background-image:paint(rr-c)';c.appendChild(t);continue;}
+    const x=ground(c,'#140D30');
+    if(i===0){x.font='15px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(E,30,11);continue;}
+    const t=document.createElement('div');t.className='tx';t.textContent=E;
+    if(i===2)t.style.cssText+=';--rr-k:#F5C84C;background-image:paint(rr-k);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent';
+    if(i===3)t.style.filter='brightness(1.428571)';
+    if(i===4)t.style.filter='brightness(2)';
+    c.appendChild(t);}})();
+/* ---------- rims and glows, five colours (col 6: a canvas reference ring in gold) ---------- */
+const COLS=[['W','#FFFFFF'],['Y','#F5C84C'],['C','#7FD0FF'],['P','#B463E0'],['N','#2A2470']];
+sep('Rims and glows: white, gold, cyan, purple, navy, (6: canvas gold ring ref)');
+function refRing(c){const cv=document.createElement('canvas');cv.width=60;cv.height=20;const x=cv.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,60,20);c.appendChild(cv);
+  requestAnimationFrame(()=>{const w=c.clientWidth,h=c.clientHeight;cv.width=w*3;cv.height=h*3;const y=cv.getContext('2d');y.scale(3,3);y.fillStyle='#F5C84C';y.fillRect(0,0,w,h);y.fillStyle='#000';y.fillRect(5,5,w-10,h-10);});}
+let r=row('R1','border (ctrl)');COLS.forEach(([k,h])=>{const c=cell(r);const d=document.createElement('div');d.style.cssText='background:#000;border:5px solid '+h;c.appendChild(d);});refRing(cell(r));
+r=row('R2','border-image paint()');COLS.forEach(([k,h])=>{const c=cell(r);const d=document.createElement('div');d.style.cssText='background:#000;border:5px solid transparent;--rr-c:'+h+';border-image:paint(rr-c) 5';c.appendChild(d);});refRing(cell(r));
+r=row('R3','outline');COLS.forEach(([k,h])=>{const c=cell(r);const d=document.createElement('div');d.style.cssText='background:#000;outline:5px solid '+h+';outline-offset:-5px';c.appendChild(d);});refRing(cell(r));
+r=row('R4','box-shadow spread');COLS.forEach(([k,h])=>{const c=cell(r);const d=document.createElement('div');d.style.cssText='inset:5px;width:auto;height:auto;background:#000;box-shadow:0 0 0 5px '+h;c.appendChild(d);});refRing(cell(r));
+r=row('R5','paint() ring layer');COLS.forEach(([k,h])=>{const c=cell(r);const d=document.createElement('div');d.style.cssText='--rr-c:'+h+';--rr-i:#000;background-image:paint(rr-ring)';c.appendChild(d);});refRing(cell(r));
+r=row('R6','text-shadow');COLS.forEach(([k,h])=>{const c=cell(r);const d=document.createElement('div');d.className='tx';d.textContent='███';d.style.cssText+=';color:transparent;-webkit-text-fill-color:transparent;text-shadow:0 0 0 '+h+';font-size:30px;letter-spacing:-9px;overflow:hidden';c.appendChild(d);});cell(r);
+/* ---------- pictures ---------- */
+sep('Pictures: 1 canvas (ref), 2 <img>+brightness 1/.7, 3 css bg+brightness 2, 4 css bg+dodge paint() grey, 5 <img> plain, 6 css bg plain');
+function pictureRow(id,label,src,pix){
+  const r=row(id,label);const im0=new Image();im0.src=src;const cells=[];
+  for(let i=0;i<6;i++){const c=cell(r);cells.push(c);const p=pix?'image-rendering:pixelated;':'';
+    if(i===1||i===4){const im=document.createElement('img');im.alt='';im.src=src;im.style.cssText=p+'object-fit:cover'+(i===1?';filter:brightness(1.428571)':'');c.appendChild(im);}
+    if(i===2||i===5){const d=document.createElement('div');d.style.cssText=p+'background:url('+src+') 50% 50%/cover'+(i===2?';filter:brightness(2)':'');c.appendChild(d);}
+    if(i===3){const d=document.createElement('div');d.style.cssText=p+'--rr-c:rgb(128,128,128);background-image:paint(rr-c),url('+src+');background-size:100% 100%,cover;background-position:0 0,50% 50%;background-blend-mode:color-dodge,normal';c.appendChild(d);}
+  }
+  im0.onload=()=>{const c=cells[0];const cv=document.createElement('canvas');const w=c.clientWidth,h=c.clientHeight;cv.width=w*3;cv.height=h*3;const x=cv.getContext('2d');
+    x.imageSmoothingEnabled=!pix;const s=Math.max(w*3/im0.width,h*3/im0.height);const dw=im0.width*s,dh=im0.height*s;x.drawImage(im0,(w*3-dw)/2,(h*3-dh)/2,dw,dh);c.appendChild(cv);};
+}
+const pc=document.createElement('canvas');pc.width=4;pc.height=2;const px=pc.getContext('2d');['#FFFFFF','#F5C84C','#7FD0FF','#B463E0'].forEach((h,j)=>{px.fillStyle=h;px.fillRect(j,0,1,1);});px.fillStyle='#2A2470';px.fillRect(0,1,2,1);px.fillStyle='#000';px.fillRect(2,1,2,1);
+pictureRow('P1','4 colours',pc.toDataURL('image/png'),true);
+const rc=document.createElement('canvas');rc.width=256;rc.height=4;const rx=rc.getContext('2d');for(let i=0;i<256;i++){rx.fillStyle='rgb('+i+','+i+','+i+')';rx.fillRect(i,0,1,2);rx.fillStyle='rgb('+i+','+Math.round(i*.8)+','+Math.round(i*.3)+')';rx.fillRect(i,2,1,2);}
+pictureRow('P2','ramp 0-255',rc.toDataURL('image/png'),false);
+pictureRow('P3','card art webp','../../assets/c01-rocket-rabbit.webp',false);
+pictureRow('P4','arena sky webp','../../assets/bumper_boulevard-sky.webp',false);
+/* ---------- icons ---------- */
+sep('Icons: 1 canvas (ref), 2 inline svg, 3 mask svg over paint(), 4 svg black + matrix, 5 <img> svg, 6 <img> svg + brightness 1/.7');
+(function(){const SV='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10"><rect width="30" height="10" fill="#F5C84C"/><rect x="10" y="2" width="10" height="6" fill="#B463E0"/></svg>';
+  const SVM='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10"><circle cx="15" cy="5" r="5" fill="#000"/></svg>';
+  const url='data:image/svg+xml,'+encodeURIComponent(SV),murl='data:image/svg+xml,'+encodeURIComponent(SVM);
+  (function(){const [r0,g0,b0]=hex01('#F5C84C');filt('ic-gold','<feColorMatrix type="matrix" values="0 0 0 0 '+r0+' 0 0 0 0 '+g0+' 0 0 0 0 '+b0+' 0 0 0 1 0"/>');})();
+  const r=row('IC','2-colour icon');
+  for(let i=0;i<6;i++){const c=cell(r);
+    if(i===0){const cv=document.createElement('canvas');cv.width=60;cv.height=20;const x=cv.getContext('2d');x.fillStyle='#F5C84C';x.fillRect(0,0,60,20);x.fillStyle='#B463E0';x.fillRect(20,4,20,12);c.appendChild(cv);}
+    if(i===1){c.insertAdjacentHTML('beforeend',SV.replace('<svg ','<svg preserveAspectRatio="none" '));}
+    if(i===2){const d=document.createElement('div');d.style.cssText='--rr-c:#F5C84C;background-image:paint(rr-c);-webkit-mask:url('+murl+') 50% 50%/contain no-repeat;mask:url('+murl+') 50% 50%/contain no-repeat';c.appendChild(d);}
+    if(i===3){c.insertAdjacentHTML('beforeend',SVM.replace('<svg ','<svg style="filter:url(#ic-gold)" '));}
+    if(i===4||i===5){const im=document.createElement('img');im.alt='';im.src=url;im.style.cssText='object-fit:fill'+(i===5?';filter:brightness(1.428571)':'');c.appendChild(im);}
+  }})();
+/* ---------- reads ---------- */
+const ua=navigator.userAgent;const sm=ua.match(/SamsungBrowser\/([\d.]+)/);const who=document.getElementById('who');
+if(sm){who.className='yes';who.textContent='Samsung Internet '+sm[1]+' (right browser)';}else{who.className='no';who.textContent='NOT Samsung Internet: open this link in Samsung Internet';}
+say('UA '+(sm?'Samsung '+sm[1]:'-')+' | '+innerWidth+'x'+innerHeight+' @'+devicePixelRatio);
+const t0=performance.now();
+function readSvg(fill,n){return new Promise(res=>{const im=new Image();im.onload=()=>{try{const cv=document.createElement('canvas');cv.width=4;cv.height=4;const x=cv.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,4,4);
+  const d=x.getImageData(1,1,1,1).data;res(d[0]+','+d[1]+','+d[2]);}catch(e){res(e.name);}};im.onerror=()=>res('err');
+  im.src='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><!--'+n+'--><rect width="4" height="4" fill="'+fill+'"/></svg>');});}
+Promise.all([readSvg('#F5C84C',1),readSvg('#FFFFFF',2),readSvg('#2A2470',3),readSvg('#1A1446',4),readSvg('#7FD0FF',5),readSvg('#B463E0',6)]).then(v=>{
+  say('svg read ms '+(performance.now()-t0).toFixed(1)+' (since script '+(t0).toFixed(0)+')');
+  say('svg gold '+v[0]+' white '+v[1]+' navy '+v[2]+' ink '+v[3]+' cyan '+v[4]+' purple '+v[5]);});
+const WK="const pick=(p,n)=>String(p.get(n)).trim();"+
+ "registerPaint('rr-c',class{static get inputProperties(){return['--rr-c']}paint(x,s,p){x.fillStyle=pick(p,'--rr-c');x.fillRect(0,0,s.width,s.height)}});"+
+ "registerPaint('rr-k',class{static get inputProperties(){return['--rr-k']}paint(x,s,p){x.fillStyle=pick(p,'--rr-k');x.fillRect(0,0,s.width,s.height)}});"+
+ "registerPaint('rr-ring',class{static get inputProperties(){return['--rr-c','--rr-i']}paint(x,s,p){x.fillStyle=pick(p,'--rr-c');x.fillRect(0,0,s.width,s.height);x.fillStyle=pick(p,'--rr-i');x.fillRect(5,5,s.width-10,s.height-10)}});";
+try{const u=URL.createObjectURL(new Blob([WK],{type:'text/javascript'}));CSS.paintWorklet.addModule(u).then(()=>say('worklet loaded')).catch(e=>say('worklet failed '+e.name));}catch(e){say('worklet '+e.name);}
+})();
+</script>
+</body>
+</html>
