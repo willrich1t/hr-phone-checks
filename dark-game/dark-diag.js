@@ -3,8 +3,10 @@
      1  the browser, the screen and the text zoom;
      2  every input PaintKeep's paints read, as the page hands it to the paint thread: a value of a type the paint
         thread cannot take sends that element's paint to the main thread, which the dark mode dims to half;
-     3  four gold swatches: A the dialog's own Gems button paint, copied with fresh paint values beside the strip;
-        B the same, fresh, inside the dialog; C a canvas (always exact); D the Gems button itself, read where it is.
+     3  gold swatches: A the dialog's own Gems button paint, copied with fresh paint values beside the strip;
+        B the same, fresh, inside the dialog; C a canvas (always exact); D the Gems button itself, read where it is;
+        a second row, one gold paint per kind of input (U unregistered, C colour, L length, N number, S any, G a
+        gradient and path, Bl a blur, F and K the game's own fill and gradient paints, c a plain CSS colour).
    Nothing here changes the game. */
 (function () {
     "use strict";
@@ -110,6 +112,28 @@
             row.appendChild(d);
         } else row.appendChild(label("no Gems button in this dialog"));
         strip.appendChild(row);
+        /* one gold swatch per kind of paint input (dark-diag-w.js): which kind does this phone dim? */
+        const kinds = document.createElement("div");
+        kinds.setAttribute("style", "display:flex;gap:4px;align-items:center;margin-top:3px;flex-wrap:wrap");
+        const swatch = (name, style) => {
+            const w = document.createElement("span");
+            w.setAttribute("style", "display:inline-flex;align-items:center;gap:2px");
+            const b = document.createElement("b"); b.textContent = name; b.setAttribute("style", "font:700 11px system-ui;color:#fff");
+            const box = document.createElement("i");
+            box.setAttribute("style", "display:block;width:30px;height:22px;" + style);
+            w.appendChild(b); w.appendChild(box); kinds.appendChild(w);
+        };
+        swatch("U", "background-image:paint(dg-u);--dgu:1");
+        swatch("C", "background-image:paint(dg-c);--dgc:#fff");
+        swatch("L", "background-image:paint(dg-l);--dgl:2px");
+        swatch("N", "background-image:paint(dg-n);--dgn:1");
+        swatch("S", "background-image:paint(dg-s);--dgs:a");
+        swatch("G", "background-image:paint(dg-g);--dgu:1");
+        swatch("Bl", "background-image:paint(dg-b);--dgu:1");
+        swatch("F", "background-image:paint(rr-k-f);--rr-kf:#F7C454;--rr-kcur:#fff");
+        swatch("K", "background-image:paint(rr-k-g0);--rr-kg0:linear-gradient(#F7C454,#F7C454)");
+        swatch("c", "background:#F7C454");
+        strip.appendChild(kinds);
         document.body.appendChild(strip);
     }
     const look = () => {
@@ -119,5 +143,10 @@
         shown = dialog;
         setTimeout(() => { if (document.querySelector(".card-dialog") === dialog) show(dialog); }, 2500);
     };
+    try {
+        const reg = (name, syntax, initialValue) => { try { CSS.registerProperty({ name, syntax, inherits: false, initialValue }); } catch (_) { } };
+        reg("--dgc", "<color>", "black"); reg("--dgl", "<length>", "0px"); reg("--dgn", "<number>", "0"); reg("--dgs", "*", "x");
+        CSS.paintWorklet.addModule(new URL("dark-diag-w.js?v=1", document.currentScript ? document.currentScript.src : location.href).href).catch(() => undefined);
+    } catch (_) { }
     setInterval(look, 500);
 })();
