@@ -1,0 +1,37 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Adaptive quality: each step beside the full look</title><style>
+body{margin:0;background:#0f1020;color:#eee;font:16px/1.45 -apple-system,system-ui,Segoe UI,Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:8px 0}h2{font-size:18px;margin:28px 0 8px}
+p{margin:8px 0;color:#ccc}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+@media (max-width:700px){.grid{grid-template-columns:repeat(2,1fr)}}
+figure{margin:0;background:#1a1b30;border-radius:10px;padding:6px}
+figure img{width:100%;display:block;border-radius:6px}
+figcaption{font-size:13px;color:#bbb;padding:4px 2px}
+figcaption b{color:#fff}
+table{border-collapse:collapse;width:100%;margin:8px 0;font-size:14px}
+td,th{border-bottom:1px solid #333;padding:6px;text-align:left}
+.note{background:#1a1b30;border-radius:10px;padding:10px 12px}
+</style></head><body><main>
+<h1>Adaptive quality for weak phones: what each step looks like</h1>
+<div class="note"><p><b>When it acts:</b> only on a phone whose match board can't hold 30 frames a second. It checks every
+2 seconds. After 4 seconds under 30 it takes the next step; a step that doesn't buy frames is undone at once. As soon as
+the phone has room again (power saving over, cooled down, a busy moment over) it steps back up, one step at a time, in a
+few seconds. Nothing is saved on the phone: every new page starts at the full look. On a phone that holds 30, nothing
+changes, ever.</p></div>
+<h2>What each step buys</h2>
+<table><tr><th>Level</th><th>What changes</th><th>Graphics work a frame (lab)</th><th>Saved</th></tr><tr><td><b>Full (today)</b></td><td>2.625x, every pixel the screen has</td><td>238 ms</td><td>-</td></tr><tr><td><b>Step 1: sharpness 3/4</b></td><td>drawn at 2x</td><td>207 ms</td><td>-13%</td></tr><tr><td><b>Step 2: sharpness 0.6</b></td><td>drawn at 1.5x</td><td>168 ms</td><td>-30%</td></tr><tr><td><b>Step 3: life held still</b></td><td>1.5x, mist, sparkles and lights paused</td><td>160 ms</td><td>-33%</td></tr></table>
+<p>Lab, a busy match at the Galaxy A50's screen (412 x 915 at 2.625x). Running on its own in the lab, a board at 7 frames a
+second went to 14 with step 1 and about 20 with step 2. Step 3 saves little, so it comes last and is usually undone.
+Text, numbers, cards, the clock and the buttons are the page's own and stay fully sharp at every step.</p>
+<h2>Magnified three times: where the difference shows</h2>
+<p>One performer, each screen pixel drawn as a 3 x 3 block, so the softening is easy to see. At the phone's real size it is
+much harder to see.</p>
+<div class="grid"><figure><a href="full-zoom.png"><img src="full-zoom.png" alt="Full (today)" style="image-rendering:pixelated"></a><figcaption><b>Full (today)</b><br>2.625x, every pixel the screen has</figcaption></figure><figure><a href="d1-zoom.png"><img src="d1-zoom.png" alt="Step 1: sharpness 3/4" style="image-rendering:pixelated"></a><figcaption><b>Step 1: sharpness 3/4</b><br>drawn at 2x</figcaption></figure><figure><a href="d1+d2-zoom.png"><img src="d1+d2-zoom.png" alt="Step 2: sharpness 0.6" style="image-rendering:pixelated"></a><figcaption><b>Step 2: sharpness 0.6</b><br>drawn at 1.5x</figcaption></figure><figure><a href="d1+d2+still-zoom.png"><img src="d1+d2+still-zoom.png" alt="Step 3: life held still" style="image-rendering:pixelated"></a><figcaption><b>Step 3: life held still</b><br>1.5x, mist, sparkles and lights paused</figcaption></figure></div>
+<h2>The whole screen, the same moment at each level</h2>
+<p>Tap a picture to open it at full size.</p>
+<div class="grid"><figure><a href="full.jpg"><img src="full.jpg" alt="Full (today)"></a><figcaption><b>Full (today)</b><br>2.625x, every pixel the screen has</figcaption></figure><figure><a href="d1.jpg"><img src="d1.jpg" alt="Step 1: sharpness 3/4"></a><figcaption><b>Step 1: sharpness 3/4</b><br>drawn at 2x</figcaption></figure><figure><a href="d1+d2.jpg"><img src="d1+d2.jpg" alt="Step 2: sharpness 0.6"></a><figcaption><b>Step 2: sharpness 0.6</b><br>drawn at 1.5x</figcaption></figure><figure><a href="d1+d2+still.jpg"><img src="d1+d2+still.jpg" alt="Step 3: life held still"></a><figcaption><b>Step 3: life held still</b><br>1.5x, mist, sparkles and lights paused</figcaption></figure></div>
+<h2>Performers up close</h2><div class="grid"><figure><a href="full-c0.png"><img src="full-c0.png" alt="Full (today)"></a><figcaption><b>Full (today)</b></figcaption></figure><figure><a href="d1-c0.png"><img src="d1-c0.png" alt="Step 1: sharpness 3/4"></a><figcaption><b>Step 1: sharpness 3/4</b></figcaption></figure><figure><a href="d1+d2-c0.png"><img src="d1+d2-c0.png" alt="Step 2: sharpness 0.6"></a><figcaption><b>Step 2: sharpness 0.6</b></figcaption></figure><figure><a href="d1+d2+still-c0.png"><img src="d1+d2+still-c0.png" alt="Step 3: life held still"></a><figcaption><b>Step 3: life held still</b></figcaption></figure></div><h2>A stage's performers, the floor and the level badges</h2><div class="grid"><figure><a href="full-c1.png"><img src="full-c1.png" alt="Full (today)"></a><figcaption><b>Full (today)</b></figcaption></figure><figure><a href="d1-c1.png"><img src="d1-c1.png" alt="Step 1: sharpness 3/4"></a><figcaption><b>Step 1: sharpness 3/4</b></figcaption></figure><figure><a href="d1+d2-c1.png"><img src="d1+d2-c1.png" alt="Step 2: sharpness 0.6"></a><figcaption><b>Step 2: sharpness 0.6</b></figcaption></figure><figure><a href="d1+d2+still-c1.png"><img src="d1+d2+still-c1.png" alt="Step 3: life held still"></a><figcaption><b>Step 3: life held still</b></figcaption></figure></div><h2>The crown and the curtain</h2><div class="grid"><figure><a href="full-c2.png"><img src="full-c2.png" alt="Full (today)"></a><figcaption><b>Full (today)</b></figcaption></figure><figure><a href="d1-c2.png"><img src="d1-c2.png" alt="Step 1: sharpness 3/4"></a><figcaption><b>Step 1: sharpness 3/4</b></figcaption></figure><figure><a href="d1+d2-c2.png"><img src="d1+d2-c2.png" alt="Step 2: sharpness 0.6"></a><figcaption><b>Step 2: sharpness 0.6</b></figcaption></figure><figure><a href="d1+d2+still-c2.png"><img src="d1+d2+still-c2.png" alt="Step 3: life held still"></a><figcaption><b>Step 3: life held still</b></figcaption></figure></div><h2>The match clock and your name (the page's own, never changed)</h2><div class="grid"><figure><a href="full-c3.png"><img src="full-c3.png" alt="Full (today)"></a><figcaption><b>Full (today)</b></figcaption></figure><figure><a href="d1-c3.png"><img src="d1-c3.png" alt="Step 1: sharpness 3/4"></a><figcaption><b>Step 1: sharpness 3/4</b></figcaption></figure><figure><a href="d1+d2-c3.png"><img src="d1+d2-c3.png" alt="Step 2: sharpness 0.6"></a><figcaption><b>Step 2: sharpness 0.6</b></figcaption></figure><figure><a href="d1+d2+still-c3.png"><img src="d1+d2+still-c3.png" alt="Step 3: life held still"></a><figcaption><b>Step 3: life held still</b></figcaption></figure></div>
+<p style="margin-top:28px;color:#888">Shots from the cloud lab's software GPU at the A50's screen size; a phone draws the same pictures.</p>
+</main></body></html>
