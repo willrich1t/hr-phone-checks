@@ -1,0 +1,871 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Phone check: the light storm, falling</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; background: #101016; color: #f2f2f6; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 560px; margin: 0 auto; padding: calc(16px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom)); }
+  h1 { font-size: 22px; margin: 4px 0 10px; }
+  h2 { font-size: 17px; margin: 18px 0 6px; }
+  p { margin: 8px 0; color: #d4d4de; }
+  .muted { color: #9a9aab; font-size: 14px; }
+  button { display: block; width: 100%; min-height: 52px; margin: 10px 0; border: 0; border-radius: 14px; background: #ff8a3d; color: #111; font: 600 17px system-ui, -apple-system, sans-serif; }
+  button.second { background: #2a2a36; color: #f2f2f6; }
+  button:disabled { opacity: .5; }
+  .card { background: #1a1a24; border-radius: 14px; padding: 12px 14px; margin: 12px 0; }
+  .big { font-size: 40px; font-weight: 700; text-align: center; margin: 8px 0; }
+  textarea { width: 100%; box-sizing: border-box; min-height: 110px; border-radius: 10px; border: 1px solid #3a3a4a; background: #0b0b10; color: #f2f2f6; font: 12px/1.3 ui-monospace, Menlo, monospace; padding: 8px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 4px 3px; border-bottom: 1px solid #2a2a36; vertical-align: top; }
+  th { color: #9a9aab; font-weight: 500; }
+  .ok { color: #7bd88f; } .bad { color: #ff7a7a; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main id="app">
+  <h1>Phone check: the light storm, falling</h1>
+  <p class="muted">Loading...</p>
+</main>
+<script src="cache-only.js?20261215-1712"></script>
+<script src="probes.js?20261215-1712"></script>
+<script>
+/* The phone round's page (match renderer wave, stage 5): one round of every on-device question, on the real client.
+   It checks this phone and browser (probes.js: the GPU, the compressed formats, Safari's copy filter; cache-only.js: does
+   the browser keep to its cache), then plays the plan's test matches one after another (play.html with lab.js, one
+   page load each: A-B-C-C-B-A on today's board (A), the new board (B) and the new board drawing from the picture store
+   (C); the knockout and the win confetti with and without, Y-X-X-Y; the worst case on each; the page with the board not drawn; Reduce Motion; a forced graphics reset; the touch
+   check where the browser can time it; the blind sharpness check), and shows a short results link to send back, with
+   the full results as a file. The 30-minute run is a button of its own. Nothing is sent anywhere by this page: the
+   results stay in this browser until the tester sends the link. Export 20261215-1712. */
+(function () {
+  "use strict";
+  const EXPORT = "20261215-1712";
+  const HEADROOM_URL = "";
+  /* the 30-minute run's board: the new board drawing from the picture store (the path that holds the most in graphics
+     memory, so the one that can run out of it) */
+  const LONG_STORE = 1;
+  /* the plan the start page's button plays: "full" on round/; "ko" on the knockout variants' folder (cel/, 13 Dec);
+     "fix" on the final check's folder (fix/, 13 Dec: the iPhone deck fix, the Redmi's fallback, the A50's knockout).
+     export.mjs --start, --key and --title set these three for a folder of its own */
+  const START_MODE = "storm";
+  const KEY = "hrRoundStorm2";
+  const TITLE = "Phone check: the light storm, falling";
+  /* the final check's second build, a folder inside this one with its own service worker (make-variant.mjs): the same
+     head with the four steps the all-on flip turned on turned off again (SCENE_TIDES, SCENE_FX_UNDER, SCENE_FX_OVER,
+     STAGE_DECK), for the round's B and C arms; the page's own build is the shipping one */
+  const VARIANT = "c/";
+  /* and the shipping build with the deck's WebKit way set to today's whole copy (DECK_WEBKIT_WAY 'copy'): the GC arm */
+  const VARIANT_GC = "gc/";
+  /* and the final review's provoked pair: B with the podium pictures held (PB), and with the Redmi fix's guards out (PB0) */
+  const VARIANT_PB = "pb/", VARIANT_PB0 = "pb0/";
+  /* the next round's folders (14 Dec 2026, mode "tune", from master after PR 808 and PR 819): E PR 808's head as built
+     (export.mjs --plan tunee on its own worktree, laid in by make-variant --from), and the shipping build with one
+     constant changed: ISO_PACK true (every engine takes the cells rule: the Android arm), ISO_PACK false (none: the
+     iPhone's arm without the cells rule and its one-mesh lay) and DECK_PATCH_READ 'late' (the deck's late read) */
+  const VARIANT_E = "e/", VARIANT_ISO_ON = "i/", VARIANT_ISO_OFF = "n/", VARIANT_LATE = "d/";
+  /* and the show lights as the owner picked them (14 Dec 06:53 UTC), the lights thread's head exported (--plan tunel):
+     beams on each stage's newest card, dust, the glint at 80% hype, the moment light; glass gone. Its constants are
+     off, so the S steps turn the four on by their lab globals there */
+  const VARIANT_LIGHTS = "l/";
+  /* and the new Trick looks (14 Dec, the owner's card 10:50 UTC "On once phones confirm"): PR 824's head exported
+     (--plan tunet), TRICK_LOOKS off as built; its T1 steps turn the looks on by their lab global (__PARK_TRICK_LOOKS__),
+     its T0 steps play today's Tricks on the same build */
+  const VARIANT_TRICK = "t/";
+  /* and the Android gap thread's two arms (14 Dec, riding the same round): M its head as built (master plus one shader
+     cut in the gpu module, on as built), I the cells rule head 51e24af41 as built (ISO_PACK true on every engine) */
+  const VARIANT_M = "m/", VARIANT_CELLS = "i/";
+  /* and the Android worst case thread's arm B (PR 828's head 0792030fe as built: a picture's spent download bytes given
+     back at once, not left for a whole collection), on the busy match and the worst case */
+  const VARIANT_BYTES = "b/";
+  /* the cheaper Trick looks' round (14 Dec 2026, folder looks/) carries the Android gap thread's two arms on the busy
+     match: C PR 831's inside-pixel cut plus the copy program for the kept pictures (6a7de051c, local to that thread),
+     X the same merged with the cells rule 964a0b2f2 (e9d88add0, a phone arm only), each as built */
+  const VARIANT_CUT2 = "k/", VARIANT_COMBINED = "x/";
+  /* and its third cut on top of C, K (4204e05cb, a phone arm only): the board's still bottom (ground and the two
+     scenery strips) kept as one picture and laid by one copy, on by itself where the deck goes the bitmap way
+     (Android), so the iPhone plays no K */
+  const VARIANT_CUT3 = "q/";
+  /* (and G, the folder's own build on the busy match, from a busy crawl of its own: the folder's export crawled only
+     the Trick runs, so the busy cast's pictures are there) */
+  const VARIANT_G = "g/";
+  /* THE NEXT ROUND (folder deck/, 14 Dec 2026, after looks/ closed): master aaaf28c3e is the folder's own build (G), and
+     four builds laid in beside it: the deck readbacks thread's 55955f853 (dc/: C, and M with its marks in the scene), the
+     context-loss thread's 9d00e4b74 (cl/: L, the board kept while the graphics are away), and the adaptive quality
+     thread's PR 839 @ 2093ddad4 as is (a0/: the adaptive steps off, the fixture's bootstrap has no lighter) and with the
+     server switch as it ships (a1/: lighter "all" in the fixture's gpu bootstrap, the steps on) */
+  const VARIANT_DC = "dc/", VARIANT_CL = "cl/", VARIANT_A0 = "a0/", VARIANT_A1 = "a1/";
+  /* THE DECK WITH NO READ-BACK AND THE ADAPTIVE STEPS ON A WEAK PHONE (folder deck2/, 14 Dec 2026 evening): the deck
+     readbacks thread's PR 840 @ 4ed93868d is the folder's own build (P: the patch way, reading only where a patch's
+     draws changed), with its two one-file arms laid beside it, bk/ (B: DECK_WEBKIT_WAY 'bitmap', nothing read back) and
+     bp/ (BP: the same with preserveDrawingBuffer true on that way); the adaptive quality thread's PR 839 @ 39a94bd35 as
+     is (a0/: steps off) and with lighter "all" in the fixture's gpu bootstrap (a1/: steps on), for the Huawei P20 Lite
+     (Mali-T830, 3x; ?phone=p20) and any Android */
+  const VARIANT_BK = "bk/", VARIANT_BP = "bp/";
+  /* the deck thread's bare page (graphics costs alone, no game files), a step of its own where export.mjs --bare put it */
+  const BARE_URL = "";
+  const Q = new URLSearchParams(location.search);
+  /* which phone's plan the final check plays: the link names it (?phone=iphone | redmi | a50), else the browser says */
+  const PHONE_Q = String(Q.get("phone") || "").toLowerCase();
+  /* (the sustained-play check, heat/: ?pace=60 holds the new board to 60, anything else plays it as it ships) */
+  const PACE_Q = String(Q.get("pace") || "").toLowerCase();
+  const app = document.getElementById("app");
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (_) { return {}; } };
+  const write = r => { try { localStorage.setItem(KEY, JSON.stringify(r)); return true; } catch (_) { return false; } };
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  /* (where the page is, for the cloud check's log) */
+  const trace = (...a) => { try { console.log("[round]", Math.round(performance.now()), ...a); } catch (_) { } };
+  /* the screen stays on through the round (lab.js says why); the lock goes with the page, so ask on every page */
+  let wakeLock = null;
+  const keepAwake = async () => {
+    if (document.visibilityState !== "visible" || (wakeLock && !wakeLock.released)) return;
+    try { wakeLock = navigator.wakeLock ? await navigator.wakeLock.request("screen") : null; } catch (_) { }
+  };
+  document.addEventListener("visibilitychange", keepAwake);
+  keepAwake();
+  trace("page", location.search.slice(0, 40));
+  const here = new URL("./", location.href);
+  const abs = rel => new URL(rel, here).href;
+
+  /* ---- where this page runs ---- */
+  const UA = String(navigator.userAgent || "");
+  const hashParams = (() => { try { return new URLSearchParams(location.hash.slice(1)); } catch (_) { return new URLSearchParams(); } })();
+  const tgPost = (type, data) => {
+    try {
+      if (window.TelegramWebviewProxy !== undefined) { window.TelegramWebviewProxy.postEvent(type, JSON.stringify(data === undefined ? "" : data)); return true; }
+      if (window.external && "notify" in window.external) { window.external.notify(JSON.stringify({ eventType: type, eventData: data === undefined ? "" : data })); return true; }
+    } catch (_) { }
+    return false;
+  };
+  const inTelegram = window.TelegramWebviewProxy !== undefined || hashParams.has("tgWebAppPlatform") || hashParams.has("tgWebAppVersion")
+    || /Telegram-Android/.test(UA) || (/iPhone|iPad/.test(UA) && !!(window.external && "notify" in window.external));
+  const iOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const android = /Android/.test(UA);
+  const where = inTelegram ? (iOS ? "telegram-iphone" : android ? "telegram-android" : "telegram-other")
+    : iOS ? (/CriOS|FxiOS|EdgiOS/.test(UA) ? "iphone-other" : "iphone-safari") : android ? (/SamsungBrowser/.test(UA) ? "android-samsung" : "android-chrome") : "other";
+  const WHERE_WORDS = { "telegram-iphone": "inside Telegram on an iPhone", "telegram-android": "inside Telegram on Android", "telegram-other": "inside Telegram",
+    "iphone-safari": "Safari on an iPhone", "iphone-other": "a browser on an iPhone", "android-samsung": "Samsung Internet on Android", "android-chrome": "Chrome on Android", "other": "this browser" };
+  if (inTelegram) {
+    /* what the game asks of Telegram on a phone (rivals.js): ready, full height, fullscreen without the frosted
+       buttons (8.0 and later), and no swipe-down to close while a match is played */
+    tgPost("web_app_ready"); tgPost("web_app_expand");
+    const ver = parseFloat(hashParams.get("tgWebAppVersion") || "0");
+    if (ver >= 8) tgPost("web_app_request_fullscreen", { blur: false });
+    tgPost("web_app_setup_swipe_behavior", { allow_vertical_swipe: false });
+  }
+
+  /* ---- the plans ---- */
+  const S = (label, title, arm, store, kind, extra) => Object.assign({ label, title, arm, store, kind }, extra || {});
+  const A = "today's board", B = "the new board", C = "the new board with the picture store";
+  /* the final check's phone: the link's word, else the one this browser's round row kept, else the browser's guess (an
+     iPhone; an Adreno GPU, the Redmi Note 11's; any other phone takes the A50's plan) */
+  const PHONES = { iphone: 1, redmi: 1, a50: 1, p20: 1 };
+  function phoneOf(dev) {
+    if (PHONES[PHONE_Q]) return PHONE_Q;
+    const kept = read().phone;
+    if (PHONES[kept]) return kept;
+    if (iOS) return "iphone";
+    return /adreno/i.test(String(dev && dev.renderer || "")) ? "redmi" : "a50";
+  }
+  function planFor(mode, dev) {
+    /* (the final check's 30 minutes play the shipping build as built: the deck's new path for half an hour, no reload) */
+    if (mode === "long" && START_MODE === "fix") return [S("30", "30 minutes of matches on the final board (everything on)", "gpu", 0, "long", { g: 1, minutes: 30, play: 100 })];
+    if (mode === "long") return [S("30", "30 minutes of matches on " + C, "gpu", LONG_STORE, "long", { minutes: 30, play: 100 })];
+    if (mode === "probes") return [];
+    /* the knockout's lighter variants (Headroom, 13 Dec 12:25 UTC; Integration's go 12:23): the cel kind's busy match on
+       C with the celebrations on and globalThis.__PARK_CEL_KO__ set ('light' or 'flash'; unset = as built), against as
+       built (Y) and off (X), Y L F X F L Y against the phone's warming */
+    if (mode === "ko") return [
+      S("Y1", "Knockouts and win confetti as built, " + C, "gpu", 1, "cel", { cel: 1 }),
+      S("L1", "Knockouts lighter ('light'), " + C, "gpu", 1, "cel", { cel: 1, ko: "light" }),
+      S("F1", "Knockouts as a flash ('flash'), " + C, "gpu", 1, "cel", { cel: 1, ko: "flash" }),
+      S("X1", "Knockouts and win confetti off, " + C, "gpu", 1, "cel", { cel: 0 }),
+      S("F2", "Knockouts as a flash ('flash'), " + C, "gpu", 1, "cel", { cel: 1, ko: "flash" }),
+      S("L2", "Knockouts lighter ('light'), " + C, "gpu", 1, "cel", { cel: 1, ko: "light" }),
+      S("Y2", "Knockouts and win confetti as built, " + C, "gpu", 1, "cel", { cel: 1 })
+    ];
+    /* THE NEXT ROUND (14 Dec 2026, folder tune/, from master 20e159e5e: PR 808 and PR 819 merged). G is master's build
+       as built (every renderer step on, the picture store by its own rule, the flash knockout, the show lights off), A
+       today's board on the same build. Each phone's questions (project memory wave-state, full-knockout,
+       android-worst-case, iphone-memory, deck-fix):
+       - Galaxy A50: full knockout (PR 811's cheaper pass, __PARK_CEL_KO__ 'full') against flash, a warm-up first, then
+         flash and full alternating three times each (the A50's earlier full runs were each its session's first); the
+         worst case two runs each of G, E (PR 808: before PR 804's bind once and PR 815's garbage) and I (ISO_PACK true),
+         with today's board between, its long tasks and long frames in the link (PR 804's LT and LA rows).
+       - Redmi Note 11 and iPhone 13 (16 Pro Max): PR 819's gains against PR 808 (E) on the busy match and the worst
+         case; on the Redmi ISO_PACK true (I), on the iPhone ISO_PACK false (N: no cells rule, no one-mesh lay) and the
+         late read (D, an owner's card needs its numbers); the knockout pair flash/full, and a graphics reset.
+       - All three: the show lights as the owner picked them (S, folder VARIANT_LIGHTS: beams on each stage's newest
+         card, dust, the glint at 80% hype, the moment light; 14 Dec 06:53 UTC) on the busy match.
+       Inside Telegram (the A50, the test bot's menu button): today against G, the worst case, flash against full. */
+    if (mode === "tune") {
+      const g = (label, title, kind, extra) => S(label, title, "gpu", 0, kind, Object.assign({ g: 1 }, extra || {}));
+      const a = (label, title, kind) => S(label, title, "today", 0, kind);
+      const NB = "the new board", NE = "the new board before the tuning", NI = "the new board, one tuning step everywhere",
+        NN = "the new board, one tuning step off", ND = "the new board, the deck read a frame later", NS = "the new board with the show lights";
+      const e = (label, title, kind) => g(label, title, kind, { dir: VARIANT_E });
+      const i = (label, title, kind) => g(label, title, kind, { dir: VARIANT_ISO_ON });
+      const n = (label, title, kind) => g(label, title, kind, { dir: VARIANT_ISO_OFF });
+      const d = (label, title, kind) => g(label, title, kind, { dir: VARIANT_LATE });
+      const s = (label, title, kind) => g(label, title, kind, { lights: 1, dir: VARIANT_LIGHTS });
+      const kf = (label, title) => g(label, title, "cel", { cel: 1, ko: "flash" }), ku = (label, title) => g(label, title, "cel", { cel: 1, ko: "full" });
+      /* (the show lights' moment light plays at your knockouts and your Ovation, which the busy match has none of: the
+         lights thread's bar, owner 07:58 UTC "On once phones confirm", is S against G in those windows too) */
+      const ks = (label, title) => g(label, title, "cel", { cel: 1, ko: "flash", lights: 1, dir: VARIANT_LIGHTS });
+      if (where.startsWith("telegram")) return [
+        a("A1", "Busy match, today's board", "busy"), g("G1", "Busy match, " + NB, "busy"), s("S1", "Busy match, " + NS, "busy"),
+        s("S2", "Busy match, " + NS, "busy"), g("G2", "Busy match, " + NB, "busy"), a("A2", "Busy match, today's board", "busy"),
+        g("WG", "Worst case, " + NB, "worst"), a("WA", "Worst case, today's board", "worst"),
+        kf("KF1", "Knockouts, the flash"), ku("KU1", "Knockouts, the full knockout")
+      ];
+      const ph = phoneOf(dev);
+      const busy = (mid) => [a("A1", "Busy match, today's board", "busy"), e("E1", "Busy match, " + NE, "busy"), g("G1", "Busy match, " + NB, "busy"),
+        ...mid, g("G2", "Busy match, " + NB, "busy"), e("E2", "Busy match, " + NE, "busy"), a("A2", "Busy match, today's board", "busy")];
+      const pair = [kf("KF1", "Knockouts, the flash"), ku("KU1", "Knockouts, the full knockout"), ks("KS1", "Knockouts, " + NS), ks("KS2", "Knockouts, " + NS),
+        ku("KU2", "Knockouts, the full knockout"), kf("KF2", "Knockouts, the flash")];
+      if (ph === "iphone") return [
+        ...busy([n("N1", "Busy match, " + NN, "busy"), d("D1", "Busy match, " + ND, "busy"), s("S1", "Busy match, " + NS, "busy"),
+          s("S2", "Busy match, " + NS, "busy"), d("D2", "Busy match, " + ND, "busy"), n("N2", "Busy match, " + NN, "busy")]),
+        e("WE", "Worst case, " + NE, "worst"), g("WG", "Worst case, " + NB, "worst"), n("WN", "Worst case, " + NN, "worst"), d("WD", "Worst case, " + ND, "worst"),
+        ...pair, g("R", "Graphics reset, " + NB, "loss")
+      ];
+      if (ph === "redmi") return [
+        ...busy([i("I1", "Busy match, " + NI, "busy"), s("S1", "Busy match, " + NS, "busy"), s("S2", "Busy match, " + NS, "busy"), i("I2", "Busy match, " + NI, "busy")]),
+        e("WE", "Worst case, " + NE, "worst"), g("WG", "Worst case, " + NB, "worst"), i("WI", "Worst case, " + NI, "worst"),
+        ...pair, g("R", "Graphics reset, " + NB, "loss")
+      ];
+      /* (the A50: a warm-up knockout run first, then flash and full three times each, as the knockout thread asked) */
+      return [
+        ...busy([s("S1", "Busy match, " + NS, "busy"), s("S2", "Busy match, " + NS, "busy")]),
+        g("WG1", "Worst case, " + NB, "worst"), e("WE1", "Worst case, " + NE, "worst"), i("WI1", "Worst case, " + NI, "worst"), a("WA", "Worst case, today's board", "worst"),
+        i("WI2", "Worst case, " + NI, "worst"), e("WE2", "Worst case, " + NE, "worst"), g("WG2", "Worst case, " + NB, "worst"),
+        kf("K0", "Knockouts, warming up"), kf("KF1", "Knockouts, the flash"), ku("KU1", "Knockouts, the full knockout"), ks("KS1", "Knockouts, " + NS),
+        kf("KF2", "Knockouts, the flash"), ku("KU2", "Knockouts, the full knockout"), ks("KS2", "Knockouts, " + NS),
+        kf("KF3", "Knockouts, the flash"), ku("KU3", "Knockouts, the full knockout")
+      ];
+    }
+    /* the final check (13 Dec 2026; owner 12:40 UTC "Fix iPhone first, ship later"): G is the shipping build as built
+       (every renderer step on, the picture store by its own rule, the celebrations with the flash knockout; no lab
+       global set), A today's board on the same build (the kill switch's board), C the round's C (the store forced, the
+       four steps off) and B the new board without the store, both from the folder VARIANT. One plan per phone:
+       iphone (iPhone 13, iPhone 16 Pro Max): G against C and today on the busy match, the worst case and a few big
+       acts, the knockout pair, a graphics reset on the deck's new path; redmi (Redmi Note 11): G against today, WB three
+       times (the arm that fell back mid-match 1 run in 3) between two WG, the knockout pair, a reset; a50 (Galaxy A50):
+       G against today and WG (the picture store's manifest retry, PR 780); no knockout steps (owner, 13 Dec 14:09 UTC) */
+    /* THE LIGHTS RE-TEST (14 Dec 2026, folder lights/, the owner's card 10:11 UTC "Make them cheaper, re-test"): G master's
+       build as built, S the lights thread's cheaper head (PR 821 @ 0cb33b9f8, folder VARIANT_LIGHTS) with the four
+       lights on by their lab globals, on the busy match, G runs bracketing S twice (G S S G, then G S S G again). Between
+       the two blocks THE TRICK LOOKS' PAIR (the owner's card 10:50 UTC "On once phones confirm"; the Trick looks thread):
+       all 14 Tricks played one at a time on a seated board (lab.js trickRun), T0 today's looks and T1 the new ones, both
+       from PR 824's head (folder VARIANT_TRICK), T0 T1 T1 T0. The iPhone adds the knockout pair flash against flash with
+       the lights (the moment light plays at your knockouts). Telegram: the first lights block and the Trick pair. The
+       Android phones also carry the Android gap thread's fill-cost page first (P) and its arms M and I in the first
+       block (G M I S S I M G; Telegram G M S S M G), and the worst case thread's arm B mirrored inside the second
+       block (G S B B S G) and on the worst case last (WG WB WB WG). */
+    /* THE CHEAPER TRICK LOOKS' RE-TEST (14 Dec 2026, folder looks/; the owner's card 13:21 UTC "Make them cheaper,
+       re-test"): the Trick looks thread's head 0c4036c2d (PR 824, TRICK_LOOKS off as built) is the folder's own build
+       (export.mjs --plan tunet on its worktree, no variant folder), all 14 Tricks one at a time on a seated board (lab.js trickRun). T0 today's Tricks, T1 the new looks with their noise
+       read from a 256x256 table, T2 the new looks with the noise worked out at each pixel as first built
+       (__PARK_TL_HASH__), T0 T1 T2 T2 T1 T0. The Android phones (Chrome and Telegram) first play one T0 run that is not
+       counted (TW), so no counted run carries the first downloads (the A50's Telegram run of the lights round did); the
+       iPhone skips it (it warmed past 10 minutes in the lights round) */
+    if (mode === "looks") {
+      const tk = (label, arm, title) => S(label, title, "gpu", 0, "trick", Object.assign({ g: 1 }, arm >= 1 ? { looks: 1 } : {}, arm === 2 ? { hash: 1 } : {}));
+      const T = ["All 14 Tricks, today's looks", "All 14 Tricks, the new looks", "All 14 Tricks, the new looks (noise worked out)"];
+      const six = [tk("T0a", 0, T[0]), tk("T1a", 1, T[1]), tk("T2a", 2, T[2]), tk("T2b", 2, T[2]), tk("T1b", 1, T[1]), tk("T0b", 0, T[0])];
+      /* (the Android gap thread's arms, before the Trick block: last round the A50 reloaded pages after the Trick runs
+         held 217 MB. G the folder's own build (master's board with the looks off) from its busy crawl's folder; C and X from
+         theirs. The
+         Android phones' busy steps follow TW, so the first G does not carry the downloads) */
+      const NB = "the new board";
+      const gb = label => S(label, "Busy match, " + NB, "gpu", 0, "busy", { g: 1, dir: VARIANT_G });
+      const cb = label => S(label, "Busy match, " + NB + ", the shader cut and the copy program", "gpu", 0, "busy", { g: 1, dir: VARIANT_CUT2 });
+      const xb = label => S(label, "Busy match, " + NB + ", the shader cuts and the cells rule", "gpu", 0, "busy", { g: 1, dir: VARIANT_COMBINED });
+      const qb = label => S(label, "Busy match, " + NB + ", the shader cut, the copy program and the still bottom kept", "gpu", 0, "busy", { g: 1, dir: VARIANT_CUT3 });
+      const warm = tk("TW", 0, "Warm-up: all 14 Tricks, today's looks (not counted)");
+      if (phoneOf(dev) === "iphone") return [gb("G1"), cb("C1"), cb("C2"), gb("G2"), ...six];
+      if (where.startsWith("telegram")) return [warm, gb("G1"), cb("C1"), qb("K1"), qb("K2"), cb("C2"), gb("G2"), ...six];
+      return [warm, gb("G1"), cb("C1"), qb("K1"), xb("X1"), xb("X2"), qb("K2"), cb("C2"), gb("G2"), ...six];
+    }
+    /* THE FASTER SCREENS' CHECK (14 Dec 2026, folder hz/; the owner 15:15 UTC: "let's unlock the frame rate and let it go
+       higher than 60", with his colleague's ask to benchmark the screen's own cadence and sustainable caps, and today's
+       board against the new one under identical caps). The folder's own build is the frame pace branch's head (THE
+       DISPLAY'S OWN PACE, the new board only as shipped); every step is the busy match with the lab word __PARK_PACE__
+       setting the same cap on either board: 60 (cap60, THE CAP as today), the screen's own rate (native, every frame),
+       the new board as it would ship (auto: an even step at 60 or more, the screen's own rate once earned by three calm
+       seconds) and an even step only (even: 45 at 90 Hz, 72 at 144 Hz until earned). Mirrored, so heat and order cancel:
+       A60 G60 GN AN GA GE GE GA AN GN G60 A60. Any phone: the page reads the screen's rate first and shows it */
+    /* THE NEXT ROUND (14 Dec 2026, folder deck/). The iPhone: the deck readbacks thread's G1 C1 M1 M2 C2 G2 (G master as
+       shipped, the patch way reading back the whole strip; C its three cuts; M the cuts with the level circles, Show Time
+       bars, Crescendo bulbs and Hype meters drawn in the scene), then L. The Android phones: the adaptive quality
+       thread's A0 A1 A1 A0 (PR 839 with its steps off and on), then L (Chrome only). L: the context-loss thread's
+       graphics reset on a busy match (lab.js backRun). Every phone first plays W, a busy match that is not counted, so no
+       counted step carries the first downloads (the A50's busy G1 of looks/ did, after a Trick warm-up). Every step counts
+       the page's texture uploads and reads (up) */
+    /* THE TRICK LOOKS WITH THE BOARD KEPT (14 Dec 2026 evening, folder tricks/; the thread "Stop the full-board redraw
+       under Trick looks", owner 18:23 UTC "Everyone on the same day"): PR 824's head 0cbbc3d4f is the folder's own build
+       (TRICK_LOOKS off, TL_KEEP on, the noise worked out by default). T0 today's Tricks, T1 the looks with the board kept
+       under them, T2 the looks with the whole lower pass redrawn as last round (__PARK_TL_KEEP__ false), T0 T1 T2 T2 T1 T0,
+       the Android phones first playing TW, a T0 run that is not counted, as in looks/ */
+    if (mode === "tricks") {
+      const tk = (label, arm, title) => S(label, title, "gpu", 0, "trick", Object.assign({ g: 1 }, arm >= 1 ? { looks: 1 } : {}, arm === 2 ? { keep: "0" } : {}));
+      const T = ["All 14 Tricks, today's looks", "All 14 Tricks, the new looks", "All 14 Tricks, the new looks (the board redrawn under them)"];
+      const six = [tk("T0a", 0, T[0]), tk("T1a", 1, T[1]), tk("T2a", 2, T[2]), tk("T2b", 2, T[2]), tk("T1b", 1, T[1]), tk("T0b", 0, T[0])];
+      if (phoneOf(dev) === "iphone") return six;
+      return [tk("TW", 0, "Warm-up: all 14 Tricks, today's looks (not counted)"), ...six];
+    }
+    /* THE COLD TRICKS MADE CHEAPER (15 Dec 2026, folder tricks2/; the thread "Stop the full-board redraw under Trick
+       looks", owner's card 07:35 UTC "Make Blizzard cheaper first"): PR 824's head b73dab9d3 is the folder's own build
+       (TRICK_LOOKS off, TL_KEEP on, the kept board laid back by a one-read copy program, the noise worked out by
+       default). T0 today's Tricks, T1 the new looks (the board kept, the noise worked out), T3 the same with the noise
+       read from the table (__PARK_TL_HASH__ false: the grain the owner would have to approve). T0 T1 T3 T3 T1 T0, the
+       Android phones first playing TW, as in tricks/ */
+    /* THE OVATION STORM (15 Dec 2026, folder storm/; the thread "Bring WebGPU effects to strong phones", owner 14:47 UTC
+       "never-seen-before effects on strong phones"): PR 861's head is the folder's own build (STORM off as built). Each
+       step is the cel kind's match (five knockouts by your Shove, then an Ovation of yours), its storm arm set by the
+       lab word: O0 no storm, OG the storm as it would ship (WebGPU where this phone has it and the board is at its whole
+       look, else the simpler WebGL form), OL the simpler WebGL form held. The Ovation's window (0.4 to 5.2 s) holds the
+       storm. OW first, not counted (the first downloads and the storm's first compile), then O0 OG OL OL OG O0.
+       The next folder, storm2/ (15 Dec 2026 evening, the burst turned down: owner 17:03 UTC "Afterwards something comes
+       out of the seal and goes up. That one should go down"): the same plan, but on an iPhone, whose storm on the chip
+       drew at half its board's pace in storm/ (16 Pro Max: 31 a second against 57), two steps more held on the chip:
+       OQ a quarter of the particles (32,768) at the canvas's whole density, OS 4,096 at 1x (__PARK_STORM_DPR__): the
+       particles' cost falls with them, a cost of the second canvas's own does not. O0 OG OQ OS OL OG O0 there */
+    if (mode === "storm") {
+      const NB = "the new board", T = { off: "no light storm", auto: "the light storm (its best form on this phone)", webgl: "the light storm, simpler form",
+        quarter: "the light storm, a quarter of its sparks", small: "the light storm, a few sparks, lower sharpness" };
+      const o = (label, storm, title, extra) => S(label, title || ("Your Ovation, " + T[storm]), "gpu", 0, "cel", Object.assign({ g: 1, cel: 1, storm }, extra || {}));
+      if (phoneOf(dev) === "iphone")
+        return [o("OW", "auto", "Warm-up: your Ovation with the light storm (not counted)"), o("O0a", "off"), o("OGa", "auto"),
+          o("OQ", "webgpu", "Your Ovation, " + T.quarter, { stormN: 32768 }), o("OS", "webgpu", "Your Ovation, " + T.small, { stormN: 4096, stormDpr: 1 }),
+          o("OLa", "webgl"), o("OGb", "auto"), o("O0b", "off")];
+      return [o("OW", "auto", "Warm-up: your Ovation with the light storm (not counted)"), o("O0a", "off"), o("OGa", "auto"), o("OLa", "webgl"),
+        o("OLb", "webgl"), o("OGb", "auto"), o("O0b", "off")];
+    }
+    if (mode === "tricks2") {
+      const tk = (label, arm, title) => S(label, title, "gpu", 0, "trick", Object.assign({ g: 1 }, arm >= 1 ? { looks: 1 } : {}, arm === 3 ? { hash: "0" } : {}));
+      const T = ["All 14 Tricks, today's looks", "All 14 Tricks, the new looks", "All 14 Tricks, the new looks (noise from a table)"];
+      const six = [tk("T0a", 0, T[0]), tk("T1a", 1, T[1]), tk("T3a", 3, T[2]), tk("T3b", 3, T[2]), tk("T1b", 1, T[1]), tk("T0b", 0, T[0])];
+      if (phoneOf(dev) === "iphone") return six;
+      return [tk("TW", 0, "Warm-up: all 14 Tricks, today's looks (not counted)"), ...six];
+    }
+    if (mode === "deck2") {
+      const NB = "the new board";
+      const g = (label, title, kind, extra) => S(label, title, "gpu", 0, kind, Object.assign({ g: 1, up: 1 }, extra || {}));
+      const warm = g("W", "Warm-up: a busy match (not counted)", "busy");
+      const pw = label => g(label, "Busy match, " + NB + ", the deck reading back only where the drawing changed", "busy", { why: "p" });
+      const bw = label => g(label, "Busy match, " + NB + ", the deck with no read-back (each pass handed over as a picture)", "busy", { dir: VARIANT_BK, why: "b" });
+      const bpw = label => g(label, "Busy match, " + NB + ", the deck with no read-back, the drawing kept", "busy", { dir: VARIANT_BP, why: "b" });
+      const a0 = label => g(label, "Busy match, " + NB + ", the adaptive steps off", "busy", { dir: VARIANT_A0 });
+      const a1 = label => g(label, "Busy match, " + NB + ", the adaptive steps on", "busy", { dir: VARIANT_A1 });
+      if (phoneOf(dev) === "iphone") return [warm, pw("P1"), bw("B1"), bpw("BP1"), bpw("BP2"), bw("B2"), pw("P2"),
+        g("BH", "Leave for the home screen and come back (one question at the end)", "home", { dir: VARIANT_BP, why: "b" })];
+      return [warm, a0("A0a"), a1("A1a"), a1("A1b"), a0("A0b")];
+    }
+    if (mode === "deck") {
+      const NB = "the new board";
+      const g = (label, title, kind, extra) => S(label, title, "gpu", 0, kind, Object.assign({ g: 1, up: 1 }, extra || {}));
+      const warm = g("W", "Warm-up: a busy match (not counted)", "busy");
+      const gb = label => g(label, "Busy match, " + NB + " as shipped", "busy");
+      const cb = label => g(label, "Busy match, " + NB + ", the deck's reads cut", "busy", { dir: VARIANT_DC });
+      const mb = label => g(label, "Busy match, " + NB + ", the deck's reads cut and the marks drawn in the scene", "busy", { dir: VARIANT_DC, marks: 1 });
+      const a0 = label => g(label, "Busy match, " + NB + ", the adaptive steps off", "busy", { dir: VARIANT_A0 });
+      const a1 = label => g(label, "Busy match, " + NB + ", the adaptive steps on", "busy", { dir: VARIANT_A1 });
+      const lb = label => g(label, "Busy match with a graphics reset (the board kept while the graphics are away)", "back", { dir: VARIANT_CL });
+      if (phoneOf(dev) === "iphone") return [warm, gb("G1"), cb("C1"), mb("M1"), mb("M2"), cb("C2"), gb("G2"), lb("L")];
+      if (where.startsWith("telegram")) return [warm, a0("A0a"), a1("A1a"), a1("A1b"), a0("A0b")];
+      return [warm, a0("A0a"), a1("A1a"), a1("A1b"), a0("A0b"), lb("L")];
+    }
+    /* THE SUSTAINED-PLAY CHECK (14 Dec 2026, folder heat/; the owner's colleague: "test sustained performance after 5,
+       15 and 30 minutes of continuous gameplay. A phone delivering 120 FPS for three minutes before overheating and
+       dropping to 25 FPS is worse than a phone consistently delivering 60 FPS"). The folder's build is master with the
+       frame pace (PR 837) and the adaptive steps (PR 839) as they ship; one 30-minute run of busy matches in a row, no
+       reload: as it ships (HS), or on ?pace=60 the same build held to 60 (H60, the lab word cap60), run another time
+       from a rested phone. Each match keeps its frames, the board's draws a second, the seconds by the rate drawn, the
+       full rate given back and the adaptive steps on */
+    if (mode === "heat") return PACE_Q === "60"
+      ? [S("H60", "30 minutes of busy matches, " + B + " held to 60", "gpu", 0, "long", { g: 1, minutes: 30, play: 100, pace: "cap60" })]
+      : [S("HS", "30 minutes of busy matches, " + B + " as it ships", "gpu", 0, "long", { g: 1, minutes: 30, play: 100 })];
+    if (mode === "hz") {
+      const P = { cap60: "held to 60", native: "at the screen's own rate", auto: "as it would ship", even: "an even step" };
+      const a = (label, pace) => S(label, "Busy match, " + A + ", " + P[pace], "today", 0, "busy", { pace });
+      const g = (label, pace) => S(label, "Busy match, " + B + ", " + P[pace], "gpu", 0, "busy", { g: 1, pace });
+      return [a("A60a", "cap60"), g("G60a", "cap60"), g("GNa", "native"), a("ANa", "native"), g("GAa", "auto"), g("GEa", "even"),
+        g("GEb", "even"), g("GAb", "auto"), a("ANb", "native"), g("GNb", "native"), g("G60b", "cap60"), a("A60b", "cap60")];
+    }
+    if (mode === "lights") {
+      const g = (label, title, kind, extra) => S(label, title, "gpu", 0, kind, Object.assign({ g: 1 }, extra || {}));
+      const NB = "the new board", NS = "the new board with the show lights";
+      const s = (label) => g(label, "Busy match, " + NS, "busy", { lights: 1, dir: VARIANT_LIGHTS });
+      const gb = (label) => g(label, "Busy match, " + NB, "busy");
+      const tk = (label, looks) => g(label, looks ? "All 14 Tricks, the new looks" : "All 14 Tricks, today's looks", "trick", Object.assign({ dir: VARIANT_TRICK }, looks ? { looks: 1 } : {}));
+      const block1 = [gb("G1"), s("S1"), s("S2"), gb("G2")], block2 = [gb("G3"), s("S3"), s("S4"), gb("G4")];
+      const tricks = [tk("T0a", 0), tk("T1a", 1), tk("T1b", 1), tk("T0b", 0)];
+      /* (the Android gap thread's arms and its fill-cost page, on the Android phones only, inside the first block so the
+         A50 runs them before it warms: G M I S S I M G) */
+      const m = (label) => g(label, "Busy match, " + NB + " with one shader cut", "busy", { dir: VARIANT_M });
+      const ic = (label) => g(label, "Busy match, " + NB + " with the cells rule everywhere", "busy", { dir: VARIANT_CELLS });
+      const bare = BARE_URL && !BARE_URL.startsWith("__") ? [S("P", "A quick graphics test (no match)", "none", 0, "bare")] : [];
+      if (where.startsWith("telegram")) return [...bare, gb("G1"), m("M1"), s("S1"), s("S2"), m("M2"), gb("G2"), ...tricks];
+      if (phoneOf(dev) === "iphone") return [...bare, ...block1, ...tricks,
+        g("KF1", "Knockouts, the flash", "cel", { cel: 1, ko: "flash" }), g("KS1", "Knockouts, " + NS, "cel", { cel: 1, ko: "flash", lights: 1, dir: VARIANT_LIGHTS }),
+        g("KS2", "Knockouts, " + NS, "cel", { cel: 1, ko: "flash", lights: 1, dir: VARIANT_LIGHTS }), g("KF2", "Knockouts, the flash", "cel", { cel: 1, ko: "flash" }), ...block2];
+      const bb = (label) => g(label, "Busy match, " + NB + ", download bytes given back at once", "busy", { dir: VARIANT_BYTES });
+      const wg = (label) => g(label, "Worst case, " + NB, "worst"), wb = (label) => g(label, "Worst case, " + NB + ", download bytes given back at once", "worst", { dir: VARIANT_BYTES });
+      return [...bare, gb("G1"), m("M1"), ic("I1"), s("S1"), s("S2"), ic("I2"), m("M2"), gb("G2"), ...tricks,
+        gb("G3"), s("S3"), bb("B1"), bb("B2"), s("S4"), gb("G4"), wg("WG1"), wb("WB1"), wb("WB2"), wg("WG2")];
+    }
+    if (mode === "fix") {
+      const F = "the final board (everything on)";
+      const g = (label, title, kind, extra) => S(label, title, "gpu", 0, kind, Object.assign({ g: 1 }, extra || {}));
+      const c = (label, title, kind) => S(label, title, "gpu", 1, kind, { dir: VARIANT });
+      const b = (label, title, kind) => S(label, title, "gpu", 0, kind, { dir: VARIANT });
+      const a = (label, title, kind) => S(label, title, "today", 0, kind);
+      const cel = [g("Y1", "Knockouts and win confetti on, " + F, "cel", { cel: 1 }), g("X1", "Knockouts and win confetti off, " + F, "cel", { cel: 0 }),
+        g("X2", "Knockouts and win confetti off, " + F, "cel", { cel: 0 }), g("Y2", "Knockouts and win confetti on, " + F, "cel", { cel: 1 })];
+      const ph = phoneOf(dev);
+      /* the deck's bare-page costs (the deck thread's page, no game files) before the matches, where the folder has it */
+      const bare = BARE_URL && !BARE_URL.startsWith("__") ? [S("P", "A quick graphics test (no match)", "none", 0, "bare")] : [];
+      /* GC: the shipping build with the deck's WebKit way back on today's whole copy (DECK_WEBKIT_WAY 'copy', folder
+         VARIANT_GC), so copy against patch is in the same run set (the deck thread, 13 Dec 13:21 UTC); on Chromium the
+         deck takes the bitmap path either way */
+      if (ph === "iphone") return [...bare,
+        a("A1", "Busy match, " + A, "busy"), c("C1", "Busy match, " + C + " (no tides, floor or effects in the scene)", "busy"),
+        g("G1", "Busy match, " + F, "busy"), S("GC", "Busy match, " + F + ", the deck as before the fix", "gpu", 0, "busy", { g: 1, dir: VARIANT_GC }),
+        g("G2", "Busy match, " + F, "busy"),
+        c("C2", "Busy match, " + C + " (no tides, floor or effects in the scene)", "busy"), a("A2", "Busy match, " + A, "busy"),
+        g("WG", "Worst case, " + F, "worst"), c("WC", "Worst case, " + C, "worst"),
+        g("KG", "A few big acts, " + F, "big"), c("KC", "A few big acts, " + C, "big"),
+        ...cel, g("L", "Graphics reset, " + F, "loss")
+      ];
+      /* PB, PB0: the final review's provoked pair (13 Dec 13:27 UTC): WB with both podium pictures never answered (the
+         folders' service workers hold them), so every Huge figure stands unseen and every Huge leaving is a chance at
+         the throw; PB on this build (the fix in: no fall expected), PB0 with the fix's two guards out (a fall expected,
+         ViewFrame "...reading 'side'" in watchFigures). A/B on the phone instead of hoping a race comes */
+      if (ph === "redmi") return [
+        a("A1", "Busy match, " + A, "busy"), g("G1", "Busy match, " + F, "busy"), g("G2", "Busy match, " + F, "busy"), a("A2", "Busy match, " + A, "busy"),
+        S("PB", "Worst case, " + B + ", podium pictures held back", "gpu", 0, "worst", { dir: VARIANT_PB }),
+        S("PB0", "Worst case, " + B + ", podium pictures held back, without the fix", "gpu", 0, "worst", { dir: VARIANT_PB0 }),
+        b("WB1", "Worst case, " + B, "worst"), g("WG1", "Worst case, " + F, "worst"), b("WB2", "Worst case, " + B, "worst"),
+        g("WG2", "Worst case, " + F, "worst"), b("WB3", "Worst case, " + B, "worst"),
+        ...cel, g("L", "Graphics reset, " + F, "loss")
+      ];
+      /* (the A50 ran the flash knockout already, 33-37 fps against 38 without: owner, 13 Dec 14:09 UTC, no more A50
+         knockout runs; its plan keeps the final build against today and the worst case, the store's manifest retry) */
+      return [
+        a("A1", "Busy match, " + A, "busy"), g("G1", "Busy match, " + F, "busy"), g("G2", "Busy match, " + F, "busy"), a("A2", "Busy match, " + A, "busy"),
+        g("WG", "Worst case, " + F, "worst")
+      ];
+    }
+    const touch = dev && dev.eventTiming;
+    if (where.startsWith("telegram")) return [
+      S("A1", "Busy match, " + A, "today", 0, "busy"), S("C1", "Busy match, " + C, "gpu", 1, "busy"),
+      S("C2", "Busy match, " + C, "gpu", 1, "busy"), S("A2", "Busy match, " + A, "today", 0, "busy"),
+      S("WC", "Worst case, " + C, "gpu", 1, "worst"), S("RM", "Reduce Motion on, " + C, "gpu", 1, "rm")
+    ];
+    return [
+      S("A1", "Busy match, " + A, "today", 0, "busy"), S("B1", "Busy match, " + B, "gpu", 0, "busy"),
+      /* G: the same with the Liquid Tides, the floor and the effects layers drawn on the GPU scene, between C1 and C2 (C-G-G-C) */
+      S("C1", "Busy match, " + C, "gpu", 1, "busy"), S("G1", "Busy match, " + C + ", tides, floor and effects in the scene", "gpu", 1, "busy", { tides: 1 }),
+      S("G2", "Busy match, " + C + ", tides, floor and effects in the scene", "gpu", 1, "busy", { tides: 1 }), S("C2", "Busy match, " + C, "gpu", 1, "busy"),
+      S("B2", "Busy match, " + B, "gpu", 0, "busy"), S("A2", "Busy match, " + A, "today", 0, "busy"),
+      /* the knockout and the win confetti, with (Y) and without (X), A-B-B-A: five knockouts and an Ovation on the busy match */
+      S("Y1", "Knockouts and win confetti on, " + C, "gpu", 1, "cel", { cel: 1 }), S("X1", "Knockouts and win confetti off, " + C, "gpu", 1, "cel", { cel: 0 }),
+      S("X2", "Knockouts and win confetti off, " + C, "gpu", 1, "cel", { cel: 0 }), S("Y2", "Knockouts and win confetti on, " + C, "gpu", 1, "cel", { cel: 1 }),
+      S("WC", "Worst case, " + C, "gpu", 1, "worst"),
+      /* the worst case with the tides, floor and effects in the scene too (Integration 13 Dec 12:43 UTC, the iPhone's deck cost) */
+      S("WG", "Worst case, " + C + ", tides, floor and effects in the scene", "gpu", 1, "worst", { tides: 1 }), S("WB", "Worst case, " + B, "gpu", 0, "worst"), S("WA", "Worst case, " + A, "today", 0, "worst"),
+      /* a few big acts: the worst case for the pictures the board pins (Integration, 13 Dec 01:37 UTC), C and G arms */
+      S("KC", "A few big acts, " + C, "gpu", 1, "big"), S("KG", "A few big acts, " + C + ", tides, floor and effects in the scene", "gpu", 1, "big", { tides: 1 }),
+      S("N", "The page with the board not drawn", "today", 0, "nodraw"),
+      S("RM", "Reduce Motion on, " + C, "gpu", 1, "rm"),
+      S("L", "Graphics reset, " + C, "gpu", 1, "loss"),
+      ...(touch ? [S("TA", "Your turn: drag cards on " + A, "today", 0, "touch", { secs: 20 }), S("TC", "Your turn: drag cards on " + C, "gpu", 1, "touch", { secs: 20 })] : []),
+      S("S", "Your turn: which looks sharper", "gpu", 1, "scale")
+    ];
+  }
+  const minutesOf = plan => Math.max(1, Math.round(plan.reduce((m, p) => m + (p.kind === "long" ? p.minutes * 60 + 30 : p.kind === "scale" ? 150 : p.kind === "touch" ? 50 : p.kind === "bare" ? 180 : p.kind === "loss" || p.kind === "cel" ? 60 : p.kind === "back" ? 75 : p.kind === "trick" ? 120 : 45), 20) / 60));
+
+  /* ---- the service worker that answers the game's files ---- */
+  /* (a second build's folder inside this one, VARIANT: its own service worker answers its pages' requests, the nearer
+     scope winning, so it must be active before the first step there; a page there under this folder's worker would play
+     the shipping build under the variant's name, and lab.js records which worker answered: ctl) */
+  async function variantReady(dir) {
+    const reg = await navigator.serviceWorker.register(dir + "sw.js?" + EXPORT, { scope: dir });
+    for (let t = 0; t < 150 && !(reg.active && reg.active.state === "activated"); t++) await sleep(100);
+    if (!(reg.active && reg.active.state === "activated")) throw new Error(dir + " not ready after 15 s");
+    const m = await fetch(dir + "site-manifest.json?" + EXPORT, { cache: "no-cache" });
+    if (!m.ok) throw new Error(dir + " map did not answer (" + m.status + ")");
+  }
+  async function serviceWorkerReady(dirs) {
+    if (!("serviceWorker" in navigator)) return { ok: false, why: "no service worker in this browser" };
+    try {
+      await navigator.serviceWorker.register("sw.js?" + EXPORT, { scope: "./" });
+      await Promise.race([navigator.serviceWorker.ready, sleep(15000).then(() => { throw new Error("not ready after 15 s"); })]);
+      if (!navigator.serviceWorker.controller) await Promise.race([new Promise(r => navigator.serviceWorker.addEventListener("controllerchange", r, { once: true })), sleep(5000)]);
+      /* one of the game's own files, by its absolute path, as the game asks it */
+      const r = await fetch("/harness/fake-signalr.js", { cache: "no-cache" });
+      if (!r.ok) return { ok: false, why: "the game's files did not answer (" + r.status + ")" };
+      for (const d of dirs || []) await variantReady(d);
+      return { ok: true };
+    } catch (e) { return { ok: false, why: String(e && e.message || e).slice(0, 120) }; }
+  }
+
+  /* ---- results: the short link, and the full file ---- */
+  const b64url = bytes => { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
+  async function pack(obj) {
+    const raw = new TextEncoder().encode(JSON.stringify(obj));
+    if (typeof CompressionStream === "function") {
+      try {
+        const z = await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer();
+        return "1" + b64url(new Uint8Array(z));
+      } catch (_) { }
+    }
+    return "0" + b64url(raw);
+  }
+  const R1 = v => v == null || !isFinite(v) ? null : Math.round(v * 10) / 10;
+  const REND = { webgl2: "g2", webgl: "g1", webgpu: "gp", canvas: "c" };
+  function shortOf(r) {
+    const d = r.probes && r.probes.device || {}, rz = r.probes && r.probes.resize || {}, co = r.probes && r.probes.cacheOnly || {};
+    const band = b => rz.sum && rz.sum[b] ? [rz.sum[b].best, rz.sum[b].bestMean, rz.sum[b].oursMean, rz.sum[b].oursMax] : null;
+    const out = { v: 1, x: EXPORT, w: r.where, m: r.mode, ph: r.phone || undefined,
+      d: { dpr: d.dpr, s: d.screen, p: d.page, gl: d.gl, r: d.renderer, mt: d.maxTex, a: d.astc ? 1 : 0, e: d.etc2 ? 1 : 0, c: d.cores, dm: d.deviceMemory || undefined, tg: d.tgVersion || undefined, tc: d.tgClass || undefined, rm: d.reducedMotion ? 1 : 0, sw: d.sw ? 1 : 0 },
+      co: co.verdict || null, rz: rz.sum ? { s: band("shrink"), o: band("same"), g: band("grow"), h: rz.highDiffersFromLow ? 1 : 0 } : rz.err ? { err: rz.err } : null,
+      sw: r.sw && !r.sw.ok ? r.sw.why : undefined, hz: r.probes && r.probes.hz ? [r.probes.hz.hz, r.probes.hz.ms] : undefined, R: [] };
+    /* (the storm round's WebGPU probe: adapter, fallback, its name, device, why not, ms, largest storage buffer MB,
+       compute workgroup width, half floats) */
+    const wp = r.probes && r.probes.webgpu;
+    if (wp) out.wg = [wp.has ? 1 : 0, wp.adapter || 0, wp.fb, wp.info || "", wp.device || 0, wp.why || "", wp.ms || 0, wp.maxBuf || 0, wp.wgX || 0, wp.f16];
+    (r.plan || []).forEach((p, i) => {
+      const x = (r.results || [])[i];
+      if (!x) { out.R.push([p.label, "-"]); return; }
+      /* (times the page was hidden during the run and for how long; whether the screen lock held; a slow way back) */
+      if (x.vis) { if (x.vis.hidden) (out.VH = out.VH || {})[p.label] = [x.vis.hidden, x.vis.ms]; if (out.wk == null) out.wk = x.vis.wake; }
+      if (x.hopMs > 3000) (out.HP = out.HP || {})[p.label] = x.hopMs;
+      /* (a step whose match did not open the first time and was opened from a fresh page: lab.js, retried) */
+      if (x.retried) (out.RT = out.RT || []).push(p.label);
+      /* (the store's failed manifests: file, when it failed, the browser's duration, size and status for it) */
+      if (Array.isArray(x.manifestFails) && x.manifestFails.length) (out.MF = out.MF || {})[p.label] = x.manifestFails.slice(0, 4).map(f => [String(f.u).split("/").slice(-3).join("/"), f.failedMs, f.dur, f.size, f.status, f.start]);
+      /* (the GPU stage's faults and fallback: when, the error's words and its first frame) */
+      /* (the fall's own words first: a fallback and any fault but a performer late, then the lates, in time order) */
+      const late = f => !f.fallBack && /^PerformerLate /.test(String(f.n || ""));
+      const flPick = Array.isArray(x.faultLog) ? [...x.faultLog.filter(f => !late(f)), ...x.faultLog.filter(late)].slice(0, 4).sort((a, b) => a.t - b.t) : [];
+      if (x.lateFaults) (out.LF = out.LF || {})[p.label] = x.lateFaults;
+      if (flPick.length) (out.FL = out.FL || {})[p.label] = flPick.map(f => f.fallBack ? [f.t, "fallBack " + f.fallBack] : [f.t, f.n + ": " + f.m, String(f.s || "").split(" | ").slice(1, 3).join(" | ").replace(/https?:\/\/[^/\s)]+/g, "").replace(/\s+/g, " ").slice(0, 200)]);
+      if (x.err) { out.R.push([p.label, "err", String(x.err).slice(0, 60)]); return; }
+      /* (the deck thread's bare page: its own short result, as it made it) */
+      if (p.kind === "bare") { out.BR = x.bare == null ? null : x.bare; out.R.push([p.label, "bare"]); return; }
+      /* (a second build's step answered by another folder's worker than its own: it played the wrong build) */
+      if (p.dir && x.ctl != null && !String(x.ctl).includes("/" + p.dir + "sw.js")) (out.CT = out.CT || {})[p.label] = String(x.ctl).split("/").slice(-2).join("/").slice(0, 40);
+      /* the browser's engine, its version and the iOS: once for the round, and per step where a step differs */
+      if (x.env) { const ev = [x.env.e, x.env.v, x.env.app, x.env.ios, x.env.frozen ? 1 : 0].join(" "); if (out.E == null) out.E = ev; else if (ev !== out.E) (out.EX = out.EX || {})[p.label] = ev; }
+      const f = x.frames || {}, g = x.game || {}, dr = x.drawn || {}, t = x.tex || {};
+      /* (the board fell back to today's canvases during the run: read fallback, not rend, a fall in the leaving loop keeps
+         rend webgl2; the final review thread, 13 Dec 13:27 UTC) */
+      if (dr.fallback || (x.loss && x.loss.fallback)) (out.FB = out.FB || {})[p.label] = [dr.fallback ? 1 : 0, dr.faults ?? null];
+      const row = [p.label, REND[dr.rend] || dr.rend || "?", dr.why || "", R1(f.fps), f.p95, f.p99, f.longest, f.over50, g.fps ?? null, R1(dr.texMb), t.mb ?? null, t.peakMb ?? null, t.evicted ?? null, t.overMb ?? null, t.standMb ?? null, t.pageMisses ?? null, x.compiles ? x.compiles.n : null, x.errorCount || 0, x.missingCount || 0];
+      out.R.push(row);
+      /* (the page's long work in the measured window, lab.js: its long tasks, how many, their sum and the longest, ms,
+         then the longest page work after a frame and the frames drawn in each whole second; and its long frames, how
+         many, their sum, the blocking part, the longest, their rendering and its style and layout, with the entry
+         points by their time, six at most, and the first sixteen frames, where a step had three or more. The Android
+         worst case thread, 13 Dec 2026: the short link carried none of it, so a colleague's link could not say whether
+         a phone's long frames were the page's work, or whose.) */
+      if (x.longTasks && x.frames) (out.LT = out.LT || {})[p.label] = [x.longTasks.n, x.longTasks.ms, x.longTasks.max, x.frames.workMax ?? null, x.frames.perSec || null];
+      if (x.longFrames) { const a = x.longFrames, some = a.n >= 3; (out.LA = out.LA || {})[p.label] = [a.n, a.ms, a.block, a.max, a.render, a.layout, some ? a.by.slice(0, 6) : [], some ? a.at.slice(0, 16) : []]; }
+      if ((p.label === "C1" || p.label === "C2" || p.label === "WC" || p.tides || p.g || p.dir) && x.frames) {
+        const f = x.frames, td = x.tides || {}, g = x.game || {};
+        (out.TD = out.TD || {})[p.label] = [td.scene == null ? null : td.scene ? 1 : 0, f.p50, f.p95, f.longest, f.over33, f.over50, f.work, f.lag, g.busy ?? null, g.script ?? null,
+          td.under == null ? null : td.under ? 1 : 0, td.over == null ? null : td.over ? 1 : 0, td.deck ? td.deck.path ?? null : null, td.deck ? td.deck.copies ?? null : null, f.over100 ?? null];
+        /* the deck's patch path (the deck thread, 13 Dec 13:21 UTC): frames with one strip read, boxes put, pixels read,
+           the strip target's bytes, frames that took the whole copy anyway, and whether a fault sent it to the copy */
+        const dk = td.deck || null;
+        if (dk && (dk.reads != null || dk.patches != null || dk.fulls != null || dk.dropped != null))
+          (out.DK = out.DK || {})[p.label] = [dk.reads ?? null, dk.patches ?? null, dk.patchPx ?? null, dk.stripBytes ?? null, dk.fulls ?? null, dk.dropped ? 1 : 0, x.frames.frames ?? null];
+      }
+      /* the board's picture peak (what a match held) against the frame rate, on the C and G steps and the worst cases
+         (Integration, 12 Dec 18:07 UTC): held at the warm pass's end and at the end, the stage's texMb and its peak,
+         and the frame rate of the warm pass and of the measured window with each one's slowest whole second */
+      if ((p.label === "C1" || p.label === "C2" || p.tides || p.g || p.dir || p.kind === "worst" || p.kind === "big") && (x.held || x.heldWarm)) {
+        const w = x.warmFrames || {}, f = x.frames || {}, dr = x.drawn || {}, t = x.tex || {};
+        (out.H = out.H || {})[p.label] = [x.heldWarm ? x.heldWarm.mb : null, x.held ? x.held.mb : null, R1(dr.texMb), t.peakMb ?? null, R1(w.fps), w.minSec ?? null, R1(f.fps), f.minSec ?? null,
+          w.longest ?? null, w.over50 ?? null, t.evicted ?? null, t.overMb ?? null];
+      }
+      if (x.cel) {
+        const k = x.cel.ko || {}, o = x.cel.ovation || {}, g = x.cel.gaps || {}, n = kind => (x.cel.played || []).filter(v => v === kind).length;
+        (out.C = out.C || {})[p.label] = [x.cel.on ? 1 : 0, n("ko"), n("win"), k.over33, k.over50, k.longest, k.fps, o.over33, o.over50, o.longest, o.fps, g.over33, g.longest, g.fps, R1(x.cel.texMb)];
+        /* the knockout's way as the stage played it (the knockout thread, 13 Dec: 'flash' leaves passes 0 and counts
+           flashes; passes above 0 is the full knockout): way, and over the run passes, flashes, knockouts */
+        const e0 = x.cel.start || {}, e1 = x.cel.end || null, dlt = kk => e1 && Number.isFinite(e1[kk]) ? e1[kk] - (Number.isFinite(e0[kk]) ? e0[kk] : 0) : null;
+        if (e1) (out.CW = out.CW || {})[p.label] = [e1.way ?? null, dlt("passes"), dlt("flashes"), dlt("ko")];
+        /* (the deck's lower passes and copies inside the knockout windows and the Ovation window, summed) */
+        const dw = x.cel.deck;
+        if (dw) (out.CD = out.CD || {})[p.label] = [dw.ko.lows, dw.ko.copies, dw.ko.n, dw.ovation.lows, dw.ovation.copies, dw.ovation.n];
+      }
+      /* (with the page's frames in the 2 s after the stage hears the loss and after the context is back: longest gap,
+         frames, first frame's wait, and when the stage heard it) */
+      /* THE 60 FPS TUNING's signs (lab.js gpuNow): the cells rule's answer (1/0), the corner grid, the lays round the
+         patches as one mesh / a piece at a time / meshes written (since the stage began), the show lights' parts the
+         Surface took (B beams, M dust, G glass, S glint, O moment light) */
+      if (x.gpu) { const gp = x.gpu, b = v => v == null ? null : v ? 1 : 0, SH = { beams: "B", motes: "M", glass: "G", sheen: "S", mood: "O" };
+        (out.GP = out.GP || {})[p.label] = [b(gp.iso), gp.sub ?? null, gp.mesh ?? null, gp.cut ?? null, gp.write ?? null, Array.isArray(gp.show) ? gp.show.map(k => SH[k] || k).join("") : null, b(gp.told), b(gp.cells), b(gp.tk)]; }
+      /* THE TRICK LOOKS' PAIR (lab.js trickRun): the Surface's trickOn, the Tricks cast, then [fps, p95, longest, over 33,
+         over 50 ms] over all the Tricks' windows (landing to +3.2 s; Freeze Pop 7.4, Blizzard 6.4), over their aims and over
+         the calm boards between; each Trick's [fps, longest, over 33]; the effects' word on the looks [told, figures,
+         missed, refused] and the stage's [draws, uploads]; shader programs made inside the run [n, ms]; texture MB */
+      if (x.trick) { const k = x.trick, w = v => v && v.frames ? [v.fps ?? null, v.p95 ?? null, v.longest ?? null, v.over33 ?? null, v.over50 ?? null] : null, fl = k.fx || {}, lk = k.looks || {};
+        (out.TK = out.TK || {})[p.label] = [k.on == null ? null : k.on ? 1 : 0, k.cast ?? null, w(k.tk), w(k.aim), w(k.gaps),
+          Object.fromEntries(Object.entries(k.each || {}).map(([c, v]) => [c, [v.fps ?? null, v.longest ?? null, v.over33 ?? null]])),
+          [fl.told ?? null, fl.figs ?? null, fl.miss ?? null, fl.refused ?? null, lk.draws ?? null, lk.uploads ?? null], k.compiles ? [k.compiles.n, k.compiles.ms] : null, R1(k.texMb), k.skipped || 0,
+          k.hash == null ? null : k.hash ? 1 : 0, k.keep || null]; }
+      /* THE DISPLAY'S OWN PACE (mode hz, lab.js paceOf), on a step that set a pace word: the word, the screen's period
+         (ms), the rule (most a second; f every frame, e an even step only), the board's period at the window's end (ms;
+         0 THE CAP's own clock), the full rate held (1/0), times given back, seconds to earn it, the board's draws a
+         second in the window, its draws 1, 2, 3 and 4+ screen frames apart, the six commonest gaps [ms, draws], and the
+         window's seconds by the rate drawn (the frame report's cap) */
+      if (x.pace && p.pace) { const pc = x.pace, ru = pc.rule;
+        (out.PC = out.PC || {})[p.label] = [pc.word || "", pc.vs, ru ? ru.max + (ru.force ? "f" : "") + (ru.even ? "e" : "") : null, pc.T, pc.full, pc.lost, pc.wait, pc.dps, pc.k, pc.top, pc.rates]; }
+      /* (the deck's late reads brought in, the boxes put at the last read, and the patch way's page-thread ms) */
+      { const dk = x.tides && x.tides.deck; if (dk && (dk.lates != null || dk.ms)) (out.DL = out.DL || {})[p.label] = [dk.lates ?? null, dk.boxes ?? null, dk.ms || null]; }
+      if (x.loss) { const gw = w => w ? [w.maxGap, w.frames, w.firstMs, w.heardMs] : null;
+        out.X = [x.loss.restoreMs, x.loss.firstRenderMs, x.loss.picsBefore, x.loss.picsAfter, REND[x.loss.rend] || x.loss.rend || null, x.loss.fallback ? 1 : 0, gw(x.loss.lostGap), gw(x.loss.backGap)]; }
+      /* THE NEXT ROUND (deck/): the measured window's own counts, lab.js measure's win: the marks in the scene (1/0,
+         null for a build without them); the page's texture uploads [n, MB], compressed [n, MB], readPixels [n, ms] and
+         getBufferSubData [n, ms] (null where the step did not count them); the deck's frames with a strip read, boxes
+         put, frames with the whole copy and late reads in the window, and its path; the window's seconds */
+      if (x.win) { const w = x.win; (out.UP = out.UP || {})[p.label] = [w.marks ?? null, w.up || null, w.deck || null, w.secs ?? null]; }
+      /* (the adaptive steps, PR 839: probe().adapt at the window's end [on, k, still, n, the log's last eight] and the
+         share of density the board drew at, lowest: parkRenderer().scale) */
+      if (x.win && (x.win.adapt || (x.drawn && x.drawn.scale != null && p.dir && /^a[01]\/$/.test(p.dir)))) (out.AQ = out.AQ || {})[p.label] = [x.win.adapt || null, x.drawn ? x.drawn.scale ?? null : null];
+      /* THE DECK WITH NO READ-BACK (deck2/): the why-sampler's out() on P ({f, r, n, L, E}), or bitmapCheck() at the
+         window's start and end on B and BP ({a, z}, each {p: path, d: deck opaque share, s: stage's}) */
+      if (x.win && x.win.why) (out.WH = out.WH || {})[p.label] = x.win.why;
+      /* (the home screen and back: [went (1, 0, -1 simulated), ms away, ms until it went, the 5 s before and the 5 s after
+         [fps, p95, longest, over 50], bitmapCheck before and after, the tester's answer y / n / ? / null]) */
+      if (x.home) { const h = x.home, fw = f => f ? [R1(f.fps), f.p95 ?? null, f.longest ?? null, f.over50 ?? null] : null;
+        (out.HM = out.HM || {})[p.label] = [h.hid, h.awayMs, h.waitMs, fw(h.before), fw(h.after), h.a || null, h.z || null, h.ans]; }
+      /* (the graphics reset with the board kept, lab.js backRun: the stage's counts [lost, restored, backs, backMs,
+         backCapped, faults, fallen, away], the renderer, figures and drawn at the end, the ms from the context's return
+         to the board back whole as the page saw it, the board half a second into the lost second [away, lost, figures,
+         drawn, the board's canvases], and the 10 s before and after [fps, p95, longest, over 50]) */
+      if (x.back) { const b = x.back, fw = f => f ? [R1(f.fps), f.p95 ?? null, f.longest ?? null, f.over50 ?? null] : null, m = b.mid;
+        (out.CB = out.CB || {})[p.label] = [b.err || null, [b.lost, b.restored, b.backs, b.backMs, b.capped, b.faults, b.fallen ? 1 : 0, b.away ? 1 : 0], REND[b.rend] || b.rend || null, b.figures, b.drawn, b.backAtMs,
+          m ? [m.away, m.lost, m.figures, m.drawn, m.plain] : null, fw(b.before && b.before.frames), fw(x.frames)]; }
+      if (x.scale) out.S = x.scale.by;
+      if (x.touch) (out.T = out.T || {})[p.label] = [x.touch.p50, x.touch.p95, x.touch.events];
+      if (x.long && r.mode === "heat") {
+        /* (the sustained-play check: a row a match: its number, minute, page fps, board draws a second, the seconds by the
+           rate drawn ("90:40 60:2"), the full rate held at its end (1/0), given back so far, the slowest second, p95,
+           frames over 33 and 50 ms, longest, adaptive steps ("d1+still", density), battery %, texture MB, and the window's
+           drawn time at the full look, d1, d2 and the life held still, whole percents) */
+        const rs = m => m.rates ? Object.entries(m.rates).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ":" + v).join(" ") : null;
+        out.Lh = { m: x.long.matches.map(m => [m.n, R1(m.at / 60), R1(m.fps), m.dps ?? null, rs(m), m.full ?? null, m.given ?? null, m.minSec ?? null, m.p95, m.over33 ?? null, m.over50, m.longest,
+          m.adapt ? [m.adapt[0] || "", m.adapt[1]] : null, m.battery, R1(m.texMb), m.lv || null]), b: [x.long.battery0, x.long.battery1], wl: x.long.wakeLock ? 1 : 0, p: p.pace || "" };
+      } else if (x.long) out.Lg = { m: x.long.matches.map(m => [m.n, R1(m.fps), m.p95, m.longest, R1(m.texMb), m.heapMb, m.battery]), b: [x.long.battery0, x.long.battery1], wl: x.long.wakeLock ? 1 : 0 };
+      /* THE OVATION STORM (folder storm/): the arm, the form each storm played (its frame rate and lowest second, a miss of
+         the floor), the Ovation window's frames, the WebGPU form's device (ready, why, plays, frames, lost, errors, the
+         submit's mean and worst ms, its picture MB) and the WebGL form's frames */
+      if (x.cel && x.cel.storm) {
+        const sm = x.cel.storm, e = sm.end || {}, g = e.gpu || null, o = x.cel.ovation || {}, FORM = { webgpu: "G", webgl: "L", handed: "H" };
+        (out.ST = out.ST || {})[p.label] = [sm.arm, e.on == null ? null : e.on ? 1 : 0, (e.runs || []).map(u => [FORM[u.form] || u.form, u.fps, u.low, u.missed ? 1 : 0]),
+          [o.fps ?? null, o.p95 ?? null, o.longest ?? null, o.over33 ?? null, o.over50 ?? null],
+          g ? [g.ready ? 1 : 0, g.why || "", g.plays, g.frames, g.lost, g.errors, R1(g.submitMs), R1(g.worstSubmitMs), R1(g.targetMb), g.n] : null,
+          e.gl ? [e.gl.frames, e.gl.last] : null, e.back || 0];
+        if (g && g.info && out.gi == null) out.gi = [g.info, g.format, g.fb];
+      }
+      if (x.engine && x.engine.initMs != null && out.ei == null) out.ei = x.engine.initMs;
+      if (x.startGl && out.sg == null && p.arm === "gpu") out.sg = [x.startGl.n, x.startGl.ms, x.startGl.max];
+    });
+    return out;
+  }
+
+  /* ---- screens ---- */
+  function startScreen(r) {
+    const dev = window.HRProbes ? window.HRProbes.device() : null;
+    const full = planFor(START_MODE, dev);
+    const has = r && r.id === EXPORT && Array.isArray(r.results) && r.results.length;
+    /* a round that stopped partway (the browser or the phone stopped it): carry on from the first step without a result */
+    const plan = r && r.id === EXPORT && Array.isArray(r.plan) && r.plan.length && r.doneAt == null && (r.mode === "full" || r.mode === "ko" || r.mode === "fix" || r.mode === "tune" || r.mode === "lights" || r.mode === "looks" || r.mode === "hz" || r.mode === "deck" || r.mode === "tricks" || r.mode === "heat" || r.mode === "deck2" || r.mode === "tricks2" || r.mode === "storm") ? r.plan : null;
+    const next = plan ? plan.findIndex((p, i) => !(r.results || [])[i]) : -1;
+    /* (the faster screens' check: the screen's refresh rate set to its highest first, and the rate the page gets shown) */
+    const hzMode = START_MODE === "hz" || START_MODE === "heat", heatMode = START_MODE === "heat";
+    app.innerHTML = `
+      <h1>Phone check: the light storm, falling</h1>
+      <p>This page plays short test matches of Hype Rivals and measures how smoothly this phone draws them. There is no account, no game server and nothing to buy: the matches are played by the page itself.</p>
+      <div class="card">
+        <p><b>Before you start</b></p>
+        ${hzMode ? `<p>Set the screen's refresh rate to its highest (Settings, Display, Refresh rate: 90, 120 or 144 Hz, not Standard or Auto) and turn battery saver off.</p>` : ""}
+        ${heatMode ? `<p><b>This check plays matches for 30 minutes without a break</b>, to see whether the phone stays smooth as it warms${PACE_Q === "60" ? " (this link holds the board to 60 frames a second, to compare)" : ""}. Start with a cool phone: rested 20 minutes with the screen off and not charging, battery above 50%. Hold it or lay it on a table as you would to play, out of a thick case.</p>` : ""}
+        ${START_MODE === "deck2" && iOS ? `<p>The last step (BH) asks you to go to the home screen for about 5 seconds, come back, and then answer one question. Everything else runs by itself.</p>` : ""}
+        ${START_MODE === "storm" ? `<p>Each step plays a short match that ends with you winning a stage. On the steps that say <b>light storm</b>, watch that stage when you win it: a column of light should rise from it, spin into a ring, then burst and fall down as glitter toward your side, in front of the curtain but never covering the performers. When you send the results, say in a few words how it looked, and whether anything looked wrong.</p>` : ""}
+        ${START_MODE === "deck" && iOS ? `<p>On steps M1 and M2, watch the small marks on the board: the level circles, the Show Time bars and the Hype meters. If any looks missing, doubled or in the wrong place, say so when you send the results.</p>` : ""}
+        <p>Close other apps. Turn the screen brightness to the middle. If the battery is above 30%, unplug the charger. Keep the screen on and the page open until it says Done. Don't touch the screen unless the page asks you to.</p>
+        <p class="muted">Found: ${esc(WHERE_WORDS[where])}.</p>
+        ${hzMode ? `<p id="hzRate" class="muted">Measuring this screen...</p>` : ""}
+      </div>
+      ${next >= 0 ? `<button id="cont">Continue the check from step ${next + 1} of ${plan.length}</button>` : ""}
+      <button id="go"${next >= 0 ? ` class="second"` : ""}>${next >= 0 ? "Start the check again from the beginning" : `Start the check (about ${minutesOf(full)} minutes)`}</button>
+      <button id="long" class="second">30-minute run (only when asked)</button>
+      ${HEADROOM_URL && !HEADROOM_URL.startsWith("__") ? `<button id="head" class="second">Graphics headroom test (only when asked)</button>` : ""}
+      ${has ? `<button id="last" class="second">Show the last results</button>` : ""}
+      <p class="muted">Nothing is sent anywhere by this page. At the end it shows a link with the results for you to send back.</p>`;
+    document.getElementById("go").onclick = () => begin(START_MODE);
+    const c = document.getElementById("cont");
+    if (c) c.onclick = () => { if (r.started) delete r.started[next]; delete r.hop; write(r); between(r, next); };
+    document.getElementById("long").onclick = () => begin("long");
+    const h = document.getElementById("head"); if (h) h.onclick = () => location.assign(abs(HEADROOM_URL));
+    const l = document.getElementById("last"); if (l) l.onclick = () => resultsScreen(read());
+    const hzEl = document.getElementById("hzRate");
+    if (hzEl) screenRate(1500).then(s => {
+      if (!s.hz) { hzEl.textContent = "Could not measure this screen."; return; }
+      hzEl.innerHTML = `This screen gives the page <b>${esc(s.hz)}</b> frames a second.` + (s.hz <= 62 ? " At 60 this check shows no difference: turn the refresh rate up first if the phone has a setting for it, then open this page again." : "");
+    });
+  }
+  /* the screen's own rate as the page's frames come (the faster screens' check): the median gap between two animation
+     frames over ms, and the frames a second it makes */
+  function screenRate(ms) {
+    return new Promise(res => {
+      const gaps = [], t0 = performance.now();
+      let last = 0;
+      const tick = t => {
+        if (last) gaps.push(t - last);
+        last = t;
+        if (performance.now() - t0 < ms) { requestAnimationFrame(tick); return; }
+        gaps.sort((a, b) => a - b);
+        const med = gaps.length ? gaps[gaps.length >> 1] : 0;
+        res({ ms: med ? Math.round(med * 100) / 100 : null, hz: med ? Math.round(1000 / med) : null, n: gaps.length });
+      };
+      requestAnimationFrame(tick);
+    });
+  }
+
+  async function begin(mode) {
+    app.innerHTML = `<h1>Getting ready</h1><p id="st">Checking this phone...</p><p class="muted">This takes up to a minute.</p>`;
+    const st = document.getElementById("st");
+    const over = {};
+    for (const k of ["warm", "settle", "secs", "minutes", "play", "auto", "stormN"]) if (Q.has(k)) over[k] = Q.get(k);
+    const dev = window.HRProbes ? window.HRProbes.device() : null;
+    const r = { id: EXPORT, v: 1, mode, where, startedAt: Date.now(), over, probes: {}, results: [], started: {} };
+    if (mode === "fix" || mode === "tune" || mode === "lights" || mode === "looks" || mode === "deck" || mode === "tricks" || mode === "deck2" || mode === "tricks2") r.phone = phoneOf(dev);
+    write(r);
+    r.probes.device = dev;
+    /* (the faster screens' check: the screen's rate the page gets, before any match) */
+    if (mode === "hz" || mode === "heat") { st.textContent = "Measuring this screen..."; try { r.probes.hz = await screenRate(2000); } catch (_) { r.probes.hz = null; } }
+    st.textContent = "Checking the browser's cache...";
+    /* (the knockout variants' and the final check's plans have no probes: the main round has them) */
+    if (mode !== "ko" && mode !== "fix" && mode !== "tune" && mode !== "lights" && mode !== "looks" && mode !== "hz" && mode !== "deck" && mode !== "tricks" && mode !== "heat" && mode !== "deck2" && mode !== "tricks2" && mode !== "storm") try { r.probes.cacheOnly = window.HRCacheOnly ? await window.HRCacheOnly("probe/cannonball-coyote-1-58.webp") : null; } catch (e) { r.probes.cacheOnly = { verdict: "other", err: String(e && e.message || e).slice(0, 80) }; }
+    if (mode !== "long" && mode !== "ko" && mode !== "fix" && mode !== "tune" && mode !== "lights" && mode !== "looks" && mode !== "hz" && mode !== "deck" && mode !== "tricks" && mode !== "heat" && mode !== "deck2" && mode !== "tricks2" && mode !== "storm") {
+      try {
+        r.probes.resize = await window.HRProbes.resize(["probe/bruno-the-bear-1-175.webp", "probe/balloon-vendor-2.webp", "probe/cannonball-coyote-1-58.webp"],
+          (file, s) => { st.textContent = "Checking how this browser shrinks pictures (" + String(file).split("/").pop().split("-")[0] + ", " + s + ")..."; });
+        delete r.probes.resize.rows;
+      } catch (e) { r.probes.resize = { err: String(e && e.message || e).slice(0, 80) }; }
+    }
+    /* (the storm round: does this browser have WebGPU, and does a device come up) */
+    if (mode === "storm") { st.textContent = "Checking this phone's graphics..."; try { r.probes.webgpu = window.HRProbes && window.HRProbes.webgpu ? await window.HRProbes.webgpu() : null; } catch (e) { r.probes.webgpu = { why: "err " + String(e && e.message || e).slice(0, 60) }; } }
+    st.textContent = "Getting the game's files ready...";
+    let planned = planFor(mode, dev);
+    /* (the cloud check may play a few steps only: ?only=Y1,X1) */
+    if (Q.has("only")) { const only = new Set(Q.get("only").split(",")); planned = planned.filter(p => only.has(p.label)); }
+    r.sw = await serviceWorkerReady([...new Set(planned.map(p => p.dir).filter(Boolean))]);
+    r.plan = r.sw.ok ? planned : [];
+    if (!r.sw.ok) r.mode = "probes";
+    write(r);
+    if (!r.plan.length) { r.doneAt = Date.now(); write(r); return resultsScreen(r); }
+    return between(r, 0);
+  }
+
+  async function between(r, i) {
+    trace("between", i);
+    if (i >= r.plan.length) { r.doneAt = Date.now(); write(r); return resultsScreen(r); }
+    const p = r.plan[i], auto = r.over && r.over.auto === "1";
+    let left = auto ? 1 : 3, paused = false;
+    app.innerHTML = `<h1>Step ${i + 1} of ${r.plan.length}</h1><p>${esc(p.title)}</p><div class="big" id="cd">${left}</div>
+      <p class="muted">${p.kind === "scale" || p.kind === "touch" || p.kind === "long" ? "This step needs you: the page will tell you what to do." : "Don't touch the screen while the match plays."}</p>
+      <button id="pause" class="second">Pause</button><button id="stop" class="second" hidden>Stop here and show the results</button>`;
+    const cd = document.getElementById("cd"), pb = document.getElementById("pause"), sb = document.getElementById("stop");
+    pb.onclick = () => { paused = !paused; pb.textContent = paused ? "Continue" : "Pause"; sb.hidden = !paused; cd.textContent = paused ? "Paused" : String(left); };
+    sb.onclick = () => { r.stoppedAt = i; r.doneAt = Date.now(); write(r); resultsScreen(r); left = -1; };
+    while (left > 0 || paused) { await sleep(1000); if (left < 0) return; if (!paused) { left--; cd.textContent = String(Math.max(0, left)); } }
+    if (left < 0) return;
+    const fields = Object.assign({}, p, r.over || {});
+    if (p.kind !== "long") { delete fields.minutes; delete fields.play; }
+    r.plan[i] = fields;
+    write(r);
+    /* (the deck thread's bare page: its own folder, its result written into this row by bare-hook.js) */
+    if (p.kind === "bare") {
+      const bq = new URLSearchParams({ run: String(i), ret: abs("index.html?next=" + (i + 1)), key: KEY });
+      if (fields.auto === "1") bq.set("auto", "1");
+      trace("go", i);
+      location.replace(abs(BARE_URL + (BARE_URL.includes("?") ? "&" : "?") + bq));
+      return;
+    }
+    const q = new URLSearchParams({ run: String(i), board: "park", match_renderer: p.arm === "gpu" ? "gpu" : "off", ret: abs("index.html?next=" + (i + 1)) });
+    if (fields.auto === "1") q.set("auto", "1");
+    if (p.cel != null) q.set("celebrate", String(p.cel));
+    trace("go", i);
+    /* (a step of a second build plays from that build's folder: p.dir) */
+    location.replace(abs((p.dir || "") + "play.html?" + q));
+  }
+
+  async function resultsScreen(r) {
+    const short = shortOf(r);
+    const code = await pack(short);
+    const link = abs("r.html#" + code);
+    const rows = (r.plan || []).map((p, i) => {
+      const x = (r.results || [])[i];
+      if (!x) return `<tr><td>${esc(p.label)}</td><td colspan="4" class="muted">not run</td></tr>`;
+      if (x.err) return `<tr><td>${esc(p.label)}</td><td colspan="4" class="bad">${esc(x.err === "reloaded" ? "the page was restarted by the browser" : x.err)}</td></tr>`;
+      const f = x.frames || {}, dr = x.drawn || {};
+      const what = x.pace && p.pace ? `the board drew ${x.pace.dps ?? "-"} a second${x.pace.full ? " (full rate earned)" : ""}` : x.trick ? `Tricks: ${x.trick.tk?.fps ?? "-"} frames a second, slowest ${x.trick.tk?.longest ?? "-"} ms` : x.cel && x.cel.storm ? `your Ovation: ${x.cel.ovation?.fps ?? "-"} frames a second${(x.cel.storm.end?.runs || []).length ? ", light storm " + x.cel.storm.end.runs[x.cel.storm.end.runs.length - 1].form : ""}` : x.cel ? `knockouts: slowest ${x.cel.ko?.longest ?? "-"} ms` : x.scale ? "sharpness answers saved" : x.touch ? `touch to screen ${x.touch.p95 ?? "-"} ms` : x.long ? `${x.long.matches.length} matches` : x.loss ? `back in ${x.loss.restoreMs ?? "-"} ms` : "";
+      return `<tr><td>${esc(p.label)}</td><td>${esc(dr.rend || "-")}</td><td>${f.fps ?? "-"}</td><td>${f.longest ?? "-"}</td><td>${esc(what || (x.errorCount ? x.errorCount + " errors" : ""))}</td></tr>`;
+    }).join("");
+    app.innerHTML = `<h1>Done</h1>
+      <p><b>Tap "Copy the results link" and send the link in a message to the person who asked you to run this check.</b></p>
+      <button id="copy">Copy the results link</button>
+      <textarea id="code" readonly>${esc(link)}</textarea>
+      <p class="muted" id="cst">If copying does not work, press and hold the box above, Select all, Copy. Or take a screenshot of this whole screen.</p>
+      <button id="share" class="second">Share the full results as a file</button>
+      ${r.plan && r.plan.length ? `<h2>What was measured</h2><table><tr><th>Step</th><th>Drawn with</th><th>Frames a second</th><th>Slowest frame, ms</th><th></th></tr>${rows}</table>` : ""}
+      ${r.sw && !r.sw.ok ? `<p class="muted">The test matches could not run in this browser (${esc(r.sw.why)}). The quick checks ran and are in the link.</p>` : ""}
+      <button id="again" class="second">Back to the start</button>`;
+    const ta = document.getElementById("code"), cst = document.getElementById("cst");
+    document.getElementById("copy").onclick = async () => {
+      let ok = false;
+      try { await navigator.clipboard.writeText(link); ok = true; } catch (_) { }
+      if (!ok) { try { ta.focus(); ta.select(); ok = document.execCommand("copy"); } catch (_) { } }
+      cst.textContent = ok ? "Copied. Paste it into a message and send it." : "Copying did not work here: press and hold the box, Select all, Copy, or take a screenshot.";
+    };
+    document.getElementById("share").onclick = async () => {
+      const name = `phone-check-${where}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.json`;
+      const blob = new Blob([JSON.stringify(Object.assign({}, r, { export: EXPORT }), null, 1)], { type: "application/json" });
+      try {
+        const file = new File([blob], name, { type: "application/json" });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: "Phone check results" }); return; }
+      } catch (_) { }
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    };
+    document.getElementById("again").onclick = () => startScreen(read());
+    window.__round = { done: true, short, link, code };
+  }
+
+  /* ---- where the page is in the round ---- */
+  const r = read();
+  if (Q.has("next") && r.id === EXPORT && Array.isArray(r.plan)) {
+    const n = Number(Q.get("next"));
+    /* a run that did not write its result (it never got there) */
+    if (n > 0 && !(r.results || [])[n - 1]) { r.results[n - 1] = { err: "no result", note: "the run did not finish" }; write(r); }
+    if (r.hop && r.hop.run === n - 1 && r.results[n - 1] && typeof r.results[n - 1] === "object") { r.results[n - 1].hopMs = Date.now() - r.hop.at; }
+    if (r.hop) { delete r.hop; write(r); }
+    between(r, n);
+  } else if (Q.get("auto") === "1") begin(Q.get("mode") || "full");
+  else startScreen(r);
+})();
+</script>
+</body>
+</html>
