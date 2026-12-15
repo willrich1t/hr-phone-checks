@@ -1,0 +1,476 @@
+{
+  "version": "hype.v2",
+  "codename": "standing-ovation",
+  "launch_note": "Pre-production first launch. This contract supersedes every v1 match/card definition; no v1 content migrates. The switch is atomic: v1 spec/skills/definitions/fixtures/assets are deleted in the same change that lands v2. The dark-launch flag means 'v2 matchmaking on/off', never 'route matches through v1' — the no-parallel-resolver rule stands.",
+  "stages": [
+    "stage_1",
+    "stage_2",
+    "stage_3"
+  ],
+  "stage_naming": "generic_numbers_arena_skins_own_flavor",
+  "deck_size": 8,
+  "hand_size": 4,
+  "next_preview_count": 1,
+  "starting_energy": 5,
+  "energy_cap": 10,
+  "tick_ms": 100,
+  "entrance_ms": 1000,
+  "regulation_ms": 180000,
+  "overtime_end_ms": 300000,
+  "phases": [
+    {
+      "id": "opening_act",
+      "start_ms": 0,
+      "end_ms": 120000,
+      "energy_multiplier": 1
+    },
+    {
+      "id": "main_event",
+      "start_ms": 120000,
+      "end_ms": 240000,
+      "energy_multiplier": 2
+    },
+    {
+      "id": "grand_finale",
+      "start_ms": 240000,
+      "end_ms": 300000,
+      "energy_multiplier": 3
+    }
+  ],
+  "phase_multiplier_applies_to": [
+    "energy_generation"
+  ],
+  "hype_generation_multiplier": "never — Hype rates, Bursts, and Crowd Pops are wall-clock constants in every phase",
+  "energy_model": {
+    "base_ms_per_energy": 2800,
+    "accrual": "exact_rational: accumulate energy_multiplier units per elapsed ms using the multiplier of the interval being integrated; grant 1 Energy per 2800 accumulated units",
+    "paused_at_cap": true,
+    "at_cap": "the fractional unit accumulator is DISCARDED while Energy sits at the cap (not banked); accrual restarts from zero the moment Energy drops below the cap"
+  },
+  "ovation": {
+    "crowd_tiers": [
+      {
+        "tier": 1,
+        "arenas": [
+          1,
+          2,
+          3
+        ],
+        "crowd": 220
+      },
+      {
+        "tier": 2,
+        "arenas": [
+          4,
+          5,
+          6
+        ],
+        "crowd": 240
+      },
+      {
+        "tier": 3,
+        "arenas": [
+          7,
+          8,
+          9
+        ],
+        "crowd": 270
+      },
+      {
+        "tier": 4,
+        "arenas": [
+          10,
+          11,
+          12
+        ],
+        "crowd": 290
+      },
+      {
+        "tier": 5,
+        "arenas": [
+          13,
+          14,
+          15
+        ],
+        "crowd": 305
+      },
+      {
+        "tier": 6,
+        "arenas": [
+          16,
+          17,
+          18
+        ],
+        "crowd": 320
+      }
+    ],
+    "match_tier_rule": "arena_of_average_trophies_of_both_players",
+    "equalized_modes": {
+      "standard_level": 9,
+      "crowd": 270,
+      "crowd_must_equal_tier": 3
+    },
+    "warning_share_bp": 8000,
+    "trigger": "instant_atomic_latch",
+    "latch_rule": "a card's effect list is atomic; meters are checked immediately after every atomic effect (and at every exact continuous-crossing millisecond); a latched crossing can never be erased by later same-timestamp events; the stage closes before the next independently ordered event; deaths and Finales caused by the same effect resolve per resolution_model.death_and_finale_transaction — a latching stage cancels every queued unfired Finale anchored to it",
+    "banked_hype_unraidable_v2_0": true,
+    "on_ovation": [
+      "retire_all_acts_both_sides_silently_no_finales",
+      "stage_closed_crown_crowd_floods_in",
+      "layout_stable",
+      "overflow_recorded_wasted",
+      "pending_local_tricks_aimed_at_it_fizzle_visibly",
+      "entering_acts_retire_with_it_no_refund_requires_unmistakable_danger_ui_above_90_percent",
+      "queued_unfired_finales_anchored_to_the_closing_stage_are_cancelled_its_meters_freeze",
+      "no_global_pause: the celebration is a local overlay on the closed stage; the other stages keep playing in real time",
+      "every_zone_attached_to_the_closing_stage_is_removed"
+    ],
+    "ovations_to_win": 2,
+    "contested_at_crowd": {
+      "when": "both meters cross the Crowd in the same atomic effect or the same exact continuous millisecond with exactly equal totals",
+      "state": "both meters clamp to Crowd; the stage stays open in the ContestedAtCrowd state",
+      "resolution": {
+        "evaluated": "per subsequent atomic effect or continuous interval, comparing raw Hype deltas earned on that stage since the tie — measured by CONTEST-LOCAL integer accumulators initialized to ZERO when the tie latches; pre-tie DIV/MOD remainders never count toward the contest (meters re-clamp to Crowd whenever the state persists)",
+        "one_positive_one_zero": "the positive side wins the stage",
+        "both_positive_unequal": "the greater raw delta wins the stage",
+        "both_positive_equal": "remain contested; both meters re-clamp to Crowd",
+        "both_zero": "remain contested"
+      },
+      "precedence": "at 1-1 Ovations, ContestedAtCrowd takes precedence over the decisive-draw rule; the match continues until one player takes the stage or the overtime limit expires"
+    }
+  },
+  "endings": {
+    "instant_win_any_time": "second_ovation",
+    "regulation_check": "most_ovations_wins_1_0_wins",
+    "overtime": "sudden_death_first_ovation_wins",
+    "final_tiebreak_order": [
+      "most_ovations",
+      "highest_single_open_stage_hype",
+      "total_hype_open_stages",
+      "true_draw"
+    ],
+    "simultaneity": {
+      "same_stage_same_instant_unequal": "greater total wins (exact-millisecond adjudication makes this the earlier crosser in continuous flow)",
+      "same_stage_same_instant_equal": "ContestedAtCrowd state (see ovation.contested_at_crowd)",
+      "same_player_two_ovations_same_instant": "legitimate_win",
+      "both_players_decisive_ovations_same_atomic_instant": "true_draw"
+    },
+    "horn_rule": "clock decisions run AFTER every scheduled effect due at that boundary and BEFORE new commands (boundary step 8): an Ovation earned by a due effect at exactly 180000ms is a regulation Ovation and can create the 1-1 tie that starts overtime; a command arriving at exactly 180000ms in a decided match is rejected by the horn; sudden-death golden Ovation applies ONLY to Ovations latched strictly after the regulation horn has processed a tie (an engine 'overtime' flag, never a t >= 180000 comparison); the 5:00 horn works identically: the final interval [299900, 300000) integrates, every effect due at exactly 300000ms resolves, exact crossings latch (golden, since overtime is set) — and only THEN does the final tiebreak ladder run; commands are not accepted at 300000ms",
+    "overtime_energy_ruling": "OWNER-CONFIRMED (2026-08-07): exact Clash Royale curve — x2 Energy from the final regulation minute through overtime minute one (2:00-4:00), x3 Energy for the final overtime minute only (4:00-5:00), matching CR's double-elixir-into-OT with triple in the last OT minute. This SUPERSEDES the round-4 ruling that ran x3 for the entire overtime and rejected this curve; the reversal is deliberate, dated, and not an accidental divergence"
+  },
+  "resolution_model": {
+    "principle": "advance the OLD state across the elapsed interval before applying anything that happens AT the boundary; new state at time t can never affect the interval before t",
+    "boundary_order": [
+      "1_integrate_old_state_across_interval: Energy (old multiplier) and continuous Hype (old acts, old statuses) across [previous, t); Show Time decrements here too — an Act settling AT t was not active during the interval and loses nothing",
+      "2_adjudicate_continuous_crossings: if a meter crosses the Crowd inside the interval, advance only to the exact earliest millisecond, latch, and adjudicate before proceeding",
+      "3_phase_transitions_taking_effect_at_t",
+      "4_due_entrances_and_trick_resolutions_merged_in_authored_play_sequence_order (one queue; never 'all acts then all tricks'); after every atomic effect run the death_and_finale_transaction",
+      "5_due_pulses_and_spawns_in_deterministic_instance_order; transaction after each; a pulse or spawn due at a boundary where its Act is Frozen (including a Freeze applied earlier in this same boundary at step 4) does NOT fire — the due state is preserved and fires at the first unfrozen boundary; a Freeze ENDING exactly at this boundary means unfrozen (frozen_until <= t), so it fires; Startle never suppresses pulses or spawns",
+      "6_status_expiries: freeze, startle, zones (frozen_until <= t means unfrozen at t; a status window covers the interval [start, end) — integration must count its final tick)",
+      "7_show_time_expiry_batch: every settled Act whose Show Time reached zero during the interval enters ONE dying batch and resolves through the death_and_finale_transaction — a Finale cannot save an Act in its own batch",
+      "8_clock_checks: the horn — after scheduled effects, before new commands (see endings.horn_rule)",
+      "9_due_draws_in_play_order",
+      "10_commands_in_server_assigned_monotonic_sequence_order (arrival/transport order never decides gameplay)",
+      "11_retry_blocked_draws_the_moment_a_command_opens_hand_space (same timestamp, play order preserved)"
+    ],
+    "dying_state": "a lethal Cut immediately marks the Act as dying: a dying Act cannot pulse, spawn, produce Hype, or receive Encore; its Finale is queued; all deaths caused by one atomic effect are snapshotted together and their Finales resolve in deterministic instance order after that atomic effect",
+    "condition_timing": "all Entrance and Burst conditions (no_rival_act_here, no_other_friendly_act_here, ...) are evaluated at the exact settlement timestamp, after all earlier same-timestamp events in sequence order, immediately before the card applies its own Burst and rate; entering Acts count as Acts",
+    "integer_contract": "integer milliseconds, integer millihype remainders, round half up; the C# integer engine is the authoritative simulator — the Python tool is a reference balance approximation, not a parity oracle",
+    "death_and_finale_transaction": [
+      "1_apply: apply every operation of the atomic effect to all of its targets",
+      "2_latch: check both meters on every open stage; a latching stage closes NOW — every Act on it (dying or not, entering or settled) retires silently, every queued unfired Finale anchored to it is cancelled, and its meters freeze",
+      "3_snapshot_deaths: every Act at zero Show Time after step 1 that step 2 did not retire enters ONE dying batch together; a dying Act cannot pulse, spawn, produce Hype, receive Encore, or be aimed at",
+      "4_finales: remove the whole batch, then fire each removed Act's eligible Finale in instance-sequence order (oldest first); eligible = the Act had settled, was not Frozen at death, and its stage is still open; each Finale is its own atomic effect and RECURSES through this whole transaction — its latch, its dying batch, and that batch's Finales all resolve BEFORE the next Finale of the current batch fires; a Finale can never restore a batch-mate — the batch-mate is already gone"
+    ],
+    "pre_settlement": "an Act removed before its Entrance completes — lethal Cut, transit death, or stage closure — never settles: no Entrance Burst, no entrance effects, no Finale, no refund. Cuts and statuses APPLY to entering Acts immediately (they are targetable while entering)",
+    "selectors": {
+      "instance_sequence": "server-monotonic creation order; spawned and reborn units receive fresh sequences at creation",
+      "strongest": "highest current base+Crescendo rate (Freeze/Startle zeroing and Amp are ignored); tie: most remaining Show Time, then lowest instance sequence",
+      "newest": "highest instance sequence",
+      "least_show_time": "least remaining Show Time; tie: lowest instance sequence",
+      "coldest_stage": "open stage where the relevant owner's Hype meter is lowest; tie: lowest stage index",
+      "slip_away_destination": "the holder's owner's coldest OTHER open stage (same comparator, tie lowest stage index); if none exists the holder stays put",
+      "universal_rule": "every selector resolves identically on every client: comparator, then the declared tie-breaks, never randomness or arrival order"
+    },
+    "status_immunity": "an immunity (e.g. Snow Cone Yeti vs Freeze) negates ONLY the immune status operation; every other operation in the same Trick still applies; immunity never causes a fizzle",
+    "hype_accrual": {
+      "per": "ONE accumulator per (player, stage) meter — all of that player's sources on that stage pool into it",
+      "algorithm": "numerator = remainder + effectiveRateMilliHypePerSecond * elapsedMs; meterGainMilliHype = numerator DIV 1000; remainder = numerator MOD 1000",
+      "segmentation": "integrate piecewise at every rate-change boundary (settle, expiry, Cut death, Freeze/Startle apply+end, Amp source change, Crescendo step, movement) using the OLD summed rate for each segment",
+      "remainder_lifetime": "survives rate changes, buffs, Freeze/Startle (rate 0 accrues nothing but the remainder persists), movement, and Act death; never reset during a match; frozen with the meters when the stage closes",
+      "crossings": "threshold checks compare the integer meter after each accrual segment or instant grant; exact-crossing adjudication finds the earliest millisecond where the integer meter >= Crowd x 1000 millihype",
+      "rounding": "NO rounding in continuous integration — DIV/MOD only; ROUND_HALF_UP applies ONLY to authored-content level interpolation (l1..l15)"
+    },
+    "entrance_state": "static printed traits are active from card creation, DURING the Entrance: Shield, Sneak, Huge (and its movement immunity), immunities, targetability, presence for conditions. Dynamic behaviour begins only at settlement: Hype rate, Show Time countdown, Entrance Burst, entrance effects, pulses, spawns, Crescendo, Amp (giving AND receiving), and Finale eligibility",
+    "continuous_depletion": {
+      "rule": "Show Time depletes as ONE process per integration interval: natural depletion (1 s/s for SETTLED Acts; 0 while entering — the countdown starts at settlement) PLUS the sum of every active hostile Cut-Zone rate on the Act's stage. Zone Cuts DO apply to entering Acts (the general pre-settlement Cut rule); Shield absorbs the Zone portion, never the natural portion",
+      "death_batching": "Acts whose pooled depletion reaches zero DURING the interval collect in the step-7 expiry batch of that boundary — the exact engine finds the earliest millisecond and every Act reaching zero at that same millisecond forms ONE batch; the insertion order of multiple Zones (including opposing players' Zones) can NEVER matter",
+      "instant_cuts_differ": "an INSTANT Cut (Trick/Finale/pulse op) still marks a dying Act immediately inside its own atomic effect per dying_state — only continuous Zone depletion batches with natural expiry"
+    }
+  },
+  "card_cycle": {
+    "initial_order": "server-generated deterministic shuffle; the match commitment and replay header store BOTH the seed AND each player's final eight-card permutation; replays and clients consume the committed permutation directly and never regenerate it through a PRNG (cross-runtime PRNGs do not agree)",
+    "refill": "each play independently schedules one replacement draw exactly 1000ms later; pending draws resolve in play order; a draw due while the hand is full stays queued and fires the moment space opens",
+    "no_rng_after_initial_shuffle": true
+  },
+  "movement": {
+    "won_stages_illegal_destination": true,
+    "huge_immovable": true,
+    "attractions_immovable": true,
+    "played_movement_effects_require_printed_fallback": true,
+    "pulse_movement_may_idle_without_fallback": true,
+    "shove_destination": "open_stage_where_victim_owner_hype_is_lowest_EXCLUDING_its_current_stage (tie: lowest stage index); if no OTHER stage is open the movement fails and the printed fallback runs",
+    "transit_cost_seconds": 2,
+    "transit_note": "a moved Act loses 2s of Show Time (Shield absorbs it) — being dragged offstage mid-act costs the act",
+    "moved_act_keeps": [
+      "remaining_show_time",
+      "statuses",
+      "entrance_timer",
+      "pending_unit_aimed_locks (a moved target stays a valid lock; the Trick resolves at the target's current stage)"
+    ],
+    "semantics": "movement is INSTANTANEOUS for gameplay (the client animates, state changes atomically); relocation happens FIRST, then the 2s transit Cut applies at the destination; if the transit Cut (or anything later in the transaction) kills the moved Act, the DESTINATION stage is authoritative for its death and its Finale; an Act already marked dying is ineligible to be moved by any later operation in the same transaction"
+  },
+  "sizes": [
+    "regular",
+    "huge"
+  ],
+  "act_terminology": {
+    "act": "Performer or Attraction (spawned units are Performers)",
+    "rule": "every effect states whether it targets Acts, Performers, Attractions, or Crew members"
+  },
+  "spawned_unit_lifecycle": "a spawned Performer behaves exactly like a played Performer minus the hand/energy events: fresh deterministic instance ID, 1s Entrance, counts as presence and is targetable while entering, Show Time starts at settlement, no Finale of its own, removed-before-settle means it never fires anything",
+  "rebirth_lifecycle": "a rebirth Finale creates a fresh Performer instance on the same stage exactly like a spawned unit: new instance sequence, 1s Entrance, presence + targetable while entering, Show Time at settlement, no Finale and no further rebirth unless printed; the original's death is still a normal leave",
+  "aim_types": [
+    "stage",
+    "unit"
+  ],
+  "trick_scopes": {
+    "values": [
+      "local_stage",
+      "global_open_stages"
+    ],
+    "local_stage": "if the aimed stage closes before the Trick lands, the Trick fizzles visibly; Energy spent; card cycles",
+    "global_open_stages": "resolves over every stage that is open at settlement, regardless of the original drag anchor (The Grand Parade)"
+  },
+  "unit_aim_contract": {
+    "fields_required_per_targeted_effect": [
+      "target_relation",
+      "target_types",
+      "retarget_policy"
+    ],
+    "target_relation_values": [
+      "rival",
+      "friendly"
+    ],
+    "target_types_values": [
+      "performer",
+      "attraction",
+      "act"
+    ],
+    "sneak_untargetable_by_rival_unit_aim": true,
+    "slip_away": "consumed by the first rival unit-aimed Trick to RESOLVE against the holder (sequence order); that Trick fizzles and the holder hops to its owner's coldest OTHER open stage (tie: lowest stage index; stays if none)",
+    "legality_at_command": "validated on receipt (alive, relation, type, size, not sneak, stage open); illegal aims are rejected, no Energy spent",
+    "lock_rule": "the aimed instance is locked; a moved target remains a valid lock and the Trick resolves at its current stage (Crowd Pop lands there); if the target is gone or illegal at resolution the ENTIRE Trick fizzles visibly — Energy spent, card cycles, no silent retargeting, no partial resolution",
+    "why": "preserves aiming skill and enables expiry-baiting counterplay"
+  },
+  "keywords_core_taught_first": [
+    "hype",
+    "show_time",
+    "cut",
+    "crowd_pop",
+    "standing_ovation"
+  ],
+  "keywords_advanced_by_arena": [
+    "burst",
+    "crew",
+    "freeze",
+    "startle",
+    "amp",
+    "encore",
+    "shield",
+    "sneak",
+    "finale",
+    "crescendo",
+    "shove",
+    "magnet",
+    "zone",
+    "spawner",
+    "slip_away"
+  ],
+  "keyword_rules": {
+    "cut": "removes seconds of Show Time from an Act; Shield absorbs first; Cut seconds never scale with level",
+    "burst": "instant Hype at settlement (conditions evaluated at settlement, not at play); scales with level; never phase-multiplied; the 30% share cap applies to the ENTRANCE Burst of Performers/Attractions and to a Trick's total Crowd Pop share — Finale and pulse payloads are bounded by the pricing model and the solo-Ovation guard instead",
+    "crowd_pop": "a Trick's Burst for its caster on the stage where the Trick resolves; scales with level; never phase-multiplied; <= 30% of the Trick's priced value",
+    "crew": "N members, per-member stats and instance IDs, one card; printed Crew size is fixed while living member count falls; rival unit-aimed effects hit one member; stage-wide effects hit each member; each member counts as presence and as an Amp/Encore target individually",
+    "freeze": "rate to 0 for a fixed duration; the Show Time clock keeps running; re-freeze keeps the longer remainder; an Act that LEAVES while Frozen skips its Finale; pulse, spawn, and Crescendo interval clocks PAUSE and resume with their remaining time — missed activations never accumulate",
+    "startle": "rate to 0 for a short fixed moment; resets Crescendo to its starting rate and pauses its clock while Startled; never skips Finales; does not pause pulses or spawns; a currently Startled Act cannot be re-Startled",
+    "amp": "rate aura; each source boosts at most its 3 strongest OTHER friendly Performers on that stage (computed per source, excluding the source); a Performer gains from at most its 2 strongest distinct named sources; duplicates never stack. Selection is DYNAMIC top-3: ranking uses base+Crescendo rate per the selector contract and NEVER considers Freeze/Startle zeroing — a disabled Performer keeps its rank and simply produces nothing while disabled; Freeze or Startle alone never causes reallocation. Re-ranking happens only when a Performer settles, leaves, moves, or its base/Crescendo rate changes. SOURCE KINDS: amp_aura requires a settled, unfrozen, unstartled Act source (the aura stops while the source is disabled); amp_zone has no Act source — it stays active for the Zone's whole lifetime and simply ranks the stage's top 3",
+    "encore": "restores Show Time, never above the target's PRINTED Show Time, AND total restored per instance cannot exceed its printed Show Time (lifetime budget: maximum realized lifetime = 2x printed) — temporary cards stay temporary; Performers only; the engine tracks encoreRestoredMs per instance",
+    "shield": "absorbs the first X seconds of Cuts; does not block Freeze, Startle, Shove, Magnet",
+    "sneak": "cannot be picked by rival unit-aimed Tricks; stage-wide effects hit normally",
+    "slip_away": "one-shot: the first rival unit-aimed Trick resolving against this Act fizzles, and this Act hops to another open stage",
+    "finale": "fires when the Act leaves for any reason except Ovation closure, unless Frozen at that moment; a Finale cannot save an Act that expired in the same batch",
+    "crescendo": "rate grows by a step every fixed interval while performing (clock pauses while Frozen or Startled); Startle resets it to the starting rate",
+    "shove": "move a non-Huge rival Performer to the open stage where its owner's Hype is lowest",
+    "magnet": "pull the strongest non-Huge rival Performer from another open stage to the aimed stage",
+    "zone": "lingering stage effect; identity key = (stage, owner, source card definition) — same-key reapplication REFRESHES the expiry timestamp (duration restarts; zones are continuous, there is no pulse phase to preserve); different keys coexist, including opposing players' zones on one stage; stage closure removes every zone attached to the closing stage",
+    "spawner": "Attraction periodically creates a mini Performer (see spawned_unit_lifecycle); spawn clock pauses while Frozen",
+    "amp_caps": {
+      "per_source_targets": 3,
+      "per_target_sources": 2,
+      "ranking": "base_plus_crescendo_rate_status_blind",
+      "selection": "dynamic_top3_reranked_on_settle_leave_move_rate_change_only"
+    }
+  },
+  "trick_op_order_rule": "within one Trick, status ops (Freeze, Startle) are authored BEFORE damage ops at every nesting level; validator-enforced recursively",
+  "solo_ovation_guard": {
+    "rule": "for every card at L15: max alone-banked total (rate x show + bursts + finale bursts + rebirth + own pulses/spawns) < minimum_crowd; phase-independent because Hype is never multiplied",
+    "minimum_crowd": 220
+  },
+  "level_scaling": {
+    "levels": [
+      1,
+      15
+    ],
+    "scales_hype_shaped_only": [
+      "hype_per_second",
+      "burst",
+      "crowd_pop",
+      "amp_rate",
+      "crescendo_step_and_cap",
+      "spawned_unit_rate"
+    ],
+    "never_scales_time_shaped": [
+      "show_time",
+      "cut_seconds",
+      "encore_seconds",
+      "shield_seconds",
+      "freeze_duration",
+      "startle_duration",
+      "zone_duration",
+      "pulse_intervals",
+      "spawn_intervals",
+      "crew_count",
+      "cost",
+      "size"
+    ],
+    "l15_multiplier": 1.6,
+    "interpolation": "linear_round_half_up_in_millihype",
+    "economy_note": "Tricks deliberately scale less than generators (durations are learning constants); their upgrade value lives in scaling Crowd Pops, and an L1 Cut denies MORE absolute Hype against L15 targets — document this in upgrade UX and measure upgrade desire in telemetry"
+  },
+  "value_budget": {
+    "hype_per_energy_l1": 12,
+    "performer_attraction_band": [
+      8,
+      18
+    ],
+    "trick_band": [
+      8,
+      18
+    ],
+    "burst_share_cap_bp": 3000,
+    "burst_share_exceptions": [],
+    "reference_rate_for_trick_pricing": 3.5,
+    "crew_removal_premium": {
+      "exposure_reference_seconds": 12,
+      "realisation": 0.5,
+      "rule": "a Crew of N spreads one card's generation across N separately targetable bodies, so a rival unit-aimed answer reaches only 1/N of it; priced value adds base_generation * (N-1)/N * min(1, showTimeSeconds / exposure_reference_seconds), because the saved share is only realized over the window in which an answer could still have landed. Crew cards therefore sit near the BOTTOM of the raw performer_attraction_band by design and reach the budget only through this term OWNER RULING 2026-08-22 (round 2): the saving is real but the race pays only half of it, so the premium is multiplied by an explicit `realisation` factor. Measured, the premium at full weight had the certification planner playing Drumline Ducks 4.3 times a match for a 29.7% dead-slot reading against an unplayable card: a Crew's extra bodies protect Hype rather than producing it, and only pay when the rival actually spends an aimed answer. `realisation` is the share of the saving the race pays; `exposure_reference_seconds` stays a factual claim about the window in which an answer could still land and must never be distorted to obtain a tuning effect.",
+      "owner_ruling": "adopted 2026-08-09 after flattened-twin measurement: with cost, Show Time and total Hype held identical, N bodies beat one body at N times the rate by +29.7pp (drumline_ducks), +11.1pp (ferret_duo) and +5.9pp (firefly_swarm) over 630 matches each, so the keyword carried real value the model charged nothing for"
+    },
+    "cost_tier_value_centres": [
+      {
+        "cost": 1,
+        "centre": 12
+      },
+      {
+        "cost": 2,
+        "centre": 12
+      },
+      {
+        "cost": 3,
+        "centre": 12
+      },
+      {
+        "cost": 4,
+        "centre": 13
+      },
+      {
+        "cost": 5,
+        "centre": 14
+      },
+      {
+        "cost": 6,
+        "centre": 15
+      },
+      {
+        "cost": 7,
+        "centre": 15.5
+      },
+      {
+        "cost": 8,
+        "centre": 15.5
+      }
+    ],
+    "cost_tier_band_below": 4,
+    "cost_tier_band_above": 2.5,
+    "cost_tier_rule": "Performers and Attractions are priced against a cost-tier centre, not one flat number. A card of cost C must price within [centre(C) - cost_tier_band_below, centre(C) + cost_tier_band_above] per Energy and must also stay inside performer_attraction_band. Tricks keep the flat trick_band: they are answers, and their value is already scaled by the board they answer. OWNER RULING 2026-08-22 (supersedes the round-2 flat ~12/E row): measured in the production engine, a 12/E six-Energy body loses to an EMPTY deck slot (Rollercoaster Rex 40%, Inferno Tortoise 33%, Kraken Tank 13% against an unplayable card), the heavy archetype sat at the 40% floor at L15, and the only viable 6E card was the one authored at 16/E. Clash Royale gives its heavies the same premium (Knight 484 HP per elixir, Giant 655). Identity still comes from shape; efficiency now rises with cost.",
+    "pricing_model": {
+      "version": "v3",
+      "shield_efficiency": 0.5,
+      "freeze_flat_bonus": 4,
+      "startle_flat_bonus": 2,
+      "finale_multiplier": 0.7,
+      "encore_efficiency": 0.7,
+      "encore_all_friendly_targets": 1.0,
+      "magnet_pulse_discount": 0.3,
+      "shove_base": 10,
+      "magnet_base": 16,
+      "crescendo_ramp_realisation": 0.7,
+      "sneak_bonus": 4,
+      "immunity_bonus": 4,
+      "huge_bonus": 3,
+      "conditional_burst_multiplier": 0.7,
+      "amp_aura_multiplier": 1.2,
+      "amp_zone_multiplier": 2.0,
+      "cut_zone_multiplier": 0.5,
+      "rebirth_multiplier": 0.7,
+      "rule": "Every weight here is read by BOTH pricing implementations (tools/validate_v2_pack.py and RivalsV2PricingModel.cs); they may not hardcode a value that appears in this block. v3 corrects the five terms measurement showed the model reads differently from the race: Shield is priced as if always cut (0.8 -> 0.5, it pays only when cut), a Freeze is the only way to deny a Finale (+5 -> +8), a Finale payload is less discounted (0.6 -> 0.7), an Encore to every ally almost never lands on more than one useful target (2.0 -> 1.0 targets at 0.9 -> 0.7 efficiency), and Huge blanks five printed effects and was priced at zero (+3). Movement bases drop (14/22 -> 10/16) and Sneak drops (6 -> 4) because neither realized its priced value in measured play. OWNER RULING 2026-08-22 (round 2, supersedes the v3 freeze): price the value the race REALISES, not the theoretical ceiling, and denial that DEFERS generation is worth materially less than removal that DELETES it. Measured on the dead-slot ladder, where parity with an unusable slot is the null control: Water Balloon, whose 7s Cut deletes seconds a body would otherwise have spent generating, reads 73.5 and beats every other 2 Energy Trick about 3:1, while Shove (23.5), Snowball Toss (36.2) and Startle Horn (37.8) -- all priced at or above it -- read far below parity because a Freeze or a Startle only defers those seconds. freeze_flat_bonus 8 -> 4 and startle_flat_bonus 4 -> 2 halve the deferral premium accordingly. The same defect had already been ruled on for heavies this wave (a 12/E six-Energy body losing to an empty slot); this is the same correction in four more classes. OWNER RULING 2026-08-22 (round 3): the same correction reaches the two remaining families that were priced at their ceiling. Movement bases drop again (shove 10 -> 7, magnet 16 -> 7) because relocating a body defers its Show Time to another stage and deletes only the transit; measured, Shove read 31.3 and Magnet Beam 41.1 against a 50.86 null control while being played 4.5 and 1.5 times a match. And a Crescendo's ramp is priced through a new crescendo_ramp_realisation, for the same reason a Finale is discounted: one authored answer denies it. A Startle resets a Crescendo to its starting rate, so the seconds above the start rate are the ones the race may never pay -- Inferno Tortoise was the highest-priced six-Energy card in the set at 16.3/E and read 32.2 on the dead-slot ladder. Only the gain ABOVE the starting rate is discounted; the starting rate is un-resettable and is priced whole. The solo-Ovation guard keeps using the raw ramp. Round 3 measured shove_base 10 -> 7 and magnet_base 16 -> 7 end to end and found NO effect: Shove read 31.3 -> 31.6 and Magnet Beam 41.1 -> 41.1, with play frequency identical to two decimals (4.49 and 1.54), because an 18% price cut on one card cannot reorder an arg-max against deck peers 3-5 per Energy above it. Both were reverted rather than shipped as an unexplained edit. Recorded so the experiment is not re-litigated."
+    },
+    "area_effect_note": "area Cuts scale with enemy overcommitment BY DESIGN (that is the punish, as in CR); pricing gates evaluate the expected board (2.2 targets) and print a 6-target stress value for review",
+    "notes": "all cards priced by the validator model — no unpriced exemptions",
+    "burst_share_cap_scope": "entrance Burst of Performers/Attractions and total Crowd Pop share of Tricks; Finale and pulse payloads are priced (finale x0.6, pulses per activation) and bounded by the solo-Ovation guard"
+  },
+  "information_model": {
+    "visible": [
+      "all_acts_on_all_stages",
+      "both_hype_meters",
+      "rival_plays_as_they_happen",
+      "won_stages"
+    ],
+    "hidden": [
+      "rival_hand",
+      "rival_deck_order",
+      "rival_next_preview",
+      "rival_exact_energy"
+    ],
+    "board_hidden_state": "none"
+  },
+  "client_performance_gates": {
+    "min_fps_low_end_telegram_device": 30,
+    "act_density_rule": "Acts may visually OVERLAP without limit, exactly like Clash Royale (owner ruling); no collapse chips, no gameplay cap; unit-aim taps on an overlapped cluster momentarily fan the cluster out for selection",
+    "reduced_motion": "static poster frames",
+    "per_card_asset_limits": "explicit decoded-memory and atlas-size budgets per loop",
+    "reconnect": "restores meters, rings, and statuses without visible jumps",
+    "renderer": "keyed incremental DOM per instance id; full-innerHTML rebuilds prohibited"
+  },
+  "reserved_v2_1": [
+    "cooling (removed at launch: at 2/s it moved first-Ovation medians ~3s — a comprehension tax duplicating what the race already does, since an abandoned stage simply loses that race; kept as an authored anti-stall lever and event modifier)",
+    "boo_bank_raid",
+    "clone_mirror",
+    "trap_event_experiment",
+    "energy_generation_attraction",
+    "champions",
+    "evolutions"
+  ],
+  "schemas": "references/schemas/cards.hype.v2.schema.json + match_rules.hype.v2.schema.json — formal JSON Schema (draft 2020-12); the validator enforces them at run time and the C# types must be generated from or checked against them"
+}
