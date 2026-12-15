@@ -1,0 +1,1287 @@
+{
+  "$schema": "richdog://hype-rivals/art-order.hype.v2.schema.json",
+  "schemaVersion": "rivals.art-order.hype.v2",
+  "gameplayVersion": "hype.v2",
+  "bindings": {
+    "aiProxyArtifactHash": "ff21359bf8fc150d8847fd201e44d977821f0611c13db2ec2dd14405025af9c7",
+    "cardsAuthoritySha256": "04ad18868ec92198391264b214b14c882f481c51a7b486d31a3ffa1721d68238",
+    "editorialContentRebindSha256": "26a98297e679a389d1c31d352f1d546151d7ad0175b369e5dc4b97a2c804293d",
+    "gameplayContentHash": "35bd2c62d7cfd004453bb75471c4a363549734149034b78d933e8d9f16b631d3",
+    "mechanicsProjectionSha256": "46303134de7f9d4630f29c7c5f9dd83077c3ec29e40db6f54d613215cf2f4122",
+    "phase4OwnerWaiverSha256": "0fc40690e3d9c1bad86ed19f3789f363e4d2968a5a91555b774e572707861894"
+  },
+  "pipeline": {
+    "renderer": "static_webp",
+    "static": {
+      "format": "webp",
+      "widthPx": 512,
+      "heightPx": 512,
+      "maxEncodedBytes": 204800,
+      "alpha": "optional"
+    },
+    "stagePresentation": "same_static_asset",
+    "perCardVideoAllowed": false
+  },
+  "placeholderPolicy": {
+    "namespace": "rivals.hype.v2.placeholder",
+    "provenance": "generated_v2_neutral",
+    "legacyV1PatternsForbidden": [
+      "Card_[0-9]+.webp",
+      "Loop_[0-9]+.webp"
+    ]
+  },
+  "cards": [
+    {
+      "specNumber": 1,
+      "cardId": "rocket_rabbit",
+      "cardType": "performer",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c01.rocket_rabbit",
+        "relativePath": "img/rivals/v2/final/static/c01-rocket-rabbit.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "3cae3c98769d3c2995e97bbd3e07d76c91d49a4cd0018a94533d5797056bca25",
+        "encodedBytes": 88692,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c01-rocket-rabbit-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 2,
+      "cardId": "bruno_the_bear",
+      "cardType": "performer",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c02.bruno_the_bear",
+        "relativePath": "img/rivals/v2/final/static/c02-bruno-the-bear.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "5716eb31178b848f64c4cc65be72d9a216159d4e868b15874fb61f9279df5f71",
+        "encodedBytes": 102130,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c02-bruno-the-bear-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 3,
+      "cardId": "beach_ball_crew",
+      "cardType": "performer",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c03.beach_ball_crew",
+        "relativePath": "img/rivals/v2/final/static/c03-beach-ball-crew.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "cd8a8bd9494c4e2361b25fc3c26c6e220c6c7dc5f59ef489628d166e3ccc7870",
+        "encodedBytes": 106028,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c03-beach-ball-crew-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 4,
+      "cardId": "piano_llama",
+      "cardType": "performer",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c04.piano_llama",
+        "relativePath": "img/rivals/v2/final/static/c04-piano-llama.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "41306fbd16f5dacac0912cfc14324edaefdda6959cf31afe57d8c5ea405fe4dc",
+        "encodedBytes": 109172,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c04-piano-llama-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 5,
+      "cardId": "sir_slothington",
+      "cardType": "performer",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c05.sir_slothington",
+        "relativePath": "img/rivals/v2/final/static/c05-sir-slothington.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "0529bf5f5f0216676ef94fe2f6a9f929ef2a0372aa596d1905b319c13a3198e8",
+        "encodedBytes": 117146,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c05-sir-slothington-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 6,
+      "cardId": "balloon_vendor",
+      "cardType": "performer",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c06.balloon_vendor",
+        "relativePath": "img/rivals/v2/final/static/c06-balloon-vendor.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "112c12ab9211e69173bdc73fbbf26c2261c0883e6d80974c74fd542c15b28f35",
+        "encodedBytes": 91686,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c06-balloon-vendor-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 7,
+      "cardId": "water_balloon",
+      "cardType": "trick",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c07.water_balloon",
+        "relativePath": "img/rivals/v2/final/static/c07-water-balloon.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "955736ac9697db59460b70be383c2ad223c3d3b812ead2a9ad5d9358182248ea",
+        "encodedBytes": 106710,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c07-water-balloon-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 8,
+      "cardId": "popcorn_blast",
+      "cardType": "trick",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c08.popcorn_blast",
+        "relativePath": "img/rivals/v2/final/static/c08-popcorn-blast.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "47488e00d70c54ab6077c00575a4c9cd5033662bd3ba3371058153449c286619",
+        "encodedBytes": 88108,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c08-popcorn-blast-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 9,
+      "cardId": "squeaky_mouse",
+      "cardType": "performer",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c09.squeaky_mouse",
+        "relativePath": "img/rivals/v2/final/static/c09-squeaky-mouse.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "f3ca8f2e72d10806a406af818fb5223e47dd437be0838908b0a7d7d310514a44",
+        "encodedBytes": 110214,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c09-squeaky-mouse-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 10,
+      "cardId": "startle_horn",
+      "cardType": "trick",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c10.startle_horn",
+        "relativePath": "img/rivals/v2/final/static/c10-startle-horn.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "8a75fe6aaadbbdfa737196ca6acbb1836dcbc207ced7c51caff5a91434876796",
+        "encodedBytes": 77074,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c10-startle-horn-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 11,
+      "cardId": "pretzel_pigeons",
+      "cardType": "performer",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c11.pretzel_pigeons",
+        "relativePath": "img/rivals/v2/final/static/c11-pretzel-pigeons.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "49cc6a95b0178f84ca926a9993837a22b9006189a65cb10f8da171a18dfcbd6a",
+        "encodedBytes": 110366,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c11-pretzel-pigeons-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 12,
+      "cardId": "ferret_duo",
+      "cardType": "performer",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c12.ferret_duo",
+        "relativePath": "img/rivals/v2/final/static/c12-ferret-duo.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "523cca05911a8b116dec09089bd72e76c012fc2b2526976e451b07c01460f8e2",
+        "encodedBytes": 121280,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c12-ferret-duo-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 13,
+      "cardId": "confetti_kid",
+      "cardType": "performer",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c13.confetti_kid",
+        "relativePath": "img/rivals/v2/final/static/c13-confetti-kid.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "d01c6cfeae7107411842d899e99ef992d9b79c5550af876d3b089352abced26d",
+        "encodedBytes": 89910,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c13-confetti-kid-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 14,
+      "cardId": "spotlight_flick",
+      "cardType": "trick",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c14.spotlight_flick",
+        "relativePath": "img/rivals/v2/final/static/c14-spotlight-flick.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "71d27d0c299f3908cc5b5f4f32b9b5fb09eef191b7d0f90a150fc3fff747cdcb",
+        "encodedBytes": 71024,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c14-spotlight-flick-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 15,
+      "cardId": "mailman_sprint",
+      "cardType": "performer",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c15.mailman_sprint",
+        "relativePath": "img/rivals/v2/final/static/c15-mailman-sprint.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "4a40568273b8fd22ae81a359368c25585b94b03be9c1a183c2bc1c9d6751e2ed",
+        "encodedBytes": 103648,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c15-mailman-sprint-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 16,
+      "cardId": "shove",
+      "cardType": "trick",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c16.shove",
+        "relativePath": "img/rivals/v2/final/static/c16-shove.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "a7909a850293fceece09a56017c5f2f06795b435825197c7527eba258adfa4ff",
+        "encodedBytes": 94306,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c16-shove-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 17,
+      "cardId": "snowball_toss",
+      "cardType": "trick",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c17.snowball_toss",
+        "relativePath": "img/rivals/v2/final/static/c17-snowball-toss.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "e6f0c96687401e177e7bad37aef24c634951fdcd9c319b9f7aff8252c614d872",
+        "encodedBytes": 105682,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c17-snowball-toss-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 18,
+      "cardId": "drumline_ducks",
+      "cardType": "performer",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c18.drumline_ducks",
+        "relativePath": "img/rivals/v2/final/static/c18-drumline-ducks.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "7bb325090c22583ab88432b35e6ba321d954f103ad46356677da8fc0be3f2585",
+        "encodedBytes": 119424,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c18-drumline-ducks-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 19,
+      "cardId": "encore_flowers",
+      "cardType": "trick",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c19.encore_flowers",
+        "relativePath": "img/rivals/v2/final/static/c19-encore-flowers.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "9a75ac48b5a1b4df1033e5b052a99b4aa3bd0fc5b375d19e424fb8e406e71575",
+        "encodedBytes": 114696,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c19-encore-flowers-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 20,
+      "cardId": "cannonball_coyote",
+      "cardType": "performer",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c20.cannonball_coyote",
+        "relativePath": "img/rivals/v2/final/static/c20-cannonball-coyote.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "30ca97f114984938c37caa061ead31f990e8b1032194c50f6beb99e41896a6fe",
+        "encodedBytes": 89092,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c20-cannonball-coyote-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 21,
+      "cardId": "strongman_otter",
+      "cardType": "performer",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c21.strongman_otter",
+        "relativePath": "img/rivals/v2/final/static/c21-strongman-otter.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "2bec56812d06fe3df47739f7f16973d7b1a1b4325a943db2ff45821667d5f7ec",
+        "encodedBytes": 126708,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c21-strongman-otter-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 22,
+      "cardId": "big_splash",
+      "cardType": "trick",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c22.big_splash",
+        "relativePath": "img/rivals/v2/final/static/c22-big-splash.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "bcf37eeeb7b7d29b1892596398a3b83a7167cee0173ebf01911cd187b783bdfc",
+        "encodedBytes": 94232,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c22-big-splash-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 23,
+      "cardId": "drumroll_dog",
+      "cardType": "performer",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c23.drumroll_dog",
+        "relativePath": "img/rivals/v2/final/static/c23-drumroll-dog.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "7c37d2355cdb4c230f7f7c984b381cca1cd0d05cd3859b6b1f02030fd3adaa32",
+        "encodedBytes": 117676,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c23-drumroll-dog-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 24,
+      "cardId": "freeze_pop",
+      "cardType": "trick",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c24.freeze_pop",
+        "relativePath": "img/rivals/v2/final/static/c24-freeze-pop.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "3288ab922335f472b17f0ec6dd729e1c2882cfa8dc8afc55dd39ef15b1b2dbbb",
+        "encodedBytes": 140900,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c24-freeze-pop-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 25,
+      "cardId": "hype_hamster",
+      "cardType": "performer",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c25.hype_hamster",
+        "relativePath": "img/rivals/v2/final/static/c25-hype-hamster.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "33c48a2c3bc1d38cd26ad59503f4e1351bfe78fa7395695075879632d903c19f",
+        "encodedBytes": 129214,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c25-hype-hamster-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 26,
+      "cardId": "firefly_swarm",
+      "cardType": "performer",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c26.firefly_swarm",
+        "relativePath": "img/rivals/v2/final/static/c26-firefly-swarm.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "b9de474701dd130778a7c8922de5355bc503a3521d1742d45c51303a39dc3d99",
+        "encodedBytes": 100748,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c26-firefly-swarm-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 27,
+      "cardId": "amp_up",
+      "cardType": "trick",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c27.amp_up",
+        "relativePath": "img/rivals/v2/final/static/c27-amp-up.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "e0f7f8c728e2e9479cf0e56372c68e55799820bbf7d50a5f451d9cd634f74cfd",
+        "encodedBytes": 124632,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c27-amp-up-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 28,
+      "cardId": "shadow_raccoon",
+      "cardType": "performer",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c28.shadow_raccoon",
+        "relativePath": "img/rivals/v2/final/static/c28-shadow-raccoon.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "ac2c114777c3688cdf7136c1bd83151c799c985d8ab82b2135d8ba251161e872",
+        "encodedBytes": 117944,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c28-shadow-raccoon-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 29,
+      "cardId": "slippery_seal",
+      "cardType": "performer",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c29.slippery_seal",
+        "relativePath": "img/rivals/v2/final/static/c29-slippery-seal.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "dd2311dbb4c0aeed1ff5300703d25fbfaebdcc3dd61a54284cac6af2e9379a9a",
+        "encodedBytes": 119364,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c29-slippery-seal-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 30,
+      "cardId": "lifeguard_capybara",
+      "cardType": "performer",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c30.lifeguard_capybara",
+        "relativePath": "img/rivals/v2/final/static/c30-lifeguard-capybara.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "da43c709d34c85f2e01ed0eb4fc87b06eca12bb7019b94f9711de5b14a0bf24b",
+        "encodedBytes": 114868,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c30-lifeguard-capybara-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 31,
+      "cardId": "bounce_house",
+      "cardType": "attraction",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c31.bounce_house",
+        "relativePath": "img/rivals/v2/final/static/c31-bounce-house.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "911a1563c34f5d43ebcedd05b4a5a1b6040d55ab4d3ad7edf11a61cdf4a6b058",
+        "encodedBytes": 105232,
+        "hasAlpha": false
+      },
+      "spawnAliases": [
+        "bouncer"
+      ],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c31-bounce-house-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 32,
+      "cardId": "stink_cloud",
+      "cardType": "trick",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c32.stink_cloud",
+        "relativePath": "img/rivals/v2/final/static/c32-stink-cloud.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "690aab7fdad8a61930733c01675af66a35a254717fe99183ed4c3277aec6591f",
+        "encodedBytes": 125104,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c32-stink-cloud-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 33,
+      "cardId": "peacock_prince",
+      "cardType": "performer",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c33.peacock_prince",
+        "relativePath": "img/rivals/v2/final/static/c33-peacock-prince.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "6d9fc87359cb6eb0b814cdeb47ce6a3751b52abcca38a2b1073e1c1802ab7898",
+        "encodedBytes": 167910,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c33-peacock-prince-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 34,
+      "cardId": "snack_cart",
+      "cardType": "attraction",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c34.snack_cart",
+        "relativePath": "img/rivals/v2/final/static/c34-snack-cart.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "6199e8a5030ef58db2f807ce849eeb1abd345f371febb1cde96d80e9afb90933",
+        "encodedBytes": 102790,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c34-snack-cart-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 35,
+      "cardId": "bulldozer_beetle",
+      "cardType": "performer",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c35.bulldozer_beetle",
+        "relativePath": "img/rivals/v2/final/static/c35-bulldozer-beetle.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "0a7e05d762767f70af7c0911d62bdd1f45275f851d85ead3ae41e92d01315d2f",
+        "encodedBytes": 115420,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c35-bulldozer-beetle-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 36,
+      "cardId": "snow_cone_yeti",
+      "cardType": "performer",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c36.snow_cone_yeti",
+        "relativePath": "img/rivals/v2/final/static/c36-snow-cone-yeti.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "4a374732c20baec4a641a055555fd2d6f0abf0c88948172aee80e6607a78d860",
+        "encodedBytes": 118138,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c36-snow-cone-yeti-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 37,
+      "cardId": "magnet_beam",
+      "cardType": "trick",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c37.magnet_beam",
+        "relativePath": "img/rivals/v2/final/static/c37-magnet-beam.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "c519a34d738b130e6be01eaae7e8b2f4286b369af6a763b13295393d1ceba897",
+        "encodedBytes": 111766,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c37-magnet-beam-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 38,
+      "cardId": "disco_panda",
+      "cardType": "performer",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c38.disco_panda",
+        "relativePath": "img/rivals/v2/final/static/c38-disco-panda.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "076c61e26cb8f8623b1f1c98ab16ab8f88cabd528fd0a13d33410443ccc523c7",
+        "encodedBytes": 117134,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c38-disco-panda-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 39,
+      "cardId": "phoenix_chick",
+      "cardType": "performer",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c39.phoenix_chick",
+        "relativePath": "img/rivals/v2/final/static/c39-phoenix-chick.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "82808228e1362b05c0464402c3c7c5baee8ed26adc1845d0274cbf5504d11b09",
+        "encodedBytes": 161504,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c39-phoenix-chick-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 40,
+      "cardId": "ninja_lemur",
+      "cardType": "performer",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c40.ninja_lemur",
+        "relativePath": "img/rivals/v2/final/static/c40-ninja-lemur.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "6c69a6f44819d53608a14b97444977daccacbdd2ae5639269d842f542d40474f",
+        "encodedBytes": 135240,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c40-ninja-lemur-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 41,
+      "cardId": "parade_float",
+      "cardType": "attraction",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c41.parade_float",
+        "relativePath": "img/rivals/v2/final/static/c41-parade-float.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "2f16ec483db4f614fbb5bd9cc0f6f489f9f70216e4e460f7cae8af46be09877f",
+        "encodedBytes": 113458,
+        "hasAlpha": false
+      },
+      "spawnAliases": [
+        "marcher"
+      ],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c41-parade-float-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 42,
+      "cardId": "rollercoaster_rex",
+      "cardType": "performer",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c42.rollercoaster_rex",
+        "relativePath": "img/rivals/v2/final/static/c42-rollercoaster-rex.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "a4a1af6f02d86c38dc27dba3cb24315cc3c7c3890128431157ea6040f5826f0a",
+        "encodedBytes": 133216,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c42-rollercoaster-rex-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 43,
+      "cardId": "fireworks_tower",
+      "cardType": "attraction",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c43.fireworks_tower",
+        "relativePath": "img/rivals/v2/final/static/c43-fireworks-tower.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "562fcd90f0bb692beb079c54a459dd766e6411a1ca28c561f500bed468906632",
+        "encodedBytes": 138800,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c43-fireworks-tower-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 44,
+      "cardId": "inferno_tortoise",
+      "cardType": "performer",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c44.inferno_tortoise",
+        "relativePath": "img/rivals/v2/final/static/c44-inferno-tortoise.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "846baf5967c48ad47c3e84521215f30b09b646dc18eb6ab671c66603e6a67f62",
+        "encodedBytes": 142722,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c44-inferno-tortoise-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 45,
+      "cardId": "blizzard",
+      "cardType": "trick",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c45.blizzard",
+        "relativePath": "img/rivals/v2/final/static/c45-blizzard.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "197c78f8b769b13ded71ef3b77bc98c082fd43ac1410d6af57dce48b5511086e",
+        "encodedBytes": 163780,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c45-blizzard-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 46,
+      "cardId": "marching_mammoth",
+      "cardType": "performer",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c46.marching_mammoth",
+        "relativePath": "img/rivals/v2/final/static/c46-marching-mammoth.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "882bde160e594760afde8625c981aa7fd83dc99582a3b8f6f5ce29b3b35be6ef",
+        "encodedBytes": 140434,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c46-marching-mammoth-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 47,
+      "cardId": "ghost_conductor",
+      "cardType": "performer",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c47.ghost_conductor",
+        "relativePath": "img/rivals/v2/final/static/c47-ghost-conductor.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "43a02893077c96aff45a8ce324437a32ca43b2080181074cdb19293ce2e0bb9d",
+        "encodedBytes": 119772,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c47-ghost-conductor-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 48,
+      "cardId": "carousel",
+      "cardType": "attraction",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c48.carousel",
+        "relativePath": "img/rivals/v2/final/static/c48-carousel.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "80d790fda5ae658073f35e658aa16a813b18f68c30a919e0ace6e13d3b47cd8d",
+        "encodedBytes": 139978,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c48-carousel-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 49,
+      "cardId": "hype_train",
+      "cardType": "attraction",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c49.hype_train",
+        "relativePath": "img/rivals/v2/final/static/c49-hype-train.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "8f2077f3b5a8df45046f4f45eaaae62810b6757e3d00d6d5cd714e26e1475fe1",
+        "encodedBytes": 127860,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c49-hype-train-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 50,
+      "cardId": "hype_dragon",
+      "cardType": "performer",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c50.hype_dragon",
+        "relativePath": "img/rivals/v2/final/static/c50-hype-dragon.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "2e29d1f3199c111782dc52c70175de21aa35d405dcc1bb30cfe53c9ad847d4d2",
+        "encodedBytes": 168668,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c50-hype-dragon-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 51,
+      "cardId": "grand_parade",
+      "cardType": "trick",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c51.grand_parade",
+        "relativePath": "img/rivals/v2/final/static/c51-grand-parade.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "9e900450c1efecbb009ecbdb2a7276cbef0dd99956955701fab31568628945e5",
+        "encodedBytes": 122628,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c51-grand-parade-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    },
+    {
+      "specNumber": 52,
+      "cardId": "kraken_tank",
+      "cardType": "attraction",
+      "status": "final",
+      "static": {
+        "assetId": "rivals.hype.v2.final.static.c52.kraken_tank",
+        "relativePath": "img/rivals/v2/final/static/c52-kraken-tank.webp",
+        "widthPx": 512,
+        "heightPx": 512,
+        "sha256": "7bb91e8c22d360ab63f361a65839cfe98ebb238618acac5f81beb7bb08f9f8a6",
+        "encodedBytes": 121790,
+        "hasAlpha": false
+      },
+      "spawnAliases": [],
+      "provenance": {
+        "kind": "final_asset",
+        "sourceUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/sources/c52-kraken-tank-source.png",
+        "generationReference": "openai_built_in_image_generation:no_exposed_model_job_or_seed",
+        "previewUri": "verification/hype-rivals-v2/art/standing-ovation-v2-static/full-set/final-delivery/review/shipping-contact-sheet-overview-52.png",
+        "approvedBy": "owner_in_task",
+        "approvedUtc": "2026-07-16T20:02:26.3212716Z"
+      }
+    }
+  ]
+}
