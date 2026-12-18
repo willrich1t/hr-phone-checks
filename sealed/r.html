@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Phone check: results</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; background: #101016; color: #f2f2f6; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 900px; margin: 0 auto; padding: calc(16px + env(safe-area-inset-top)) 14px 24px; }
+  h1 { font-size: 21px; margin: 4px 0 10px; } h2 { font-size: 16px; margin: 18px 0 6px; }
+  p { margin: 6px 0; color: #d4d4de; } .muted { color: #9a9aab; font-size: 13px; } .bad { color: #ff8a8a; }
+  table { border-collapse: collapse; font-size: 13px; width: 100%; } th, td { text-align: left; padding: 4px 5px; border-bottom: 1px solid #2a2a36; white-space: nowrap; }
+  th { color: #9a9aab; font-weight: 500; } .wrap { overflow-x: auto; }
+  textarea { width: 100%; box-sizing: border-box; min-height: 70px; border-radius: 10px; border: 1px solid #3a3a4a; background: #0b0b10; color: #f2f2f6; font: 12px ui-monospace, Menlo, monospace; padding: 8px; }
+  button { min-height: 40px; padding: 0 16px; border: 0; border-radius: 10px; background: #ff8a3d; color: #111; font: 600 15px system-ui, sans-serif; }
+  pre { white-space: pre-wrap; word-break: break-all; font: 12px ui-monospace, Menlo, monospace; color: #c8c8d4; }
+</style>
+</head>
+<body>
+<main id="app"><h1>Phone check: results</h1><p class="muted">Reading the link...</p></main>
+<script>
+/* Reads a phone check's results link (index.html's short results: "1" + deflate-raw + base64url of the JSON, or "0" +
+   base64url of the plain JSON where the phone's browser could not compress) and shows it as tables. Nothing is sent
+   anywhere: the results are in the link's # part, which the browser never sends to a server. */
+(function () {
+  "use strict";
+  const app = document.getElementById("app");
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  /* "webkit 17.4 safari 17.4 0" -> "Safari (WebKit 17.4), iOS 17.4" */
+  const engineWords = s => {
+    const [e, v, app, ios, frozen] = String(s || "").split(" ");
+    const E = { webkit: "WebKit", blink: "Blink", gecko: "Gecko" }[e] || e, A = { safari: "Safari", chrome: "Chrome", firefox: "Firefox", edge: "Edge", samsung: "Samsung Internet", webview: "an app's web view" }[app] || app;
+    return `${A} (${E}${v ? " " + v : ""})${ios ? ", iOS " + ios + (frozen === "1" ? " as the app reports it (frozen since iOS 26: 18.6 means 18.6 or later)" : "") : ""}`;
+  };
+  const unb64 = s => { s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
+  async function unpack(code) {
+    code = String(code || "").trim().replace(/^.*#/, "");
+    if (!code) throw new Error("no results in the link");
+    const bytes = unb64(code.slice(1));
+    if (code[0] === "0") return JSON.parse(new TextDecoder().decode(bytes));
+    if (code[0] !== "1") throw new Error("not a results link");
+    if (typeof DecompressionStream !== "function") throw new Error("this browser cannot read the link: open it in Chrome or Safari 16.4 or later");
+    const text = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+    return JSON.parse(text);
+  }
+  const WHERE = { "telegram-iphone": "Telegram on iPhone", "telegram-android": "Telegram on Android", "iphone-safari": "Safari on iPhone", "iphone-other": "another browser on iPhone",
+    "android-chrome": "Chrome on Android", "android-samsung": "Samsung Internet", "telegram-other": "Telegram", "other": "other browser" };
+  const STEP = { A1: "Busy, today's board", A2: "Busy, today's board (again)", B1: "Busy, new board", B2: "Busy, new board (again)", C1: "Busy, new board + picture store",
+    C2: "Busy, new board + picture store (again)", WC: "Worst case, new board + store", WG: "Worst case, new board + store, tides in the scene", WB: "Worst case, new board", WA: "Worst case, today's board", KC: "A few big acts, new board + picture store", KG: "A few big acts, new board + store, tides, floor and effects in the scene", N: "Page, board not drawn",
+    RM: "Reduce Motion, new board + store", G1: "Busy, new board + store, tides in the scene", G2: "Busy, new board + store, tides in the scene (again)", Y1: "Knockouts + confetti ON", Y2: "Knockouts + confetti ON (again)", X1: "Knockouts + confetti OFF", L1: "Knockouts lighter ('light')", L2: "Knockouts lighter ('light', again)", F1: "Knockouts as a flash ('flash')", F2: "Knockouts as a flash ('flash', again)", X2: "Knockouts + confetti OFF (again)", L: "Graphics reset, new board + store", GC: "Busy, final board, the deck as before the fix (whole copy)", WG1: "Worst case, final board", WG2: "Worst case, final board (again)", WB1: "Worst case, new board without the store", WB2: "Worst case, new board without the store (again)", WB3: "Worst case, new board without the store (third)", P: "Bare graphics test (no match)", PB: "Worst case, new board without the store, podium pictures held (fix in)", PB0: "Worst case, the same without the fix (a fall expected)", TA: "Touch, today's board", TC: "Touch, new board + store", S: "Sharpness check", "30": "30-minute run" };
+  /* the final check's plan (m "fix", 13 Dec): G is the shipping build as built, everything on */
+  const STEP_FIX = { W: "Warm-up", A1: "Current colours", B1: "Colours in steps", B2: "Colours in steps again", A2: "Current colours again", G1: "Busy, final board (everything on)", G2: "Busy, final board (again)", WG: "Worst case, final board", KG: "A few big acts, final board",
+    Y1: "Knockouts + confetti ON, final board", Y2: "Knockouts + confetti ON (again)", X1: "Knockouts + confetti OFF, final board", X2: "Knockouts + confetti OFF (again)",
+    L: "Graphics reset, final board", "30": "30-minute run, final board", C1: "Busy, new board + store, steps off (the round's C)", C2: "Busy, new board + store, steps off (again)" };
+  /* the next round's plan (m "tune", 14 Dec): G master's build as built (PR 808 + PR 819), E PR 808's head as built, I and
+     N the same build with ISO_PACK true and false, D with the deck's late read, S the show lights thread's head with the
+     owner's picks on */
+  const STEP_TUNE = { G1: "Busy, the new board (PR 808 + 819)", G2: "Busy, the new board (again)", E1: "Busy, PR 808's board (before the tuning)", E2: "Busy, PR 808's board (again)",
+    I1: "Busy, ISO_PACK true (cells rule everywhere)", I2: "Busy, ISO_PACK true (again)", N1: "Busy, ISO_PACK false (no cells rule, no one-mesh lay)", N2: "Busy, ISO_PACK false (again)",
+    D1: "Busy, the deck's late read", D2: "Busy, the deck's late read (again)", S1: "Busy, with the show lights (the owner's picks)", S2: "Busy, with the show lights (again)",
+    WG: "Worst case, the new board", WG1: "Worst case, the new board", WG2: "Worst case, the new board (again)", WE: "Worst case, PR 808's board", WE1: "Worst case, PR 808's board",
+    WE2: "Worst case, PR 808's board (again)", WI: "Worst case, ISO_PACK true", WI1: "Worst case, ISO_PACK true", WI2: "Worst case, ISO_PACK true (again)",
+    WN: "Worst case, ISO_PACK false", WD: "Worst case, the deck's late read", WA: "Worst case, today's board",
+    K0: "Knockouts, warm-up (flash)", KF1: "Knockouts, flash", KF2: "Knockouts, flash (again)", KF3: "Knockouts, flash (third)",
+    KU1: "Knockouts, full", KU2: "Knockouts, full (again)", KU3: "Knockouts, full (third)",
+    KS1: "Knockouts (flash), with the show lights", KS2: "Knockouts (flash), with the show lights (again)", R: "Graphics reset, the new board", "30": "30-minute run, the new board" };
+  const REND = { g2: "WebGL 2", g1: "WebGL 1", gp: "WebGPU", c: "Canvas (today)" };
+  function render(o) {
+    if(o.invalid||o.local?.[3]!==0||o.local?.[4]!==5||o.incomplete?.length){
+      app.innerHTML='<h1>Check not scored</h1><p>'+esc(o.invalid||(o.incomplete?.length?'The files were local. Opening delays in '+o.incomplete.join(', ')+'.':'Offline checks incomplete'))+'</p><h2>Diagnostics</h2><pre>'+esc(JSON.stringify(o))+'</pre>';
+      return;
+    }
+    const d = o.d || {};
+    if (o.m === "fix") Object.assign(STEP, STEP_FIX);
+    if (o.m === "tune") Object.assign(STEP, STEP_TUNE);
+    const runs = (o.R || []).map(r => r[1] === "err" ? `<tr><td>${esc(r[0])}</td><td>${esc(STEP[r[0]] || "")}</td><td colspan="12">failed: ${esc(r[2])}</td></tr>`
+      : r[1] === "-" ? `<tr><td>${esc(r[0])}</td><td>${esc(STEP[r[0]] || "")}</td><td colspan="12">not run</td></tr>`
+      : `<tr><td>${esc(r[0])}</td><td>${esc(STEP[r[0]] || "")}</td><td>${esc(REND[r[1]] || r[1])}${r[2] ? " (" + esc(r[2]) + ")" : ""}</td>${r.slice(3, 16).map(v => `<td>${v == null ? "" : esc(v)}</td>`).join("")}<td>${esc(r[17] || "")}${r[18] ? " / " + esc(r[18]) + " missing" : ""}</td></tr>`).join("");
+    const band = (name, b) => b ? `<tr><td>${name}</td><td>${esc(b[0])}</td><td>${esc(b[1])}</td><td>${esc(b[2])}</td><td>${esc(b[3])}</td></tr>` : "";
+    const timings=Object.entries(o.timing||{}).filter(([k,t])=>k!=="W"&&t).map(([k,t])=>{
+      const p=o.plays?.[k]||[];
+      return "<tr>"+[k,p[0],p[1],p[2],p[3],t[4]/10,t[5]/10,t[12]].map(v=>"<td>"+esc(v??"—")+"</td>").join("")+"</tr>";
+    }).join("");
+    app.innerHTML = `<h1>Match opening results</h1><p>Verified local files in all five matches</p>
+      ${timings?`<div class="wrap"><table><tr><th>Pass</th><th>Game fps</th><th>Worst second</th><th>p95 ms</th><th>Stalls</th><th>Longest preparation step, ms</th><th>Total preparation, ms</th><th>Amp sheets finished during play</th></tr>${timings}</table></div>`:""}
+      <p><b>${esc(WHERE[o.w] || o.w)}</b>, ${esc(d.r || "unknown GPU")}, ${d.dpr}x, screen ${esc((d.s || []).join("x"))}, page ${esc((d.p || []).join("x"))}, ${d.c || "?"} cores${d.dm ? ", memory about " + esc(d.dm) + " GB (the browser's rounded figure)" : ""}, WebGL ${d.gl || "none"}, largest texture ${d.mt || "?"}, ASTC ${d.a ? "yes" : "no"}, ETC2 ${d.e ? "yes" : "no"}${d.tg ? ", Telegram " + esc(d.tg) + " " + esc(d.tc || "") : ""}${d.rm ? ", Reduce Motion on in the system" : ""}.${o.E ? " Browser: " + esc(engineWords(o.E)) + "." : ""}${o.EX ? " Steps on another browser: " + Object.entries(o.EX).map(([k, v]) => esc(k) + " " + esc(engineWords(v))).join(", ") + "." : ""}</p>
+      ${o.ph ? `<p>Plan: <b>${esc({ iphone: "iPhone", redmi: "Redmi Note 11", a50: "Galaxy A50" }[o.ph] || o.ph)}</b> (${o.m === "tune" ? "the tuning round" : "final check"}).</p>` : ""}
+      ${o.FB ? `<p class="bad">FELL BACK to today's board during: ${esc(Object.entries(o.FB).map(([k, v]) => k + (v[1] != null ? " (faults " + v[1] + ")" : "")).join(", "))}. The fault log (FL in Raw) has the error's words.</p>` : ""}
+      ${o.RT ? `<p class="muted">Steps whose match opened on a second try (the first opening stalled): ${esc(o.RT.join(", "))}.</p>` : ""}
+      ${o.CT ? `<p class="bad">Steps answered by another build's files (their numbers are not that arm's): ${esc(Object.entries(o.CT).map(([k, v]) => k + " " + v).join(", "))}</p>` : ""}
+      <p class="muted">Export ${esc(o.x)}. Cache keeps to itself (only-if-cached): <b>${esc(o.co || "not checked")}</b>.${o.sw ? " Test matches could not run: " + esc(o.sw) + "." : ""}${o.ei != null ? " Engine start " + esc(o.ei) + " ms." : ""}${o.sg ? " Shaders before the match: " + esc(o.sg[0]) + " made in " + esc(o.sg[1]) + " ms (longest " + esc(o.sg[2]) + ")." : ""}</p>
+      ${runs ? `<h2>Matches</h2><div class="wrap"><table><tr><th></th><th>Step</th><th>Drawn with</th><th>fps</th><th>p95 ms</th><th>p99 ms</th><th>longest ms</th><th>frames over 50 ms</th><th>game's fps</th><th>texture MB (renderer)</th><th>pictures MB</th><th>peak MB</th><th>evicted</th><th>over budget MB</th><th>stand-ins MB</th><th>page misses</th><th>errors</th></tr>${runs}</table></div>` : ""}
+      ${o.H ? `<h2>Pictures the board held (the match's peak) and the frame rate</h2><div class="wrap"><table><tr><th></th><th>held after warming, MB</th><th>held at the end, MB</th><th>graphics memory, MB</th><th>its peak, MB</th><th>warming: fps</th><th>warming: slowest second</th><th>measured: fps</th><th>measured: slowest second</th><th>opening: longest frame ms</th><th>opening: frames over 50 ms</th><th>pictures let go</th><th>over budget, MB</th></tr>${Object.entries(o.H).map(([k, v]) => `<tr><td>${esc(k)}</td>${v.map(x => `<td>${x == null ? "" : esc(x)}</td>`).join("")}</tr>`).join("")}</table></div><p class="muted">Held = what the match held at most since the board went up (decoded frame copies, sheets, scenery and canvases), as the match's frame report sends it. A slowest second is the fewest frames drawn in one whole second. The opening runs from before the match opens to the end of the warm pass (a board of a few big acts has no warm pass).</p>` : ""}
+      ${o.TD ? `<h2>Liquid Tides, floor and effects: by the page (C) against in the scene (G)</h2><div class="wrap"><table><tr><th></th><th>tides in the scene</th><th>floor and effects under, in the scene</th><th>effects over, in the scene</th><th>deck path</th><th>deck copies</th><th>median ms</th><th>p95 ms</th><th>longest ms</th><th>over 33 ms</th><th>over 50 ms</th><th>page work after a frame, ms</th><th>frame lag ms</th><th>game: busy %</th><th>drawing %</th></tr>${Object.entries(o.TD).map(([k, v]) => `<tr><td>${esc(k)}</td>${[v[0], v[10], v[11]].map(y => `<td>${y == null ? "?" : y ? "yes" : "no"}</td>`).join("")}<td>${v[12] == null ? "" : v[12] === "" ? "off (this browser keeps today's layers)" : esc(v[12])}</td><td>${v[13] == null ? "" : esc(v[13])}</td>${v.slice(1, 10).map(x => `<td>${x == null ? "" : esc(x)}</td>`).join("")}</tr>`).join("")}</table></div>` : ""}
+      ${o.DK ? `<h2>The deck's patch path (WebKit)</h2><div class="wrap"><table><tr><th></th><th>frames with a strip read</th><th>boxes put</th><th>pixels read</th><th>strip target, bytes</th><th>frames with the whole copy</th><th>fell back to the copy</th><th>frames in the measured window</th></tr>${Object.entries(o.DK).map(([k, v]) => `<tr><td>${esc(k)}</td>${v.map((x, i) => `<td>${x == null ? "" : i === 5 ? (x ? "YES" : "no") : esc(x)}</td>`).join("")}</tr>`).join("")}</table></div><p class="muted">Reads, boxes, pixels and whole copies count since the board went up (the warm pass included); the deck path and its copies are in the table above.</p>` : ""}
+      ${o.GP ? `<h2>The tuning's signs on the stage</h2><div class="wrap"><table><tr><th></th><th>cells rule on</th><th>corner grid</th><th>lays as one mesh</th><th>lays a piece at a time</th><th>meshes written</th><th>show lights taken</th><th>lights told</th><th>cells allowed</th></tr>${Object.entries(o.GP).map(([k, v]) => `<tr><td>${esc(k)}</td>${v.map(x => `<td>${x == null ? "" : esc(x)}</td>`).join("")}</tr>`).join("")}</table></div><p class="muted">Counts since the stage began. Lights: B beams, M dust, G glass, S glint, O moment light.</p>` : ""}
+      ${o.DL ? `<h2>The deck's late reads and its page work</h2><div class="wrap"><table><tr><th></th><th>late reads brought in</th><th>boxes at the last read</th><th>page ms: boxes and plan / strip drawn and read / pixels / puts</th></tr>${Object.entries(o.DL).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v[0] == null ? "" : esc(v[0])}</td><td>${v[1] == null ? "" : esc(v[1])}</td><td>${esc((v[2] || []).join(" / "))}</td></tr>`).join("")}</table></div>` : ""}
+      ${o.LT ? `<h2>Long work on the page (the measured window)</h2><div class="wrap"><table><tr><th></th><th>long tasks</th><th>their sum, ms</th><th>longest, ms</th><th>longest page work after a frame, ms</th><th>frames drawn in each second</th></tr>${Object.entries(o.LT).map(([k, v]) => `<tr><td>${esc(k)}</td>${v.slice(0, 4).map(c => `<td>${c == null ? "" : esc(c)}</td>`).join("")}<td>${esc((v[4] || []).join(" "))}</td></tr>`).join("")}</table></div><p class="muted">A long task is 50 ms or more of the page's thread in one piece, as the browser reports it (Chromium only).</p>` : ""}
+      ${o.LA ? `<h2>Long frames and whose work they were</h2><div class="wrap"><table><tr><th></th><th>long frames</th><th>their sum, ms</th><th>of it blocking, ms</th><th>longest, ms</th><th>of it rendering, ms</th><th>of it style and layout, ms</th></tr>${Object.entries(o.LA).map(([k, v]) => `<tr><td>${esc(k)}</td>${v.slice(0, 6).map(c => `<td>${c == null ? "" : esc(c)}</td>`).join("")}</tr>`).join("")}</table></div>${Object.entries(o.LA).filter(([, v]) => v[6] && v[6].length).map(([k, v]) => `<p><b>${esc(k)}</b>, entry points by their time:</p><div class="wrap"><table><tr><th>kind</th><th>function</th><th>file</th><th>times</th><th>ms</th><th>longest, ms</th><th>layout it forced, ms</th></tr>${v[6].map(s => `<tr>${s.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</table></div>${v[7] && v[7].length ? `<p class="muted">${esc(k)}, the frames (ms from the window's start): ${esc(v[7].map(a => a[0] + " (" + a[1] + " ms" + (a[2] >= 0 && v[6][a[2]] ? ", " + (v[6][a[2]][1] || v[6][a[2]][0]) : "") + ")").join(", "))}</p>` : ""}`).join("")}<p class="muted">A long frame took 50 ms or more from its first task to its paint (Chromium 123 and later). An entry point is the callback the browser called: the frame callback, a timer, a message, a promise's answer. Rendering runs from the frame's own callbacks to its end.</p>` : ""}
+      ${o.BR !== undefined ? `<h2>Bare graphics test (no match)</h2><pre>${esc(JSON.stringify(o.BR))}</pre>` : ""}
+      ${o.C ? `<h2>Knockouts and win confetti, with against without</h2><div class="wrap"><table><tr><th></th><th>switch</th><th>KOs played</th><th>confetti played</th><th>KO windows: frames over 33 ms</th><th>over 50 ms</th><th>longest ms</th><th>fps</th><th>Ovation window: over 33 ms</th><th>over 50 ms</th><th>longest ms</th><th>fps</th><th>between: over 33 ms</th><th>longest ms</th><th>fps</th><th>texture MB</th></tr>${Object.entries(o.C).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v[0] ? "on" : "off"}</td>${v.slice(1).map(x => `<td>${x == null ? "" : esc(x)}</td>`).join("")}</tr>`).join("")}</table></div><p class="muted">Each run: five knockouts by your Shove (window: 1.5 s from each) and one Ovation of yours (window: 0.4 to 5.2 s after it), on the busy match.</p>${o.CD ? `<p>The deck's passes inside the windows (lower passes / copies; knockout windows summed, then the Ovation's): ${Object.entries(o.CD).map(([k, v]) => `${esc(k)} KO ${esc(v[0])} / ${esc(v[1])} over ${esc(v[2])}, Ovation ${esc(v[3])} / ${esc(v[4])}`).join("; ")}. Frames in each window are in the table above.</p>` : ""}${o.CW ? `<p>Knockout as played: ${Object.entries(o.CW).map(([k, v]) => `${esc(k)} ${esc(v[0] || "?")} (screen passes ${esc(v[1])}, flashes ${esc(v[2])}, knockouts ${esc(v[3])})`).join("; ")}.</p>` : ""}` : ""}
+      ${o.X ? `<h2>Graphics reset</h2><p>Back in ${esc(o.X[0])} ms, first frame after ${esc(o.X[1])} ms, pictures ${esc(o.X[2])} before and ${esc(o.X[3])} after, drawn with ${esc(REND[o.X[4]] || o.X[4])}${o.X[5] ? ", FELL BACK to today's board" : ""}.${[["after the loss", o.X[6]], ["after the context came back", o.X[7]]].map(([w, g]) => g ? ` In the 2 s ${w}: longest gap between frames ${esc(g[0])} ms, ${esc(g[1])} frames, first frame after ${esc(g[2])} ms.` : "").join("")}</p>` : ""}
+      ${o.T ? `<h2>Touch to screen (Event Timing)</h2><p>${Object.entries(o.T).map(([k, v]) => `${esc(STEP[k] || k)}: median ${esc(v[0])} ms, p95 ${esc(v[1])} ms over ${esc(v[2])} touches`).join("<br>")}</p>` : ""}
+      ${o.S ? `<h2>Sharpness check (blind; for plan D17's fallback only)</h2><p>${Object.entries(o.S).map(([k, v]) => `Board at ${k}% against full: picked full ${v.full}, can't tell ${v.same}, picked ${k}% ${v.lower}`).join("<br>")}</p>` : ""}
+      ${o.rz ? `<h2>How the browser shrinks pictures (plan D9)</h2>${o.rz.err ? `<p>${esc(o.rz.err)}</p>` : `<table><tr><th>Band</th><th>Nearest filter</th><th>its mean diff</th><th>renderer's mean diff</th><th>renderer's largest</th></tr>${band("shrinking", o.rz.s)}${band("same size", o.rz.o)}${band("enlarging", o.rz.g)}</table><p class="muted">'high' differs from 'low': ${o.rz.h ? "yes" : "no"}.</p>`}` : ""}
+      ${o.Lg ? `<h2>30-minute run</h2><div class="wrap"><table><tr><th>match</th><th>fps</th><th>p95 ms</th><th>longest ms</th><th>texture MB</th><th>JS heap MB</th><th>battery %</th></tr>${o.Lg.m.map(m => `<tr>${m.map(v => `<td>${v == null ? "" : esc(v)}</td>`).join("")}</tr>`).join("")}</table></div><p class="muted">Battery ${esc(o.Lg.b[0])}% to ${esc(o.Lg.b[1])}%; screen kept on by the page: ${o.Lg.wl ? "yes" : "no"}.</p>` : ""}
+      <h2>Raw</h2><pre>${esc(JSON.stringify(o))}</pre>
+      <h2>Another link</h2><textarea id="in" placeholder="Paste a results link here"></textarea><p><button id="read">Read it</button></p>`;
+    document.getElementById("read").onclick = () => go(document.getElementById("in").value);
+  }
+  async function go(code) {
+    try { render(await unpack(code)); }
+    catch (e) {
+      app.innerHTML = `<h1>Phone check: results</h1><p>${esc(e.message || e)}</p><textarea id="in" placeholder="Paste a results link here"></textarea><p><button id="read">Read it</button></p>`;
+      document.getElementById("read").onclick = () => go(document.getElementById("in").value);
+    }
+  }
+  go(location.hash);
+})();
+</script>
+</body>
+</html>
