@@ -1,0 +1,16 @@
+'use strict'
+const FILES={
+  "arcade": "../eleven/media/arcade.webp",
+  "cosmos": "../eleven/media/cosmos.webp",
+  "crown": "../eleven/media/crown.webp",
+  "dance": "../eleven/media/dance.webp",
+  "disco": "../eleven/media/disco.webp",
+  "dragon": "../eleven/media/dragon.webp",
+  "fx": "../effects/media/fx.webp",
+  "hop": "../eleven/media/hop.webp",
+  "profile": "../eleven/media/profile.jpg",
+  "rays": "../effects/media/rays.webp",
+  "settings": "../eleven/media/settings.jpg",
+  "wings": "../eleven/media/wings.webp"
+}, MEDIA={}
+const PICTURES=Array.from({length:3},(_,i)=>'../eleven/media/thumb'+i+'.webp')

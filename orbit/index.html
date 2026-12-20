@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#060e2c">
+<title>After Hours 11.2 check • Hype Rivals</title>
+<link rel="icon" href="../effects/media/logo.webp">
+<link rel="stylesheet" href="../eleven/screen.css">
+</head>
+<body>
+<main id="intro" class="page">
+  <header class="brand"><img src="../effects/media/logo.webp" width="38" height="38" alt=""><span>Hype Rivals</span><small>Phone check</small></header>
+  <div class="strip" style="grid-template-columns:repeat(3,1fr);gap:10px" aria-label="Three follow-up checks">
+    <img src="../eleven/media/thumb0.webp" alt="Little Orbit">
+    <img src="../eleven/media/thumb1.webp" alt="Glassbreaker">
+    <img src="../eleven/media/thumb2.webp" alt="Needle Drop">
+  </div>
+  <h1>After Hours <em>11.2</em></h1>
+  <p class="subtitle">3 effects &nbsp;·&nbsp; Full 2× quality &nbsp;·&nbsp; About 3–4 min</p>
+  <form id="setup">
+    <fieldset><legend>Which phone are you testing?</legend><div class="devices">
+      <label><input required type="radio" name="phone" value="redmi"><span>Redmi</span></label>
+      <label><input type="radio" name="phone" value="a50"><span>Galaxy A50</span></label>
+      <label><input type="radio" name="phone" value="other"><span>Other</span></label>
+    </div></fieldset>
+    <div class="guide">
+      <p><b>Before you start</b></p>
+      <p>Use Chrome in portrait. Close other apps, set brightness halfway and turn battery saver off.</p>
+      <p>Tap Start once and leave the page visible. Still screens and repeated scenes are part of the check.</p>
+      <p>At Done, copy the results link and send it back.</p>
+    </div>
+    <p id="notice"  role="status" hidden></p>
+    <button id="go" class="primary" type="submit">Start the check</button>
+    <button id="saved" type="button" hidden>Show last results</button>
+    <button id="fresh" type="button" hidden>Start over</button>
+  </form>
+  <p class="muted" id="privacy">About 4 MB on first run. Results stay here until you share the link or file.</p>
+  <details><summary>What does this measure?</summary>
+    <p>The screen, original effect, 11.1 and 11.2 each play twice at 780 × 1,688. The second run adds scripted gestures. Sound stays off.</p>
+    <p>We measure browser frames, compare drawing costs and check every pixel against the original. Little Orbit also runs a separate comparison to isolate how the graphics chip draws reflections. The target is 60 frames in every rolling second. On a 60 Hz display the browser may run slightly below 60 even for a still screen.</p>
+    <p>These figures can’t certify Android display presentation or performance in a live match. This preview includes bright, flashing effects.</p>
+    <p>Reports include device and graphics details, browser, timing and interruptions. No sign-in, background upload or tracking.</p>
+  </details>
+  <noscript>Enable JavaScript to run this check.</noscript>
+</main>
+<main id="live" hidden>
+  <div class="rail"><div class="meter" id="progress"></div></div>
+  <header><div><span id="position"></span><h2 id="title">Getting ready</h2></div><button id="pause">Pause</button></header>
+  <div id="surface">
+    <canvas width="390" height="844" id="stage" aria-label="Test scene"></canvas>
+    <div id="cover"><img src="../eleven/media/thumb0.webp" alt=""><b id="loading">Preparing pictures</b><small id="loadDetail"></small></div>
+  </div>
+  <footer><b id="phase"></b><span id="help">Keep this page open</span></footer>
+</main>
+<main class="page" id="rest" hidden>
+  <div class="eyebrow">Hype Rivals · After Hours 11.2 check</div>
+  <h1 id="restHeading">Paused</h1>
+  <p id="reason" role="alert"></p><p id="where"></p>
+  <button id="resume" class="primary">Continue the check</button>
+  <button id="partial">Show results so far</button><button id="reset">Back to start</button>
+</main>
+<main class="page" id="results" hidden>
+  <div class="eyebrow" id="returnPhone"></div><h1 id="resultTitle">Done</h1>
+  <p id="instruction"></p>
+  <button class="primary" id="copy">Copy the results link</button>
+  <p id="copied" role="status" class="muted"></p>
+  <textarea id="code" readonly rows="2" spellcheck="false" aria-label="Results link or code"></textarea>
+  <div class="pair"><button id="share">Share file</button><button id="save">Save JSON</button></div>
+  <div id="report"></div>
+  <button id="again">Back to start</button>
+</main>
+<script src="../eleven/metrics.js"></script>
+<script src="report.js"></script>
+<script src="assets.js"></script>
+<script src="../effects/pixi.js"></script>
+<script src="../eleven/reference.js"></script>
+<script src="render.js"></script>
+<script src="../eleven/bench.js"></script>
+<script src="compare.js"></script>
+<script src="check.js"></script>
+</body>
+</html>
