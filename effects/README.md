@@ -1,0 +1,22 @@
+# Hype Rivals phone check · After Hours 10.1
+
+Open in Chrome in portrait. Use the Redmi or Galaxy A50 option or preselect with `?phone=redmi` or `?phone=a50`. Either phone can run the entire check independently. Allow five to six minutes plus download time. Turn off battery saver, unplug if sufficiently charged and close other apps. Leave brightness near half and keep the page visible. The check requests a screen wake lock. If the screen sleeps or the browser hides the page, repeat the interrupted comparison with Continue.
+
+At Done, copy the results link into the chat. Save JSON for all the samples. The single HTML version provides a results code instead of a URL. Results remain local. This page makes no analytics or results uploads. The link places a compact report after the hash and the reader decodes it locally. Treat the link like the report. Anyone with the code can read the data using a compatible reader. Device details include phone label, available model, GPU, memory class, browser version, screen geometry and estimated callback rate.
+
+## Method
+
+The check runs the five approved After Hours 10 studies on the PixiJS 8.23.0 WebGL 2 stage. It uses Collection, Home at Bumper Boulevard, Trophy Road at Splash Lagoon, Friends and match results captured on RichDog master 34fc0b3d14dff6592db7f3dc97ade63153303e97. The two Friends views appear separately to reproduce one phone's workload. No second device or network synchronization is needed.
+
+The six views are compared at 390 × 844 and 780 × 1,688 physical backing pixels, independent of browser density. The order alternates resolutions and reverses the comparison order in the second half. Each view has two normal-speed runs of the captured screen drawn alone (A) and two with the full effect (B), first ABBA then BAAB at the other resolution. All assets are local before timing. Setup, texture uploads and warm-up are separate from playback. The high-resolution trophy streams angles from memory during playback. A missing angle is recorded when a nearby angle substitutes for the requested one between 710 and 5,050 ms.
+
+- The average counts submitted frames per elapsed animation second, combining both runs by total time. Low is the minimum number in any full sliding 1,000 ms window across both runs. Each interval includes one submitted frame and extends to the next callback. The final gap ends at the first callback past the scene duration. Raw animation timestamps, callback entry times and submission durations are preserved in JSON.
+- The draw comparison runs separately and forces completion via a synchronous one-pixel readback. Four alternating samples at each of 14 positions give 28 timings per condition. Drawing cost change is 100 × (median effect time / median base time − 1). A zero baseline produces an unavailable estimate. The readback includes synchronization overhead. A frame-rate decrease and a draw-time increase are different quantities.
+- A slowest second below 30, a missing trophy angle or long gaps warrant investigation. The overhead target is strictly below +5%. Minor negative values can reflect noise. Browser callbacks cannot certify OS display presentation or live-game performance. These tests exclude the running match simulation, cold startup, networking, competing game UI and persistent thermal load. The control redraws a captured screen every tick even if the production screen might otherwise be idle.
+- The results screen includes the per-view averages and lows. Expand the sections for timing and skipped views. Full reports include each run independently, discarded-run reasons and wake-lock status. Pauses keep complete comparisons only. An interrupted check resumes at the start of the unfinished comparison.
+
+## Files
+
+The static folder contains the runner, local art, fonts, WebGL renderer and link reader. The reader accepts a whole link or an HRFX- code. The first byte of the encoded text is 1 for raw deflate or 0 for plain JSON, followed by base64url. The compact report carries device information and one row per comparison. Each row holds view index, scale, base metrics, effect metrics, missed angles, texture MiB estimate and signed draw cost change in percent. Each metrics array carries average, sliding minimum, p95 gap, maximum gap, count above 50 ms, median draw time, p95 draw time, both run averages and both run minima. Timing units are milliseconds.
+
+Game artwork belongs to the Hype Rivals project. PixiJS and its dependencies include license notices in pixi.js. The two fonts include OFL notices under fonts.
