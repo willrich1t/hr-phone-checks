@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#060e2c">
+<title>Victory Forge check • Hype Rivals</title>
+<link rel="icon" href="../effects/media/logo.webp">
+<link rel="stylesheet" href="screen.css">
+</head>
+<body>
+<main id="intro" class="page">
+  <header class="brand"><img src="../effects/media/logo.webp" width="38" height="38" alt=""><span>Hype Rivals</span><small>Phone check</small></header>
+  <div class="medal"><img alt="" src="../effects/media/turn24.webp"></div>
+  <h1>Victory Forge</h1>
+  <p class="subtitle">Galaxy A50 &nbsp;·&nbsp; Full quality at 2× &nbsp;·&nbsp; About 1 minute</p>
+  <form id="setup">
+    <div class="guide">
+      <p><b>Before you start</b></p>
+      <p>Open in Chrome, hold the phone upright and turn battery saver off. Close other apps.</p>
+      <p>Leave the page open through the still screens and repeated spins. At the end, copy the results link and send it back.</p>
+    </div>
+    <p id="notice" role="status" hidden></p>
+    <button id="go" class="primary" type="submit">Start the check</button>
+    <button id="saved" type="button" hidden>Show last results</button>
+    <button id="fresh" type="button" hidden>Start over</button>
+  </form>
+  <p class="muted" id="privacy">About 8 MB. No sign-in. The results stay on your phone until you share them.</p>
+  <details><summary>What does this measure?</summary>
+    <p>The same screen runs twice alone, twice with the original trophy, and twice with each of two new ways to keep the trophy ready. The order reverses halfway through.</p>
+    <p>All versions use the original 49 views at 672 × 672 on a 780 × 1,688 WebGL 2 surface. One keeps whole views. The other stores just the tiles with visible pixels. A separate step checks every restored view against its source.</p>
+    <p>We count browser animation callbacks and time separate draws with a graphics readback. These measurements exclude the live game simulation. The report includes the phone model, GPU, browser, timings and interruptions.</p>
+  </details>
+  <noscript>Enable JavaScript to run this check.</noscript>
+</main>
+<main id="live" hidden>
+  <div class="rail"><div class="meter" id="progress" style="width:0"></div></div>
+  <header><div><span id="position"></span><h2 id="title">Getting ready</h2></div><button id="pause">Pause</button></header>
+  <div id="surface">
+    <canvas width="390" height="844" id="stage" aria-label="Test scene"></canvas>
+    <div id="cover"><img src="../effects/media/t4.webp" alt=""><b id="loading">Preparing pictures</b><small id="loadDetail"></small></div>
+  </div>
+  <footer><b id="phase"></b><span id="help">Keep this page open</span></footer>
+</main>
+<main class="page" id="rest" hidden>
+  <div class="eyebrow">Hype Rivals · Victory Forge check</div>
+  <h1 id="restHeading">Paused</h1>
+  <p id="reason" role="alert"></p><p id="where"></p>
+  <button id="resume" class="primary">Continue the check</button>
+  <button id="partial">Show results so far</button><button id="reset">Back to start</button>
+</main>
+<main class="page" id="results" hidden>
+  <div class="eyebrow" id="returnPhone"></div><h1 id="resultTitle">Done</h1>
+  <p id="instruction"></p>
+  <button class="primary" id="copy">Copy the results link</button>
+  <p id="copied" role="status" class="muted"></p>
+  <textarea id="code" readonly rows="2" spellcheck="false" aria-label="Results link or code"></textarea>
+  <div class="pair"><button id="share">Share file</button><button id="save">Save JSON</button></div>
+  <div id="report"></div>
+  <button id="again">Back to start</button>
+</main>
+<script src="../effects/metrics.js"></script>
+<script src="summary.js"></script>
+<script src="report.js"></script>
+<script src="assets.js"></script>
+<script src="../effects/pixi.js"></script>
+<script src="render.js"></script>
+<script src="../effects/bench.js"></script>
+<script src="tiles.js"></script>
+<script src="cache.js"></script>
+<script src="run.js"></script>
+<script src="check.js"></script>
+</body>
+</html>

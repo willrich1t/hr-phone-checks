@@ -1,0 +1,33 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>Victory Forge results • Hype Rivals</title>
+<link rel="icon" href="data:,"><link rel="stylesheet" href="screen.css">
+</head><body>
+<main class="page">
+  <div class="eyebrow" id="returnPhone">Hype Rivals · Victory Forge</div>
+  <h1 id="resultTitle">Phone results</h1>
+  <div id="report"></div>
+  <p id="problem" class="warn" role="alert"></p>
+  <textarea id="paste" placeholder="Paste a results link or code" rows="3" aria-label="Results link or code"></textarea>
+  <button id="read" class="primary">Read results</button>
+  <a class="action" href="./">Run a check</a>
+</main>
+<script src="../effects/metrics.js"></script><script src="summary.js"></script><script src="report.js"></script>
+<script>
+  const id=n=>document.getElementById(n);
+  async function read(value){
+    id('report').replaceChildren();
+    id('problem').textContent='';
+    try {Results.render(await VF.unpack(value));}
+    catch(e){
+      id('returnPhone').textContent='Hype Rivals · Victory Forge';
+      id('resultTitle').textContent='Unreadable result';
+      id('problem').textContent='Paste the complete link, including everything after #, in a recent version of Chrome.';
+    }
+    scrollTo(0,0);
+  }
+  id('read').onclick=()=>read(id('paste').value);
+  if(location.hash)read(location.hash);
+  addEventListener('hashchange',()=>read(location.hash));
+</script></body></html>
