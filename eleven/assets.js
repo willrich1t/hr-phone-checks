@@ -1,0 +1,24 @@
+const FILES={
+  "arcade": "media/arcade.webp",
+  "cosmos": "media/cosmos.webp",
+  "crown": "media/crown.webp",
+  "dance": "media/dance.webp",
+  "disco": "media/disco.webp",
+  "dragon": "media/dragon.webp",
+  "fan1": "media/fan1.webp",
+  "fan2": "media/fan2.webp",
+  "fx": "../effects/media/fx.webp",
+  "hop": "media/hop.webp",
+  "house": "media/house.jpg",
+  "inbox": "media/inbox.jpg",
+  "invites": "media/invites.jpg",
+  "lake": "media/lake.webp",
+  "marks": "media/marks.webp",
+  "profile": "media/profile.jpg",
+  "rays": "../effects/media/rays.webp",
+  "settings": "media/settings.jpg",
+  "sky": "media/sky.webp",
+  "tournament": "media/tournament.jpg",
+  "wings": "media/wings.webp"
+}, MEDIA={}
+const PICTURES=Array.from({length:6},(_,i)=>"media/thumb"+i+".webp")
