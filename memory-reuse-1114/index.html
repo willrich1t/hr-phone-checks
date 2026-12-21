@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#071430">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self';style-src 'self' 'unsafe-inline';base-uri 'none';object-src 'none';form-action 'none';img-src 'self' data:">
+<title>Hype Rivals · Match memory</title>
+<link rel="icon" href="data:,">
+<style>
+:root{font:16px/1.45 system-ui,sans-serif;color:#fff;color-scheme:dark;background:#071430;--sky:#99defd;--gold:#ffdf80}
+body{min-height:100svh;margin:0;background:radial-gradient(ellipse 90% 65% at 50% 0,#193e83,transparent),linear-gradient(155deg,#111e44 0%,#081730 65%)}
+main{max-width:420px;padding:max(2rem,env(safe-area-inset-top)) 1.35rem max(2rem,env(safe-area-inset-bottom));margin:auto}
+.brand{display:flex;align-items:center;gap:.6rem;color:var(--gold);font-weight:850;font-size:1rem;letter-spacing:.09em;text-transform:uppercase}
+h1{font-size:2.1rem;line-height:1.09;margin:1.1rem 0 .65rem;letter-spacing:-.035em}
+p{margin:.65rem 0;color:#e3eeff}small{font-size:.87rem;color:#b9cae6}
+ol{padding:1rem 1rem 1rem 2.28rem;margin:1.5rem 0;display:grid;gap:.95rem;background:#092250bd;border:1px solid #507bb589;border-radius:1rem}
+li::marker{font-weight:bold;color:var(--sky)}
+li{padding-left:.25rem}li strong{color:var(--sky)}
+label{display:flex;align-items:center;gap:.65rem;font-size:.94rem;cursor:pointer}input{width:1.2rem;height:1.2rem;accent-color:#ffdb5d}
+button{display:block;width:100%;font:bold 1.05rem/1.3 system-ui;padding:1rem .7rem;margin:1rem 0;border-radius:1rem;border:1px solid #ffeeb0;background:linear-gradient(#ffe980,#ffbc2c);color:#171c3e;cursor:pointer;box-shadow:inset 0 -3px #cc7800,0 6px 16px #02072c38}
+button[disabled]{opacity:.6}button.light{background:none;color:#d0e8ff;border-color:#486490;box-shadow:none;padding:.7rem}
+#status{font-size:.95rem;color:var(--gold)}
+table{border-collapse:collapse;width:100%;margin:1rem 0;font-variant-numeric:tabular-nums;font-size:.92rem}
+th,td{padding:.5rem .1rem;border-bottom:1px solid #254473;text-align:right}
+td:first-child,th:first-child{text-align:left}th{color:var(--sky)}
+textarea{box-sizing:border-box;width:100%;height:8rem;font:13px/1.35 ui-monospace,monospace;border:1px solid #667fa5;background:#091939;border-radius:.5rem;padding:.55rem}
+[hidden]{display:none!important}
+</style>
+</head>
+<body><main>
+<div class="brand"><svg viewBox="0 0 34 34" height="32" aria-hidden="true"><path fill="#ffcf46" d="m17 1 5 10 11 2-8 8 2 11-10-5-10 5 2-11-8-8 11-2Z"/><path d="m17 1 0 16-16-4 11-2Zm0 16L7 32l10-5Zm0 0 10 15-2-11Z" fill="#ff9f1c"/></svg>Hype Rivals</div>
+<section id="start">
+<h1>Match memory and picture reuse</h1>
+<p>A is batch 1114 (V952). B tests a smaller cache that keeps the main animations and entrances for the usual time. Both play the same scripted game. The check measures the game's graphics memory and how smoothly the board draws.</p>
+<ol><li>Use <strong>Chrome on Android</strong> or <strong>Safari on iPhone</strong>. Wi-Fi is best for game art.</li><li>Keep the screen awake, upright and on this tab. Both games play themselves.</li><li>Tap <strong>Copy results</strong> at the end and paste them in the chat.</li></ol>
+<label><input id="four" type="checkbox">Repeat in reverse order too · about 4 min</label>
+<button id="go" type="button">Start comparison · about 2 min</button>
+<small>Demo data only. No login, purchases or automatic report. Results stay in this tab until you share them. This check cannot read the phone’s total RAM use.</small>
+</section>
+<section id="results" hidden>
+<h1 id="heading">Comparison complete</h1>
+<p id="explanation">A is batch 1114. B tests the revised cache. Numbers in MiB cover textures and buffers tracked by the game.</p>
+<div id="data"></div>
+<small>Board draws are measured inside the game. Phone RAM, browser memory and frames actually shown on screen require separate system tools.</small>
+<button id="copy" type="button">Copy results</button>
+<textarea id="summary" readonly aria-label="Results to share"></textarea>
+<button id="again" class="light" type="button">Run again</button>
+</section>
+<p id="status" role="status"></p>
+<script src="portal.js"></script>
+</main></body></html>
