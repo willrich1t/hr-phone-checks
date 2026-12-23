@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Speed of the app around the page</title>
+<script src="telegram-web-app.js"></script>
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; background: #131a44; color: #eef1f6; font: 17px/1.5 system-ui, -apple-system, Roboto, sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: calc(16px + max(env(safe-area-inset-top), var(--tg-safe-area-inset-top, 0px)) + var(--tg-content-safe-area-inset-top, 0px)) 16px 40px; }
+  h1 { font-size: 24px; line-height: 1.2; margin: 8px 0 12px; }
+  button { display: block; width: 100%; min-height: 54px; margin: 14px 0; border: 0; border-radius: 14px; background: #ff8a3d; color: #111; font: 600 18px system-ui, -apple-system, sans-serif; }
+  button.plain { background: #2b3568; color: #eef1f6; }
+  fieldset { border: 1px solid #46518c; border-radius: 14px; margin: 14px 0; padding: 10px 14px; }
+  fieldset.miss { border-color: #ff8a3d; }
+  label { display: block; padding: 10px 0; }
+  input { width: 22px; height: 22px; vertical-align: -5px; margin-right: 10px; }
+  pre { font: 11px/1.45 ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-word; color: #c6cce4; }
+  #stage { position: fixed; inset: 0; overflow: hidden; display: none; background: #131a44; }
+  #bar { position: fixed; left: 0; right: 0; bottom: calc(10px + env(safe-area-inset-bottom)); text-align: center; font-size: 14px; display: none; }
+  body.running { overflow: hidden; }
+  body.running #stage, body.running #bar { display: block; }
+  body.running main { display: none; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Speed test, about 2 minutes</h1>
+  <p>Please run it in three places on the same phone, a few minutes apart: in Chrome, in Telegram over a chat where nothing moves, and in Telegram over a chat with a playing video or moving GIFs on the screen.</p>
+  <p>Keep the phone still and the screen on, and do not switch apps until this page comes back.</p>
+  <fieldset id="ask" hidden>
+    <legend>What is in the chat behind this page?</legend>
+    <label><input type="radio" name="behind" value="quiet">Nothing that moves</label>
+    <label><input type="radio" name="behind" value="moving">A playing video, GIFs or moving emoji</label>
+  </fieldset>
+  <button id="start">Start the test</button>
+  <p id="note"></p>
+  <section id="done" hidden>
+    <h1>Results</h1>
+    <p id="count"></p>
+    <button id="toChrome">Take the results to Chrome</button>
+    <button id="file">Send the results file</button>
+    <button id="clear" class="plain">Delete the results</button>
+    <pre id="table"></pre>
+  </section>
+</main>
+<div id="stage"></div>
+<div id="bar"></div>
+<script src="hostcost.js"></script>
+</body>
+</html>
