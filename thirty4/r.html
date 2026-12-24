@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Phone test results</title>
+<style>
+  :root { color-scheme: dark; } body { margin: 0; padding: 16px; background: #101016; color: #f2f2f6; font: 15px/1.4 system-ui, -apple-system, sans-serif; }
+  h1 { font-size: 22px; } h2 { font-size: 16px; margin: 22px 0 6px; } .t { overflow-x: auto; }
+  table { border-collapse: collapse; font-size: 13px; } th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid #2a2a36; vertical-align: top; white-space: nowrap; } th { color: #9a9aab; font-weight: 500; }
+  button { display: block; width: 100%; max-width: 560px; min-height: 56px; margin: 12px 0; border: 0; border-radius: 14px; background: #ff8a3d; color: #111; font: 600 18px system-ui, -apple-system, sans-serif; }
+  textarea { width: 100%; box-sizing: border-box; min-height: 80px; background: #0b0b10; color: #f2f2f6; border: 1px solid #3a3a4a; border-radius: 10px; }
+</style>
+</head>
+<body>
+<h1>Phone test results</h1><button id="send" hidden>Send the results file</button><p id="cst"></p><div id="out"><p>Reading the link...</p></div>
+<script src="rows.js?thirty4-20261224-0215"></script>
+<script>
+(async () => {
+  const out = document.getElementById("out"), esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const show = async code => {
+    try {
+      const s = await HRRows.unpack(code), S = HRRows.sides(s), T = HRRows.tables(s);
+      if (s.m === "round" && S.rows.some(x => x.slice(1).some(v => v !== "-"))) T.splice(1, 0, ["The two sides", S.head, S.rows]);
+      out.innerHTML = T.map(([t, h, b]) => `<h2>${esc(t)}</h2><div class="t"><table>${h.some(Boolean) ? `<tr>${h.map(x => `<th>${esc(x)}</th>`).join("")}</tr>` : ""}${b.map(x => `<tr>${x.map(c => `<td>${esc(c == null ? "-" : c)}</td>`).join("")}</tr>`).join("")}</table></div>`).join("");
+      window.__read = s;
+      /* (a round played in Telegram ends here, in Chrome: its view has no share sheet and keeps no download) */
+      const b = document.getElementById("send"), said = document.getElementById("cst"), link = location.origin + location.pathname + "#" + code.replace(/^.*#/s, "");
+      const text = JSON.stringify({ export: s.x, link, short: s }), name = `phone-test-${String(s.d && s.d.name || "phone").replace(/[^\w]+/g, "-")}-${s.w || "web"}-${String(s.x).split("-")[0]}-${new Date((s.t || Date.now()) + (s.el || 0) * 1000).toISOString().slice(0, 16).replace(/[:T]/g, "-")}.txt`;
+      b.hidden = false; b.onclick = async () => {
+        try { const file = new File([text], name, { type: "text/plain" }); if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); said.innerHTML = "<b>Thank you.</b>"; return; } } catch (e) { if (e && e.name === "AbortError") return; }
+        const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" })); a.download = name; document.body.appendChild(a); a.click(); said.innerHTML = `<b>Saved as ${esc(name)}</b> in the phone's Downloads folder. Attach that file to a message and send it.`;
+      };
+    } catch (e) { out.innerHTML = `<p>This link could not be read: ${esc(e && e.message || e)}. Paste the whole link here:</p><textarea id="p"></textarea><p><button id="b">Read it</button></p>`; document.getElementById("b").onclick = () => show(document.getElementById("p").value); }
+  };
+  show(location.hash);
+})();
+</script>
+</body>
+</html>
