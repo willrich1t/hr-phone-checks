@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Hype Rivals phone test</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; background: #101016; color: #f2f2f6; font: 17px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 560px; margin: 0 auto; padding: calc(16px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom)); }
+  h1 { font-size: 24px; margin: 4px 0 10px; } h2 { font-size: 17px; margin: 22px 0 6px; }
+  p, li { margin: 8px 0; color: #d4d4de; } ol { padding-left: 24px; }
+  .muted { color: #9a9aab; font-size: 14px; } .warn { background: #4a2b10; color: #ffd9b0; border-radius: 12px; padding: 10px 12px; }
+  button { display: block; width: 100%; min-height: 56px; margin: 12px 0; border: 0; border-radius: 14px; background: #ff8a3d; color: #111; font: 600 18px system-ui, -apple-system, sans-serif; }
+  button.second { background: #2a2a36; color: #f2f2f6; } button:disabled { opacity: .5; }
+  .card { background: #1a1a24; border-radius: 14px; padding: 6px 14px; margin: 12px 0; }
+  .big { font-size: 40px; font-weight: 700; text-align: center; margin: 8px 0; }
+  input { width: 110px; min-height: 48px; font: 600 20px system-ui; text-align: center; border-radius: 10px; border: 1px solid #3a3a4a; background: #0b0b10; color: #f2f2f6; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; } th, td { text-align: left; padding: 4px 3px; border-bottom: 1px solid #2a2a36; vertical-align: top; } th { color: #9a9aab; font-weight: 500; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main id="app"><h1>Hype Rivals phone test</h1><p class="muted">Loading...</p></main>
+<script src="probes.js?opening1-20261223-2313"></script>
+<script src="rows.js?opening1-20261223-2313"></script>
+<script>
+/* The lighter-matches phone round's page (22 Dec 2026). One link for every phone. It says what the phone is, reads the
+   game's files into the phone, then plays the plan's test matches one page load each (play.html with lab.js): side A
+   and side B in turns, A B B A, so heat and order cancel. At the end it hands over one results file to send back. Nothing is
+   sent anywhere by this page. Export opening1-20261223-2313. */
+(function () {
+  "use strict";
+  const EXPORT = "opening1-20261223-2313", KEY0 = "hrLighter-opening1", KEPT = "hr-opening1-20261223-2313", SAME = "1" === "1", LONG = "" === "1" ? /A50/ : null, THREE = "" === "1", ONLY = "opening", ONLY_LONG = ONLY === "long";
+  const Q = new URLSearchParams(location.search), ROW = Q.get("row") || "", KEY = KEY0 + ROW;
+  const app = document.getElementById("app");
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const readRow = k => { try { return JSON.parse(localStorage.getItem(k || KEY) || "{}") || {}; } catch (_) { return {}; } };
+  const write = r => { try { localStorage.setItem(KEY, JSON.stringify(r)); return true; } catch (_) { return false; } };
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const trace = (...a) => { try { console.log("[round]", Math.round(performance.now()), ...a); } catch (_) { } };
+  const abs = rel => new URL(rel, new URL("./", location.href)).href;
+  let lock = null;
+  const keepAwake = async () => { if (document.visibilityState !== "visible" || (lock && !lock.released)) return; try { lock = navigator.wakeLock ? await navigator.wakeLock.request("screen") : null; } catch (_) { } };
+  document.addEventListener("visibilitychange", keepAwake); keepAwake();
+
+  /* ---- the phone ---- */
+  const UA = String(navigator.userAgent || "");
+  const iOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1), android = /Android/.test(UA);
+  /* (an app's own browser, Telegram's among them, is a web view: "; wv)" on Android, no "Safari/" on an iPhone) */
+  const inApp = window.TelegramWebviewProxy !== undefined || /tgWebApp/.test(location.hash) || /Telegram-Android/.test(UA) || (android && /; wv\)/.test(UA)) || (iOS && !/Safari\//.test(UA));
+  /* Telegram's own view (the bridge every one of them has): the game's players are there, so the round plays there too
+     (23 Dec 2026, the A50 is slow in Telegram and quick in Chrome). It asks Telegram for the whole height and no closing by
+     a swipe; the results leave by Chrome, for that view has no share sheet and keeps no download */
+  const tele = typeof window.TelegramWebviewProxy?.postEvent === "function", tell = (event, data) => { try { window.TelegramWebviewProxy.postEvent(event, JSON.stringify(data || {})); } catch (_) { } };
+  if (tele) { tell("web_app_ready"); tell("web_app_expand"); tell("web_app_setup_swipe_behavior", { allow_vertical_swipe: false }); }
+  const where = tele ? "telegram" : inApp ? "app" : iOS ? (/CriOS|FxiOS|EdgiOS|OPT\/|YaBrowser|DuckDuckGo/.test(UA) ? "iphone-other" : "iphone-safari") : android ? (/SamsungBrowser|HuaweiBrowser|MiuiBrowser|XiaoMi|OPR\/|YaBrowser|Firefox|EdgA|DuckDuckGo/.test(UA) ? "android-other" : "android-chrome") : "other";
+  /* the names of the phones the round is for, by the model code the browser gives */
+  const NAMES = [[/^SM-A505/i, "Galaxy A50"], [/^ANE-/i, "Huawei P20 Lite"], [/^(2201117T|2201117S)/i, "Redmi Note 11"], [/^(21091116A|21091116C|22031116A|21121119SG|22021119KR)/i, "Redmi Note 11 family"], [/^(2201116)/i, "Redmi Note 11 Pro"], [/^M2101K7/i, "Redmi Note 10"], [/^(23021RAA2|23028RA60|23030RAC7|2303CRA44)/i, "Redmi Note 12 family"], [/^(2209116AG|21061119|22011119)/i, "Redmi 10 or Note 12 Pro family"], [/^220333Q/i, "Redmi 10C"]];
+  function iphoneName(s, dpr) {
+    const a = Math.min(s[0], s[1]) + "x" + Math.max(s[0], s[1]) + "@" + dpr;
+    return { "414x896@2": "iPhone XR or 11", "414x896@3": "iPhone XS Max or 11 Pro Max", "375x812@3": "iPhone X, XS, 11 Pro or mini", "390x844@3": "iPhone 13 Pro, 12, 13 or 14", "393x852@3": "iPhone 14 Pro, 15 or 16", "430x932@3": "iPhone 14 Pro Max, 15 or 16 Plus", "402x874@3": "iPhone 16 Pro or 17", "440x956@3": "iPhone 16 or 17 Pro Max", "375x667@2": "iPhone SE or 8" }[a] || "iPhone";
+  }
+  async function phone() {
+    const d = window.HRProbes ? window.HRProbes.device() : {};
+    let hi = {};
+    try { hi = navigator.userAgentData ? await navigator.userAgentData.getHighEntropyValues(["model", "platformVersion", "fullVersionList"]) : {}; } catch (_) { }
+    d.model = String(hi.model || ((/Android [\d.]+; ([^;)]+?)(?: Build|;|\))/.exec(UA) || [])[1] || "")).slice(0, 40);
+    if (d.model === "K") d.model = "";
+    const v = iOS ? /Version\/([\d.]+)/.exec(UA) || /OS (\d+[_.]\d+)/.exec(UA) : /(?:Chrome|Firefox)\/(\d+)/.exec(UA);
+    d.os = iOS ? "iOS " + (v ? v[1].replace("_", ".") : "?") : android ? "Android " + String(hi.platformVersion || (/Android ([\d.]+)/.exec(UA) || [])[1] || "?").replace(/\.0\.0$/, "") : (hi.platform || "computer");
+    d.browser = (where === "iphone-safari" ? "Safari " : where === "telegram" ? "Telegram, engine " : where === "app" ? "an app's own browser, engine " : where === "android-other" ? "another browser, engine " : iOS ? "a browser on WebKit " : "Chrome ") + (v ? v[1] : "?");
+    d.name = iOS ? iphoneName(d.screen || [0, 0], d.dpr) : (NAMES.find(([re]) => re.test(d.model)) || [])[1] || d.model;
+    d.profiler = typeof window.Profiler === "function";
+    try { const c = document.createElement("canvas"), gl = c.getContext("webgl2"); d.timer = !!(gl && gl.getExtension("EXT_disjoint_timer_query_webgl2")); gl?.getExtension("WEBGL_lose_context")?.loseContext(); } catch (_) { d.timer = false; }
+    try { const b = await navigator.getBattery?.(); d.battery = b ? [Math.round(b.level * 100), b.charging ? 1 : 0] : null; } catch (_) { d.battery = null; }
+    return d;
+  }
+  /* the screen's own rate: a page with nothing on it, 2 s of its animation frames, the middle gap */
+  function screenRate() {
+    return new Promise(res => {
+      const g = []; let last = 0; const t0 = performance.now();
+      const done = () => { g.sort((a, b) => a - b); const m = g[g.length >> 1] || 0; res({ hz: m > 0 ? Math.round(1000 / m) : 0, p90: Math.round((g[Math.floor(g.length * .9)] || 0) * 10) / 10 }); };
+      const tick = ts => { if (last && ts > last) g.push(ts - last); last = ts; performance.now() - t0 < 2000 ? requestAnimationFrame(tick) : done(); };
+      requestAnimationFrame(tick);
+    });
+  }
+
+  /* ---- the plan ---- */
+  const step = (label, title, o) => ({ label, title, scene: "busy", seed: 1, secs: 45, ship: 0, ...o });
+  function planFor(mode, d) {
+    const both = Q.get("sides") !== "a" && !SAME;
+    if (mode === "x3") return [step("X3", "One match drawn at 3x, side A", { x3: 1, secs: 60 }), ...(both ? [step("Y3", "One match drawn at 3x, side B", { x3: 1, secs: 60, dir: "b/" })] : [])];
+    /* the run that starts cold has the easier half, so a second phone plays side B first (?first=b) */
+    /* a page for the long run alone (make.mjs --long): the lighter side first, so its half is there whatever comes after; a
+       screen above 60 Hz plays the lighter side twice, at its own rate and at 60, which the tester sets when asked */
+    if (mode === "heat") {
+      const fast = ONLY_LONG && d && d.hz > 66 && !iOS, m = Number(Q.get("minutes")) || (ONLY_LONG && !fast ? 8 : 12);
+      return (fast ? ["B", "B"] : Q.get("first") === "b" || (ONLY_LONG && Q.get("first") !== "a") ? ["B", "A"] : ["A", "B"]).map((s, i) => step("H" + (i + 1) + s, `Matches back to back, side ${s}, ${m} minutes`, { ship: 1, heat: m, ...(s === "B" ? { dir: "b/" } : {}), ...(fast ? { hz: i ? 60 : d.hz } : {}) }));
+    }
+    /* a page for the Ovations alone (make.mjs --page ovation, 23 Dec 2026): one build, a cut of it on and off. By turns
+       inside a match at full quality, which holds everything else still; then as the players have it, a match each */
+    if (ONLY === "ovation") {
+      const o = (label, title, more) => step(label, title + ". Big flashes of light are part of the test", { ovation: 1, scene: "calm", ...more });
+      const T = l => o(l, "Ovations in turns", { bands: l === "T1" ? "turns" : "turns2", secs: 91 }), S = (l, old) => o(l, "Ovations", { ship: 1, secs: 51, bands: old ? "old" : "new" });
+      return [o("W", "Warm-up, not counted", { ship: 1, secs: 31 }), T("T1"), S("O1", true), S("N1"), S("N2"), S("O2", true), T("T2")];
+    }
+    /* a page for a page's first match alone (make.mjs --page opening, 23 Dec 2026): one build, the two cuts of its opening
+       off and on, by turns; then the same with shaders the phone has never compiled, as after a release that changed them */
+    if (ONLY === "opening") {
+      const o = (label, on, cold) => step(label, "The start of a match", { opening: 1, ship: 1, secs: 12, trials: on ? "rehearse,opensteps" : "", ...(cold ? { cold: 1 } : {}) });
+      return [o("W", false), o("N1", false), o("C1", true), o("C2", true), o("N2", false), o("FN1", false, 1), o("FC1", true, 1), o("FC2", true, 1), o("FN2", false, 1)];
+    }
+    const A = "Side A", B = "Side B", s = o => ({ ship: 1, secs: 40, ...o }), f = o => ({ secs: 40, ...o }), b = o => ({ dir: "b/", ...o }), storm = ". Big flashes of light are part of the test";
+    /* The final round, today's game (A) against the lighter one (B). Each side's own warm-up first: a phone compiles a
+       side's programs once. Full quality before the phone is hot, A B B A, then as the players have it, B A A B, so what a
+       phone loses by getting hotter falls on the other side than before. (The Galaxy A50 drew half as fast after 8
+       minutes in the baseline.) Then your own Ovations on each side, and side B's profile. The middle round's turns (T, U,
+       O, C, X) are answered; lab.js still plays them (?only= does not name what a plan lacks: add the step here) */
+    return [
+      step("W", "Warm-up, not counted", s({ secs: 20 })), step("V", "Warm-up, not counted", s(b({ secs: 20 }))),
+      step("A3", A + ", full quality", f()), step("B3", B + ", full quality", f(b())), step("B4", B + ", full quality", f(b())), step("A4", A + ", full quality", f()),
+      step("B1", B, s(b({ rest: 60 }))), step("A1", A, s()), step("A2", A, s()), step("B2", B, s(b())),
+      step("SA", A + storm, s({ ovation: 1, scene: "calm", secs: 51 })), step("SB", B + storm, s(b({ ovation: 1, scene: "calm", secs: 51 }))),
+      /* (the draws and ladder thread's question, for the P20 Lite, which its ladder holds at 1x: what a sharp picture costs; and the surfaces thread's: one drawing pass against two, which that phone alone was in doubt of) */
+      ...(d && /P20/.test(d.name) ? [step("L", B + " in turns: sharp and soft", s(b({ turns: "look", secs: 90 }))), step("O", B + " in turns: one drawing pass or two", f(b({ scene: "few", turns: "pass", secs: 74 })))] : []),
+      ...(d && d.profiler ? [step("P", "Side B, where the time goes", b({ prof: 1, secs: 30 }))] : [])
+    ];
+  }
+  /* the long run's rest between its two sides, seconds: at least REST[0], then until the phone does a fixed piece of work
+     as fast as before the first side (within 5%), at most REST[1]; a short check (&heat=) rests for a moment */
+  const restOf = r => r.over && r.over.heat ? [4, 20] : [120, 240];
+  const minutesOf = plan => Math.max(1, Math.round((plan.reduce((m, p) => m + (p.heat ? p.heat * 60 + 25 + (p.label[1] === "2" ? 150 : 0) : p.secs + 22 + (p.rest || 0)), 0) + 60) / 60));
+
+  /* ---- the service workers: one for each side, the nearer folder's answering its pages ---- */
+  async function workersReady(dirs) {
+    if (!("serviceWorker" in navigator)) return { ok: false, why: "this browser has no service worker" };
+    try {
+      for (const d of ["", ...dirs]) {
+        const reg = await navigator.serviceWorker.register(d + "sw.js?" + EXPORT, { scope: "./" + d });
+        for (let t = 0; t < 200 && !(reg.active && reg.active.state === "activated"); t++) await sleep(100);
+        if (!(reg.active && reg.active.state === "activated")) throw new Error((d || "a/") + " not ready after 20 s");
+      }
+      if (!navigator.serviceWorker.controller) await Promise.race([new Promise(r => navigator.serviceWorker.addEventListener("controllerchange", r, { once: true })), sleep(5000)]);
+      const r = await fetch("/harness/fake-signalr.js", { cache: "no-cache" });
+      if (!r.ok) throw new Error("the game's files did not answer (" + r.status + ")");
+      return { ok: true };
+    } catch (e) { return { ok: false, why: String(e && e.message || e).slice(0, 120) }; }
+  }
+  /* every file this phone's steps ask, read before the first one into the row both workers answer from; the list is the
+     cloud's crawl on this phone's own screen (the nearest one for a phone the round does not know) */
+  async function readAhead(dirs, d, x3, heat, say) {
+    /* (a file an earlier page of these rounds kept is moved here, not fetched again; what is left of those pages then goes,
+       for a phone short of room throws all of a site's files away) */
+    const past = (await caches.keys()).filter(k => /^hr-lighter/.test(k) && k !== KEPT), olds = await Promise.all(past.map(k => caches.open(k)));
+    const moved = async u => { for (const o of olds) { const r = await o.match(u); if (r) { await kept.put(u, r); await o.delete(u); return true; } } return false; };
+    /* a download can hang for good on a phone's line, and the page then waited minutes for its last two files (the Redmi,
+       23 Dec 2026): one that brings nothing for 15 s is given up and asked again, past the browser's own copy. The phone's
+       store gets a minute for its part */
+    const within = (p, ms = 60000) => { let id; return Promise.race([p, new Promise((_, no) => { id = setTimeout(() => no(new Error("slow")), ms); })]).finally(() => clearTimeout(id)); };
+    const got = async (u, k) => {
+      const c = new AbortController(); let id = 0; const alive = () => { clearTimeout(id); id = setTimeout(() => c.abort(), 15000); };
+      try {
+        alive(); const r = await fetch(u, { signal: c.signal, ...(k ? { cache: "reload" } : {}) }); if (!r.ok) throw new Error(String(r.status));
+        if (!r.body || !r.body.getReader) return { r, b: await r.blob() };
+        const parts = [], from = r.body.getReader(); for (;;) { alive(); const x = await from.read(); if (x.done) break; parts.push(x.value); }
+        return { r, b: new Blob(parts) };
+      } finally { clearTimeout(id); }
+    };
+    const json = async u => { for (let k = 0; ; k++) try { return JSON.parse(await (await got(u, 1)).b.text()); } catch (e) { if (k > 4) throw e; await sleep(1000 * (k + 1)); } };
+    const kept = await caches.open(KEPT), t0 = performance.now(), lists = await json(abs("preload.json?" + EXPORT));
+    const w = d.page ? d.page[0] : 390, far = p => Math.abs(p.dpr - (x3 ? 3 : d.dpr)) * 200 + Math.abs(p.w - w) + (!!p.ios === iOS ? 0 : 60);
+    const best = Object.entries(lists).filter(([, p]) => !!p.x3 === !!x3 && !p.heat).sort((a, b) => far(a[1]) - far(b[1]))[0], urls = new Set(), keys = [...best[1].list, ...(heat && lists[best[0] + "-heat"] ? lists[best[0] + "-heat"].list : [])];
+    for (const dir of ["", ...dirs]) {
+      const at = new URL(dir + "site-manifest.json", abs("")), m = await json(at.href + "?" + EXPORT);
+      for (const k of keys) { const e = m.q[k] || m.p[k.split("?")[0]]; if (e && (d.astc || !/\.ktx$/.test(e.f))) urls.add(new URL(e.f, at).href); }
+    }
+    const all = [...urls]; let i = 0, done = 0, missed = 0, bytes = 0, had = 0, again = 0;
+    const one = async () => {
+      while (i < all.length) {
+        const u = all[i++]; let ok = false;
+        for (let k = 0; k < 6 && !ok; k++) {
+          try { if (await within(kept.match(u)) || await within(moved(u))) { ok = true; had++; break; } const { r, b } = await got(u, k); bytes += b.size; await within(kept.put(u, new Response(b, { headers: { "content-type": r.headers.get("content-type") || "application/octet-stream" } }))); ok = true; }
+          catch (_) { again++; await sleep(500 * (k + 1)); }
+        }
+        if (!ok) missed++;
+        done++; if (done % 5 === 0 || done > all.length - 10) say(done, all.length);
+      }
+    };
+    await Promise.all(Array.from({ length: 6 }, one));
+    for (const k of past) await within(caches.delete(k), 20000).catch(() => { });
+    return { list: best[0], n: all.length, had, missed, again, mb: Math.round(bytes / 104857.6) / 10, ms: Math.round(performance.now() - t0) };
+  }
+
+  /* do the files and the workers still stand? A phone short of room throws them away between two steps or in one, and every
+     file asked after that is missing without a word: they are made and read again, and the row says so (r.again) */
+  async function stand(r, i) {
+    if (!r.pre || !r.pre.n) return;
+    const dirs = [...new Set(r.plan.map(p => p.dir).filter(Boolean))]; let n = null, gone = false;
+    try {
+      for (const d of ["", ...dirs]) { const g = (await navigator.serviceWorker.getRegistrations()).find(x => x.scope === abs(d)); if (!g || !g.active) gone = true; }
+      n = (await (await caches.open(KEPT)).keys()).length; if (n < r.pre.n - r.pre.missed) gone = true;
+    } catch (_) { gone = true; }
+    if (!gone) return;
+    app.innerHTML = `<h1>Getting the files again</h1><p id="st">This phone is short of room and let go of the game's files. The test goes on by itself.</p><p class="muted">Keep this page open.</p>`;
+    const st = document.getElementById("st"), t0 = Date.now(), sw = await workersReady(dirs); let pre = null;
+    if (sw.ok) try { pre = await readAhead(dirs, r.device, r.mode === "x3", r.mode === "heat", (k, of) => { st.textContent = `Getting the game's files ready again: ${k} of ${of}`; }); } catch (e) { pre = { err: String(e && e.message || e).slice(0, 80) }; }
+    (r.again = r.again || []).push([i, n, sw.ok ? 1 : 0, pre && pre.missed != null ? pre.missed : null, Math.round((Date.now() - t0) / 1000)]); write(r);
+  }
+  /* a step that needs the screen at a rate of its own: the tester sets it, the page measures it */
+  async function setRate(r, i, want) {
+    r.hz = r.hz || [];
+    for (let k = 0; ; k++) {
+      const hz = (await screenRate()).hz; r.hz[i] = hz; write(r);
+      if (Math.abs(hz - want) <= 6 || Q.get("auto") === "1") return;
+      const go = await new Promise(res => {
+        app.innerHTML = `<h1>Set the screen to ${want} Hz</h1><ol><li>Open the phone's <b>Settings</b>.</li><li>Type <b>refresh rate</b> in the search field at the top and open it.</li><li>Choose <b>${want} Hz</b>.</li><li>Come back to this page and tap Next.</li></ol><p class="muted">The screen runs at ${hz} Hz now.</p><button id="n">Next</button>${k ? '<button id="any" class="second">Go on without it</button>' : ""}`;
+        document.getElementById("n").onclick = () => res(false); const a = document.getElementById("any"); if (a) a.onclick = () => res(true);
+      });
+      if (go) return;
+    }
+  }
+
+  /* ---- screens ---- */
+  async function startScreen() {
+    const r = readRow(), mode = Q.get("mode") || (ONLY_LONG ? "heat" : "round");
+    const d = await phone(); if (ONLY_LONG) d.hz = (await screenRate()).hz;
+    const plan = r.id === EXPORT && Array.isArray(r.plan) && r.plan.length && r.doneAt == null ? r.plan : null, next = plan ? plan.findIndex((p, i) => !(r.results || [])[i]) : -1;
+    const has = r.id === EXPORT && r.doneAt, mins = minutesOf(planFor(mode, d));
+    const wrong = tele ? "" : inApp ? "This page is open inside another app. Open the link in " + (iOS ? "Safari" : "Chrome") + ": tap the three dots or the compass at the edge of the screen, then Open in " + (iOS ? "Safari" : "Chrome") + " (or copy the link and paste it there)." : where === "iphone-other" ? "Please open this link in Safari." : where === "android-other" ? "Please open this link in Chrome." : "";
+    /* where the battery saver is on each of the round's phones */
+    const saver = iOS ? "Open Settings, tap Battery, and switch <b>Low Power Mode</b> off." : /A50/.test(d.name) ? "Swipe down from the top twice. If <b>Power saving</b> is lit, tap it to switch it off." : /P20/.test(d.name) ? "Open Settings, tap Battery, and switch <b>Power saving mode</b> and <b>Ultra power saving</b> off." : /Redmi/.test(d.name) ? "Swipe down from the top right corner. If <b>Battery saver</b> is lit, tap it to switch it off." : "Switch the <b>battery saver</b> off.";
+    app.innerHTML = `<h1>Hype Rivals phone test</h1>
+      ${wrong ? `<p class="warn"><b>${esc(wrong)}</b></p>` : ""}
+      <p>This page plays short test matches by itself and measures how smoothly this phone draws them. There is no account and nothing to buy.</p>
+      <div class="card"><ol>
+        <li>Connect to <b>Wi-Fi</b>. The page first gets up to ${mode === "heat" ? "182" : "182"} MB, which can take a few minutes.</li>
+        <li>Charge the phone above <b>50%</b>, then <b>unplug</b> the charger.</li>
+        <li>${saver}</li>
+        ${iOS ? "<li>Open Settings, tap Display &amp; Brightness, tap Auto-Lock and choose <b>Never</b>. (Put it back afterwards.)</li>" : ""}
+        <li>Set the screen brightness to the <b>middle</b> and close all other apps. ${mode === "heat" ? "Then put the phone aside for <b>" + (ONLY_LONG ? 10 : 15) + " minutes</b> with its screen off, so that it starts cool. Don't charge it in that time." : "If the phone feels warm, let it cool for 10 minutes."}</li>
+        ${mode === "heat" && iOS ? "<li>Tap Start. The page asks for the <b>battery number</b> three times: at the start, halfway (after about " + Math.round(mins / 2) + " minutes) and at the end. Stay near the phone, and don't touch it in between.</li>" : planFor(mode, d).some(p => p.hz) ? "<li>Tap Start and put the phone on a table. <b>Don't touch it</b> while it plays. After about " + Math.round(mins / 2) + " minutes it asks you to set the screen to 60 Hz; after that it plays on by itself until it says Done.</li>" : "<li>Tap Start, put the phone on a table and <b>don't touch it</b> until it says Done.</li>"}
+      </ol></div>
+      <p class="warn" id="slow" hidden></p>
+      ${next >= 0 ? `<button id="cont">Continue from step ${next + 1} of ${plan.length}</button>` : ""}
+      <button id="go"${next >= 0 ? ' class="second"' : ""}>${next >= 0 ? "Start again from the beginning" : `Start (about ${mins} minutes)`}</button>
+      ${has ? '<button id="last" class="second">Show the last results</button>' : ""}
+      <p class="muted">This phone: ${esc([d.name, d.name !== d.model ? d.model : "", d.os, d.browser].filter(Boolean).join(", "))}, <span id="hz">measuring the screen...</span></p>`;
+    document.getElementById("go").onclick = () => begin(mode, d);
+    if (next >= 0) document.getElementById("cont").onclick = () => { if (r.started) delete r.started[next]; write(r); between(r, next); };
+    if (has) document.getElementById("last").onclick = () => resultsScreen(readRow());
+    const hz = await screenRate(), el = document.getElementById("hz");
+    if (el) el.textContent = hz.hz + " Hz screen";
+    const slow = document.getElementById("slow");
+    if (slow && hz.hz > 0 && hz.hz < 50) { slow.hidden = false; slow.innerHTML = iOS ? "<b>The screen runs at " + hz.hz + " a second. Low Power Mode is probably on. Turn it off in Settings, Battery, then open this page again.</b>" : "<b>The screen runs at " + hz.hz + " a second. Battery saver is probably on. Turn it off, then open this page again.</b>"; }
+  }
+
+  async function begin(mode, dev) {
+    app.innerHTML = `<h1>Getting ready</h1><p id="st">Looking at this phone...</p><p class="muted">This takes one to three minutes the first time. Keep this page open.</p>`;
+    const st = document.getElementById("st"), over = {};
+    for (const k of ["secs", "home", "play", "heat", "auto"]) if (Q.has(k)) over[k] = Q.get(k);
+    const r = { id: EXPORT, v: 2, mode, where, startedAt: Date.now(), over, results: [], started: {}, device: dev || await phone() };
+    const hz = await screenRate(); r.device.hz = hz.hz; r.device.hzp = hz.p90;
+    r.batt = [r.device.battery ? r.device.battery[0] : null];
+    /* (asked for, never counted on: a site the browser promises to keep is not thrown away for room) */
+    try { const s = navigator.storage; r.store = { kept: s.persist ? await Promise.race([s.persist(), sleep(3000)]) : null, ...(s.estimate ? await s.estimate().then(e => ({ quota: Math.round(e.quota / 1048576), usage: Math.round(e.usage / 1048576) })) : {}) }; } catch (_) { }
+    write(r);
+    let plan = planFor(mode, r.device);
+    if (Q.has("only")) { const only = new Set(Q.get("only").split(",")); plan = plan.filter(p => only.has(p.label)); }
+    const dirs = [...new Set(plan.map(p => p.dir).filter(Boolean))];
+    st.textContent = "Getting the game's files ready...";
+    r.sw = await workersReady(dirs);
+    if (r.sw.ok) { try { r.pre = await readAhead(dirs, r.device, mode === "x3", mode === "heat", (n, of) => { st.textContent = `Getting the game's files ready: ${n} of ${of}`; }); } catch (e) { r.pre = { n: 0, missed: 0, mb: 0, ms: 0, err: String(e && e.message || e).slice(0, 80) }; } }
+    r.plan = r.sw.ok ? plan : [];
+    if (mode === "heat" && !r.device.battery) { r.batt = [await askBattery("before")]; }
+    write(r);
+    if (!r.plan.length) { r.doneAt = Date.now(); write(r); return resultsScreen(r); }
+    return between(r, 0);
+  }
+  /* an iPhone tells a page nothing of its battery: the tester types the number */
+  function askBattery(when) {
+    return new Promise(res => {
+      app.innerHTML = `<h1>Battery ${when === "before" ? "at the start" : when === "after" ? "at the end" : "now"}</h1><p>Swipe down from the top right corner and read the battery number. Type it here, then tap Next.</p><p><input id="b" inputmode="numeric" maxlength="3" placeholder="%"> %</p><button id="n">Next</button>`;
+      document.getElementById("n").onclick = () => { const v = Number(document.getElementById("b").value); if (v > 0 && v <= 100) res(v); else document.getElementById("b").focus(); };
+    });
+  }
+
+  async function between(r, i) {
+    trace("between", i);
+    if (r.mode === "heat" && i > 0 && !(r.device || {}).battery && (r.batt || []).length === i) { r.batt.push(await askBattery(i >= r.plan.length ? "after" : "now")); write(r); }
+    if (i >= r.plan.length) { r.doneAt = Date.now(); if ((r.device || {}).battery) { try { const b = await navigator.getBattery(); r.batt[1] = Math.round(b.level * 100); } catch (_) { } } write(r); return resultsScreen(r); }
+    if (r.plan[i].hz) await setRate(r, i, r.plan[i].hz);
+    if (i > 0 || r.retried) await stand(r, i);
+    if (r.mode === "heat" && r.plan[i].heat) {
+      if (!window.__labWork) await new Promise(res => { const s = document.createElement("script"); s.src = "heat.js?" + EXPORT; s.onload = s.onerror = res; document.head.appendChild(s); });
+      const REST = restOf(r), work = () => { try { return window.__labWork(); } catch (_) { return null; } };
+      if (i === 0) { r.cool = { first: work() }; write(r); }
+      else if (r.cool && r.cool.first && r.cool.waited == null) {
+        app.innerHTML = `<h1>The phone rests</h1><p>It cools down for ${REST[0] >= 60 ? "two to four minutes" : "a moment"}. The second half starts by itself.</p><div class="big" id="cd"></div><p class="muted">Don't touch the screen, and leave the page open.</p>`;
+        const cd = document.getElementById("cd"), t0 = Date.now(), at = () => (Date.now() - t0) / 1000; r.cool.warm = r.cool.last = work();
+        for (let next = 10; at() < REST[1] && !(at() >= REST[0] && r.cool.last <= r.cool.first * 1.05);) {
+          const s = Math.round(at()); cd.textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); await sleep(1000);
+          if (at() >= next) { next += 10; r.cool.last = work(); }
+        }
+        r.cool.waited = Math.round(at()); write(r);
+      }
+    }
+    const p = r.plan[i], rest = Q.get("auto") === "1" && r.over.secs ? 0 : p.rest || 0; let left = rest || 2, paused = false;
+    app.innerHTML = `<h1>Step ${i + 1} of ${r.plan.length}</h1><p>${rest ? "The phone rests for a minute, so that it cools down a little. The next match starts by itself." : esc(p.title)}</p><div class="big" id="cd">${left}</div><p class="muted">Don't touch the screen.</p>
+      <button id="pause" class="second">Pause</button><button id="stop" class="second" hidden>Stop here and show the results</button>`;
+    const cd = document.getElementById("cd"), pb = document.getElementById("pause"), sb = document.getElementById("stop");
+    pb.onclick = () => { paused = !paused; pb.textContent = paused ? "Continue" : "Pause"; sb.hidden = !paused; cd.textContent = paused ? "Paused" : String(left); };
+    sb.onclick = () => { left = -1; r.doneAt = Date.now(); write(r); resultsScreen(r); };
+    while (left > 0 || paused) { await sleep(1000); if (left < 0) return; if (!paused) { left--; cd.textContent = String(Math.max(0, left)); } }
+    if (left < 0) return;
+    r.plan[i] = Object.assign({}, p, r.over || {}, p.heat && !(r.over || {}).heat ? { heat: p.heat } : {});
+    if (!p.heat) delete r.plan[i].heat;
+    write(r);
+    const q = new URLSearchParams({ run: String(i), row: ROW, board: "park", match_renderer: "gpu", ret: abs("index.html?next=" + (i + 1) + (ROW ? "&row=" + ROW : "") + (Q.get("auto") === "1" ? "&auto=1" : "")) });
+    if (p.prof) q.set("prof", "1");
+    trace("go", i, p.label);
+    location.replace(abs((p.dir || "") + "play.html?" + q));
+  }
+
+  async function resultsScreen(r) {
+    const short = window.HRRows.short(r, EXPORT), code = await window.HRRows.pack(short), link = abs("r.html#" + code);
+    const done = (r.plan || []).filter((p, i) => (r.results || [])[i] && !r.results[i].err).length, S = window.HRRows.sides(short), T = window.HRRows.tables(short);
+    const table = (head, rows) => `<div style="overflow-x:auto"><table${head.length > 6 ? ' style="min-width:860px"' : ""}><tr>${head.map(h => `<th>${esc(h)}</th>`).join("")}</tr>${rows.map(x => `<tr>${x.map(c => `<td>${esc(c == null ? "-" : c)}</td>`).join("")}</tr>`).join("")}</table></div>`;
+    /* what this phone plays beside the round, each with a file of its own: two matches at 3x on an iPhone with a 2x screen
+       (THREE, make.mjs --x3: for a round without an iPhone that has a 3x screen), and the long run for heat and battery on
+       one Android phone (LONG) and the iPhone XR */
+    const more = [], from = r.mode === "round" ? 0 : r.mode === "x3" ? 1 : 2;
+    if (THREE && from < 1 && where === "iphone-safari" && r.device && r.device.dpr === 2) more.push(["x3", "play two extra matches.", "They draw more than this iPhone's screen can show, so the page may restart by itself. They take about 3 minutes and make a second file to send.", "Play the two extra matches"]);
+    if (from < 2 && LONG && !ONLY_LONG && !SAME && ((where === "iphone-safari" && r.device && r.device.dpr === 2) || LONG.test(r.device && r.device.name || ""))) more.push(["heat", "the long run, about " + minutesOf(planFor("heat", r.device)) + " minutes.", "It plays match after match, to see how warm the phone gets and how much battery it takes. It makes a file of its own to send.", "Go to the long run"]);
+    app.innerHTML = `<h1>Done</h1>
+      ${r.sw && !r.sw.ok ? `<p class="warn"><b>The test matches could not run in this browser (${esc(r.sw.why)}). Open the link in ${iOS ? "Safari" : "Chrome"}, in a normal tab, not a private one.</b></p>` : ""}
+      ${tele ? `<p><b>1. Tap "Take the results to Chrome".<br>2. There, tap "Send the results file" and send it to the person who asked you.</b></p>
+      <button id="chrome">Take the results to Chrome</button>` : `<p><b>1. Tap "Send the results file".<br>2. Choose the app you use to write to the person who asked you, and send them the file.</b></p>
+      <button id="send">Send the results file</button>
+      <button id="save" class="second">Save the file on this phone instead</button>`}
+      <p class="muted" id="cst">The file is small and holds only this test's numbers.</p>
+      <p class="muted">${done} of ${(r.plan || []).length} steps measured.</p>
+      ${more.map(([id, head, text, name], i) => `<p><b>${3 + i}. ${i ? "Then" : "Only after you have sent the file"}: ${head}</b> ${text}</p><button id="${id}" class="second">${name}</button>`).join("")}
+      ${r.mode === "round" && S.rows.some(x => x.slice(1).some(v => v !== "-")) ? `<h2>The two sides${SAME ? " (the same game twice, to see how much this phone varies by itself)" : ""}</h2>` + table(S.head, S.rows) : ""}
+      ${T.slice(1, 2).map(([t, h, b]) => `<h2>${esc(t)}</h2>` + table(h, b)).join("")}
+      <button id="again" class="second">Back to the start</button>`;
+    /* the results leave the phone as a file (the owner, 23 Dec: a link is too long, and a notes app cut one at 8,000
+       characters): the phone's own share sheet, or a download where the browser has none */
+    const cst = document.getElementById("cst"), text = JSON.stringify(Object.assign({}, r, { export: EXPORT, link }));
+    const name = `phone-test-${(r.device && r.device.name || where).replace(/[^\w]+/g, "-")}-${ROW ? ROW + "-" : ""}${EXPORT.split("-")[0]}-${new Date(r.doneAt || Date.now()).toISOString().slice(0, 16).replace(/[:T]/g, "-")}.txt`;
+    const save = () => {
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      cst.innerHTML = `<b>Saved as ${esc(name)}.</b> It is in ${iOS ? "the Files app, under Downloads. If the phone asks, tap Download" : "the phone's Downloads folder (the Files app)"}. Attach that file to a message and send it.`;
+    };
+    if (tele) document.getElementById("chrome").onclick = () => { tell("web_app_open_link", { url: link, try_browser: "chrome" }); };
+    else document.getElementById("save").onclick = save;
+    if (!tele) document.getElementById("send").onclick = async () => {
+      try {
+        const file = new File([text], name, { type: "text/plain" });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); cst.innerHTML = "<b>Thank you.</b> If the file did not arrive, tap the button once more."; return; }
+      } catch (e) { if (e && e.name === "AbortError") { cst.textContent = "The file was not sent yet. Tap the button once more to send it."; return; } }
+      save();
+    };
+    const x = document.getElementById("x3"); if (x) x.onclick = () => location.assign(abs("index.html?mode=x3&row=x3"));
+    const l = document.getElementById("heat"); if (l) l.onclick = () => location.assign(abs("index.html?mode=heat&row=heat"));
+    document.getElementById("again").onclick = () => location.assign(abs("index.html"));
+    window.__round = { done: true, short, link, name };
+    trace("done", link.length);
+  }
+
+  /* ---- where the page is in the round ---- */
+  const r = readRow();
+  if (Q.has("next") && r.id === EXPORT && Array.isArray(r.plan)) {
+    const n = Number(Q.get("next"));
+    if (n > 0 && !(r.results || [])[n - 1]) { r.results[n - 1] = { err: "no result" }; write(r); }
+    between(r, n);
+  } else if (Q.get("auto") === "1") begin(Q.get("mode") || (ONLY_LONG ? "heat" : "round"));
+  else startScreen();
+})();
+</script>
+</body>
+</html>
