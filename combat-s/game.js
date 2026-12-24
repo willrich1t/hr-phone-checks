@@ -30,13 +30,13 @@ let g=null,foe=null,me=null,worker=null,running=false,paused=false,acc=0,last=0,
 const keyOf=u=>{const c=u.c,s=slug(c.id);if(s==='bouncer'||s==='marcher')return'unit-'+s;if(s==='phoenix-reborn')return'phoenix-chick';if(c.count>1){let n=1;while(atlas[`crew-${s}-${n+1}`])n++;return`crew-${s}-${(u.i||0)%n+1}`}return s};
 const keysOfCard=c=>{const s=slug(c.id);const o=c.trick?[]:c.count>1?Object.keys(atlas).filter(k=>k.startsWith(`crew-${s}-`)):[s];for(const e of c.fx)if(e.unit)o.push(e.unit.id==='phoenix_reborn'?'phoenix-chick':'unit-'+e.unit.id);return o};
 async function start(){
-  wake();$('menu').hidden=true;$('end').hidden=true;$('wait').hidden=false;atlas=atlas||await fetch('a/atlas.json').then(r=>r.json());
+  wake();$('menu').hidden=true;$('end').hidden=true;$('wait').hidden=false;if(!auto)played++;les.n=0;atlas=atlas||await fetch('a/atlas.json').then(r=>r.json());
   const seed=Math.floor(Math.random()*1e9),A=DECKS[opts.deck][1].split(' '),names=Object.keys(DECKS),B=DECKS[names[Math.floor(Math.random()*names.length)]][1].split(' ');
   const need=[...new Set([...A,...B].flatMap(id=>keysOfCard(C[id])))];
   await Promise.all([img('board','b/board.webp'),...[0,1,2].map(i=>img('ride'+i,`b/ride${i}.webp`)),img('db','b/drape-blue.webp'),img('dr','b/drape-red.webp'),...need.map(k=>img(k,`a/${k}.webp`)),...A.map(id=>img('c'+C[id].n,thumb(C[id]))),...B.filter(id=>C[id].trick).map(id=>img('c'+C[id].n,thumb(C[id])))]);
   g=new K.Match(C,RULES,{deck:A,level:LEVEL,seed},{deck:B,level:LEVEL+plus(),seed:seed+1});g.log=[];kos=combo=best=comboT=quake=0;stat={by:{},minMine:1,lostFirst:false,mine:0};fin=null;emo=[null,null];cracked=[[0,0,0],[0,0,0]];wasFull=false;Snd.load([...A,...B].flatMap(id=>{const c=C[id],n=String(c.n).padStart(2,'0');return c.trick?['t'+n,'d'+n]:['d'+n,'h'+n]}).concat(['u_bouncer','u_marcher','u_phoenix']));Snd.level(1);U=new Map();ghosts=[];fx=[];floats=[];closed=[null,null,null];hurt=[[0,0,0],[0,0,0]];shownHp=g.hp.map(a=>a.slice());sel=null;drag=null;plays=[];busy=false;ask=0;nextAsk=6;hype=1;acc=0;banner=null;bgC=null;
   if(worker){worker.terminate();worker=null}foe=null;
-  if(FOES[opts.foe][1])foe=new P.Pilot(FOES[opts.foe][1],seed+7);else{try{worker=new Worker('worker.js?v=46c664b7');worker.onmessage=({data:d})=>{busy=false;if(d.n!==ask||!g||g.win!==null)return;if(d.move&&g.can(1,d.move[0],d.move[1])){put(1,d.move[0],d.move[1]);nextAsk=g.t+9}else nextAsk=g.t+14};worker.onerror=()=>{worker=null;foe=new P.Pilot(P.STD,seed+7)};worker.postMessage({init:{cards:LIST,rules:RULES,A:{deck:A,level:LEVEL,seed},B:{deck:B,level:LEVEL+plus(),seed:seed+1},seed:seed+9,n:FOES[opts.foe][2]}})}catch(e){foe=new P.Pilot(P.STD,seed+7)}}
+  if(FOES[opts.foe][1])foe=new P.Pilot(FOES[opts.foe][1],seed+7);else{try{worker=new Worker('worker.js?v=d997e3b4');worker.onmessage=({data:d})=>{busy=false;if(d.n!==ask||!g||g.win!==null)return;if(d.move&&g.can(1,d.move[0],d.move[1])){put(1,d.move[0],d.move[1]);nextAsk=g.t+9}else nextAsk=g.t+14};worker.onerror=()=>{worker=null;foe=new P.Pilot(P.STD,seed+7)};worker.postMessage({init:{cards:LIST,rules:RULES,A:{deck:A,level:LEVEL,seed},B:{deck:B,level:LEVEL+plus(),seed:seed+1},seed:seed+9,n:FOES[opts.foe][2]}})}catch(e){foe=new P.Pilot(P.STD,seed+7)}}
   me=auto?new P.Pilot({...P.STD,noise:.4,urg:1.2,gap:1.5},seed+3):null;
   $('wait').hidden=true;running=true;paused=false;last=performance.now();Snd.play('count',{v:.7});Snd.startMusic(0);banner={t:last,a:'Break 2 rides',b:'Yours are at the bottom, your rival’s at the top',d:2300};$('pause').textContent='Pause';hand();hud(true);tip();requestAnimationFrame(frame)}
 function put(s,id,l,u){if(!g.can(s,id,l))return false;plays.push({t:g.t,s,id,l,aim:u?u.id:0});g.play(s,id,l,u);return true}
@@ -76,6 +76,18 @@ function bar(x,y,w,h,f,col,ghost){cx.fillStyle='#1a1030';rr(x-w/2-1.5,y-1.5,w+3,
 function rr(x,y,w,h,r){cx.beginPath();cx.roundRect?cx.roundRect(x,y,w,h,r):cx.rect(x,y,w,h)}
 function star(x,y,r,rot){cx.beginPath();for(let i=0;i<10;i++){const a=rot+i*Math.PI/5,q=i&1?r*.45:r;cx.lineTo(x+Math.sin(a)*q,y-Math.cos(a)*q)}cx.closePath();cx.fill()}
 // lettering is drawn once per word, colour and size, then reused as a picture: outlined text is the dearest thing to draw on a slow phone
+// the first match teaches three things at the moment each one happens, then never again
+const les={n:0,t:0,l:0,d:0,had:0,rest:0};let played=0;
+function lesson(now){if(auto||paused||played>1||g.win!==null||!g.p[0].plays)return;
+  if(les.n){const al=Math.min(1,(now-les.t)/180,(les.t+les.d-now)/300);if(al<=0||les.n===2&&g.army[0][les.l].length||les.n===4&&!g.army[1][les.l].length||closed[les.l]){les.n=0;les.rest=now;return}
+    const x=LX[les.l],y=MID+134,p=.5+.5*Math.sin(now/170);if(les.n===1){label('Nobody in front?',x,MID+8,14,'#fff',al);label('It hits the ride!',x,MID+28,16,'#ffe66b',al)}
+    else if(les.n===2){cx.save();cx.globalAlpha=al*(.25+.3*p);cx.strokeStyle='#ffe66b';cx.lineWidth=5;rr(x-LW/2+10,MID+8,LW-20,172,26);cx.stroke();cx.restore();label('Stop it!',x,y,19,'#ffe66b',al);label('Put a fighter here',x,y+22,14,'#fff',al)}
+    else label('Tricks hit where you drop them',W/2,MID+34,18,'#ffe66b',al);return}
+  if(banner||drag||now-les.rest<1600)return;const go=(n,l,d)=>{les.n=n;les.l=l;les.d=d;les.t=now;les.had|=n};
+  for(let l=0;l<3;l++){if(closed[l])continue;const a=g.army[0][l],b=g.army[1][l];
+    if(!(les.had&1)&&a.length&&!b.length&&U.get(a[0].id)&&now-U.get(a[0].id).at>700)return go(1,l,2600);
+    if(!(les.had&2)&&b.length&&!a.length&&g.energy(0)>=3)return go(2,l,7000);
+    if((les.had&3)===3&&!(les.had&4)&&b.length&&g.p[0].hand.some(id=>C[id].trick&&!C[id].own&&C[id].cost<=g.energy(0)))return go(4,l,3200)}}
 function label(t,x,y,size,col,al=1){const k=t+'|'+size+'|'+col;let c=tags.get(k);if(!c){if(tags.size>220)tags.clear();const f=`800 ${size}px "Baloo 2",system-ui,sans-serif`;cx.font=f;const w=Math.ceil(cx.measureText(t).width+size*.8),h=Math.ceil(size*1.6);c=document.createElement('canvas');c.width=w*dpr;c.height=h*dpr;c.w=w;c.h=h;const q=c.getContext('2d');q.scale(dpr,dpr);q.font=f;q.textAlign='center';q.textBaseline='middle';q.lineJoin='round';q.lineWidth=size/4.5;q.strokeStyle='#1a1030cc';q.strokeText(t,w/2,h/2);q.fillStyle=col;q.fillText(t,w/2,h/2);tags.set(k,c)}
   cx.globalAlpha=al;cx.drawImage(c,x-c.w/2,y-c.h/2,c.w,c.h);cx.globalAlpha=1}
 // everything that does not move is painted once: the park, the lanes and, from Hype x2 on, their warm edges
@@ -125,6 +137,7 @@ function draw(now){if(!bgC||bgHype!==hype)backdrop();const qk=still?0:Math.max(0
   // curtains
   for(let l=0;l<3;l++){const c=closed[l];if(!c)continue;const t=Math.min(1,Math.max(0,now-c.t-520)/520),e=1-(1-t)**3,win=c.w===0,p=pic(win?'db':'dr'),x=LX[l]-LW/2+8,w=LW-16,h=(BOT-TOP-24)*e;cx.save();rr(x,TOP+12,w,BOT-TOP-24,46);cx.clip();if(p){cx.drawImage(p,0,0,p.width,p.height,x,TOP+12-(BOT-TOP)*(1-e),w,BOT-TOP)}cx.restore();if(t>.6){label(win?'STAGE':'STAGE',LX[l],MID-14,21,'#fff');label(win?'WON':'LOST',LX[l],MID+12,25,win?'#ffe08a':'#ffd0d5')}}
   for(let i=floats.length-1;i>=0;i--){const f=floats[i],t=(now-f.t)/f.d;if(t>=1){floats.splice(i,1);continue}label(f.text,Math.max(46,Math.min(W-46,f.x)),f.y-22*t,f.big?16:13,f.c,t>.7?(1-t)/.3:1)}
+  lesson(now);
   if(!auto&&!paused&&g.win===null&&!banner&&g.p[0].plays<1&&!drag){label(sel?'Now tap a stage':'Drag a card onto a stage',W/2,MID+34,19,'#ffe66b',.8+.2*Math.sin(now/260));
     const i=g.p[0].hand.findIndex(id=>!C[id].trick&&C[id].cost<=g.energy(0)),p=i<0||sel?null:pic('c'+C[g.p[0].hand[i]].n);if(p&&!still){const t=(now%1900)/1900,m=Math.min(1,Math.max(0,(t-.12)/.55)),e=m*m*(3-2*m),x=89+i*85+(LX[1]-89-i*85)*e,y=742-(742-MID-120)*e,a=t>.82?(1-t)/.18:1;cx.globalAlpha=.9*a;cx.drawImage(p,x-30,y-30,60,60);cx.fillStyle='#fff';cx.beginPath();cx.arc(x+14,y+20,11,0,7);cx.fill();cx.globalAlpha=1}}
   for(let s=0;s<2;s++){const m=emo[s];if(!m)continue;const t=(now-m.t)/2100;if(t>=1){emo[s]=null;continue}const p=pic('e_'+m.k),z=t<.08?t/.08*1.1:t<.13?1.1-(t-.08)*2:t>.92?(1-t)/.08:1,x=s?52:W-52,y=s?232:640;cx.save();cx.translate(x,y);cx.scale(z,z);cx.fillStyle='#fffaf0';cx.strokeStyle=s?'#ef3f5c':'#3a86ff';cx.lineWidth=3;rr(-40,-40,80,80,24);cx.fill();cx.stroke();if(p)cx.drawImage(p,(still?0:Math.floor(now/170)%4)*128,0,128,128,-37,-39,74,74);cx.restore()}
@@ -165,5 +178,5 @@ const choose=(box,key)=>$(box).addEventListener('click',e=>{const b=e.target.clo
 try{const o=JSON.parse(localStorage.getItem('combat-s'));if(o&&DECKS[o.deck]&&FOES[o.foe])opts=o}catch(x){}
 $('go').onclick=()=>{auto=false;start()};$('watch').onclick=()=>{auto=true;start()};$('again').onclick=()=>{if(goNext){opts.foe=goNext;goNext=null;save()}start()};$('change').onclick=menu;$('quit').onclick=menu;
 picks();fit();new ResizeObserver(fit).observe($('fit'));img('board','b/board.webp').then(()=>{const c=cx;cx.setTransform(dpr,0,0,dpr,0,0);if(pic('board'))cx.drawImage(pic('board'),0,0,W,H)});
-window.__s={get g(){return g},tryPlay,get U(){return U},LX,opts,start,pause,set auto(v){auto=v}};
+window.__s={les,get g(){return g},tryPlay,get U(){return U},LX,opts,start,pause,set auto(v){auto=v}};
 }

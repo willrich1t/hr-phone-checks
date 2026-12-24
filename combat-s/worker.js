@@ -1,5 +1,5 @@
 /* The strong rival thinks here, off the page's own thread. It mirrors the match move by move and is never told your hand. */
-importScripts('core.js?v=46c664b7','pilot.js?v=46c664b7','think.js?v=46c664b7');
+importScripts('core.js?v=d997e3b4','pilot.js?v=d997e3b4','think.js?v=d997e3b4');
 let g=null,brain=null;
 onmessage=({data:d})=>{
   if(d.init){const C=CombatS.compile(d.init.cards);g=new CombatS.Match(C,d.init.rules,d.init.A,d.init.B);brain=new CombatThink.Thinker({seed:d.init.seed,n:d.init.n||8});return}
