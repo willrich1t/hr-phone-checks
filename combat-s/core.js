@@ -10,7 +10,7 @@ function hash(...a){let h=2166136261;for(const c of a.join('|')){h^=c.charCodeAt
 function compile(list){
   const out={};
   const one=c=>{const k={...c,life:Math.round(c.dur/100),trick:c.cat==='trick',perf:c.cat==='performer',cast:{},fx:(c.fx||[]).map(e=>({...e}))};
-    k.huge=k.traits.includes('huge');k.sneak=k.traits.includes('sneak');k.slip=k.traits.includes('slipAway');k.immune=k.traits.includes('freezeImmune');
+    k.huge=k.traits.includes('huge');k.sneak=k.traits.includes('sneak');k.slip=k.traits.includes('slipAway');k.immune=k.traits.includes('freezeImmune');k.raid=k.traits.includes('raider');
     for(const e of k.fx){if(e.unit)e.unit=one({n:-c.n,id:e.unit.id,name:e.unit.id,cat:'performer',cost:0,hp:e.unit.hp,atk:e.unit.attack,dur:e.unit.durationMs,count:1,traits:[],fx:[]});
       if(e.periodMs)e.step=Math.round(e.periodMs/100);if(e.durationMs)e.len=Math.round(e.durationMs/100);(k.cast[e.trigger]=k.cast[e.trigger]||[]).push(e)}
     k.target=k.trick&&k.cast.trick?k.cast.trick[0].target:null;k.chip=k.trick&&k.target!=='all_enemies_all_open'?(k.cast.trick||[]).reduce((a,e)=>a+(e.op==='damage'?e.amount:0),0):0;k.own=k.trick&&(k.cast.trick||[]).some(e=>e.op==='encore');if(k.own)k.target=null;k.pulse=(k.cast.pulse||[null])[0];k.aura=(k.cast.aura||[null])[0];k.shield=(k.cast.static||[]).reduce((a,e)=>a+(e.op==='shield'?e.amount:0),0);return k};
@@ -42,7 +42,7 @@ class Match{
     if(!c.trick)return this.army[s][l].length+this.booked[s][l]+c.count<=this.R.slots;
     if(c.own)return this.army[s][l].length>0;
     return !c.target||!!this.targets(s,c,l).length||!!(this.R.trickRide&&c.chip&&!this.army[1-s][l].length)}
-  targets(s,c,l){const foe=this.army[1-s];if(!c.target)return[];if(c.target==='pull'){let b=null;for(let k=0;k<3;k++)if(k!==l&&this.open[k])for(const u of foe[k])if(u.c.perf&&!u.c.huge&&!u.c.sneak&&(!b||u.atk>b.atk))b=u;b=b||pickTarget(foe[l],'strongest_act',null,true);return b?[b]:[]}
+  targets(s,c,l){const foe=this.army[1-s];if(!c.target)return[];if(c.target==='pull'){let b=null;for(let k=0;k<3;k++)if(k!==l&&this.open[k])for(const u of foe[k])if(!u.c.huge&&!u.c.sneak&&(!b||u.atk>b.atk))b=u;b=b||pickTarget(foe[l],'strongest_act',null,true);return b?[b]:[]}
     if(c.target==='all_enemies_all_open')return[0,1,2].flatMap(k=>this.open[k]?foe[k]:[]);
     if(AREA[c.target])return foe[l];const u=pickTarget(foe[l],c.target,null,true);return u?[u]:[]}
   play(s,id,l,aim){ // aim: optional unit for a single-target Trick
@@ -50,11 +50,12 @@ class Match{
     if(c.target==='pull')lock=this.targets(s,c,l)[0]||null;else if(c.trick&&c.target&&!AREA[c.target]){lock=aim&&aim.live&&aim.s!==s&&aim.l===l&&!aim.c.sneak&&!(c.target.endsWith('nonhuge_performer')&&(!aim.c.perf||aim.c.huge))?aim:pickTarget(this.army[1-s][l],c.target,null,true)}
     p.hand.splice(p.hand.indexOf(id),1);p.q.push(id);p.en-=c.cost*this.E;p.spent+=c.cost;p.plays++;if(c.trick)p.tricks++;
     else{if(this.army[1-s][l].length)p.answers++;else p.opens++;this.booked[s][l]+=c.count}
-    const t=this.t+(c.trick?this.R.trick:this.R.settle);this.book({t,s,c,l,lock,z:this.z(s,id),draw:true});
+    // fighters land on the beat of the music, 0.8 to 1.2 s after the card
+    const b=this.R.beat,t=c.trick||!b?this.t+(c.trick?this.R.trick:this.R.settle):Math.ceil((this.t+this.R.settle-2)/b)*b;this.book({t,s,c,l,lock,z:this.z(s,id),draw:true});
     if(this.log)this.log.push({t:this.t,k:'play',s,id,l,lock:lock&&lock.id,due:t})}
   book(e){let i=this.pend.length;while(i>0&&this.pend[i-1].t>e.t)i--;this.pend.splice(i,0,e);if(e.t<this.next)this.next=e.t}
   summon(u,c){if(this.army[u.s][u.l].length+this.booked[u.s][u.l]>=this.R.slots)return;this.booked[u.s][u.l]++;this.book({t:this.t+this.R.summon,s:u.s,c,l:u.l,lock:null,z:u.z,draw:false})}
-  unit(c,s,l,z,g){return{id:++this.uid,c,s,l,z,hp:c.hp*z,max:c.hp*z,atk:c.atk*z,sh:c.shield*z,start:this.t,end:this.t+c.life,pulse:c.pulse?this.t+c.pulse.step:INF,fz:0,st:0,slip:c.slip,live:true,g,d:0}}
+  unit(c,s,l,z,g){return{id:++this.uid,c,s,l,z,hp:c.hp*z,max:c.hp*z,atk:c.atk*z,sh:c.shield*z,start:this.t,end:this.R.stay?INF:this.t+c.life,pulse:c.pulse?this.t+c.pulse.step:INF,fz:0,st:0,slip:c.slip,live:true,g,d:0}}
   dmg(u,n,why){if(!u.live)return;if(!u.d)this.hit.push(u);u.d+=n;if(this.log)this.log.push({t:this.t,k:'dmg',u:u.id,s:u.s,l:u.l,n,why})}
   strike(s,l,n,why){ // hits the front rival, or the ride when nobody stands there
     const foe=this.army[1-s][l],sp=this.R.spill;
@@ -67,16 +68,16 @@ class Match{
       case'damage':if(e.target==='front_or_ride'){if(e.condition==='no_enemy_act'&&foe.length||e.condition==='no_other_ally_act'&&us.length>1)break;this.strike(s,l,A,e.trigger)}
         else if(AREA[e.target]){for(const u of foe)this.dmg(u,A,e.trigger)}else if(lock)this.dmg(lock,A,'trick');break;
       case'shower':for(const u of us)u.hp=Math.min(u.max,u.hp+(e.heal!==undefined?e.heal*z:A));for(const u of foe)this.dmg(u,A,'trick');break;
-      case'encore':for(const u of us){u.hp=Math.min(u.max,u.hp+A);u.end=Math.max(u.end,Math.min(u.end+e.len,this.t+u.c.life))}break;
-      case'push':if(lock&&lock.live){let k=-1;for(let q=0;q<3;q++)if(q!==l&&this.open[q]&&(k<0||this.army[1-s][q].length<this.army[1-s][k].length))k=q;if(k>=0)this.shift(lock,k)}break;
+      case'encore':for(const u of us){u.hp=Math.min(u.max,u.hp+A);if(!this.R.stay)u.end=Math.max(u.end,Math.min(u.end+e.len,this.t+u.c.life));if(this.log)this.log.push({t:this.t,k:'heal',u:u.id})}break;
+      case'push':lock=lock||(e.trigger==='trick'?null:foe[0]);if(lock&&lock.live){let k=-1;for(let q=0;q<3;q++)if(q!==l&&this.open[q]&&(k<0||this.army[1-s][q].length<this.army[1-s][k].length))k=q;if(k>=0)this.shift(lock,k)}break;
       case'pull':if(lock&&lock.live&&lock.l!==l)this.shift(lock,l);break;
       case'freeze':case'startle':if(AREA[e.target])for(const u of foe)this.status(u,e);else{const u=lock||pickTarget(foe,e.target);if(u)this.status(u,e)}break;
-      case'heal':if(e.target==='all_allied_performers'){for(const u of us)if(u.c.perf)u.hp=Math.min(u.max,u.hp+A)}else{const u=pickTarget(us,e.target,src);if(u)u.hp=Math.min(u.max,u.hp+A)}break;
+      case'heal':if(e.target==='friends'){for(const u of us)if(u.hp<u.max){u.hp=Math.min(u.max,u.hp+A);if(this.log)this.log.push({t:this.t,k:'heal',u:u.id})}}else if(e.target==='all_allied_performers'){for(const u of us)if(u.c.perf)u.hp=Math.min(u.max,u.hp+A)}else{const u=pickTarget(us,e.target,src);if(u)u.hp=Math.min(u.max,u.hp+A)}break;
       case'spawn':case'rebirth':this.summon(src,e.unit);break;
-      case'crescendo':src.atk=Math.min(e.cap*z,src.atk+A);break}
+      case'crescendo':src.atk=Math.min(e.cap*z,src.atk+A);if(this.log)this.log.push({t:this.t,k:'grow',u:src.id});break}
     this.ab=null}
   shift(u,k){const a=this.army[u.s];a[u.l]=a[u.l].filter(x=>x!==u);u.l=k;a[k].push(u);if(this.log)this.log.push({t:this.t,k:'move',u:u.id,s:u.s,l:k})}
-  status(u,e){const until=this.t+e.len;if(e.op==='freeze'){if(!u.c.immune)u.fz=Math.max(u.fz,until)}else{u.st=Math.max(u.st,until);if(u.c.pulse&&u.c.pulse.op==='crescendo'){u.atk=u.c.atk*u.z;u.pulse=u.st+u.c.pulse.step}}
+  status(u,e){const until=this.t+e.len;if(e.op==='freeze'){if(!u.c.immune)u.fz=Math.max(u.fz,until)}else{u.st=Math.max(u.st,until);if(!this.R.plain&&u.c.pulse&&u.c.pulse.op==='crescendo'){u.atk=u.c.atk*u.z;u.pulse=u.st+u.c.pulse.step}}
     if(this.log)this.log.push({t:this.t,k:e.op,u:u.id})}
   resolve(){const t=this.t,R=this.R;this.next=INF;this.hit=[];this.usedList=[];
     // arrivals and Tricks
@@ -105,13 +106,14 @@ class Match{
       if(q.e.op==='amp'){if(a<q.e.len)amp[q.s][q.l]=q.e.pct?-q.e.pct:Math.max(amp[q.s][q.l],q.e.amount*q.z)}else if(a&&a%q.e.step===0)this.effect(q.e,q.s,q.l,q.z);
       if(a>=q.e.len)return false;if(q.e.op!=='amp')this.next=Math.min(this.next,t+q.e.step-a%q.e.step);return true});
     // timed abilities
-    for(let l=0;l<3;l++)if(this.open[l])for(let s=0;s<2;s++){const ar=this.army[s][l];if(ar.length>this.peak)this.peak=ar.length;for(const u of ar.slice())if(t===u.pulse){const e=u.c.pulse;u.pulse+=e.step;if(t>=u.fz)this.effect(e,s,l,u.z,u)}}
+    for(let l=0;l<3;l++)if(this.open[l])for(let s=0;s<2;s++){const ar=this.army[s][l];if(ar.length>this.peak)this.peak=ar.length;for(const u of ar.slice())if(t===u.pulse){const e=u.c.pulse;u.pulse+=e.step;if(t>=u.fz&&!(this.R.plain&&t<u.st))this.effect(e,s,l,u.z,u)}}
     // normal hits
     for(let l=0;l<3;l++)if(this.open[l])for(let s=0;s<2;s++){const us=this.army[s][l];if(!us.length)continue;
       let bonus=null;const add=(src,amt)=>{if(amt<0){bonus=bonus||new Map();for(const u of us)if(u!==src)bonus.set(u,Math.max(bonus.get(u)||0,-amt*u.atk));return}const o=us.filter(u=>u.c.perf&&u!==src).sort((a,b)=>b.atk-a.atk);bonus=bonus||new Map();for(let i=0;i<3&&i<o.length;i++)bonus.set(o[i],Math.max(bonus.get(o[i])||0,amt))};
       for(const u of us)if(u.c.aura&&t>=u.fz&&t>=u.st)add(u,u.c.aura.pct?-u.c.aura.pct:u.c.aura.amount*u.z);if(amp[s][l])add(null,amp[s][l]);
-      let n=0;for(const u of us){const a=t-u.start;if((a||R.land)&&a%SEC===0&&t>=u.fz&&t>=u.st){let h=u.atk+(bonus?bonus.get(u)||0:0);if(!a&&this.army[1-s][l].length)h*=R.landK;n+=h;if(this.log&&h)this.log.push({t,k:'swing',u:u.id,s,l})}
+      let n=0,raid=0;for(const u of us){const a=t-u.start;if((a||R.land)&&a%SEC===0&&t>=u.fz&&t>=u.st){let h=u.atk+(bonus?bonus.get(u)||0:0);if(!a&&this.army[1-s][l].length)h*=R.landK;if(u.c.raid)raid+=h;else n+=h;if(this.log&&h)this.log.push({t,k:'swing',u:u.id,s,l,n:h,ride:u.c.raid||!this.army[1-s][l].length})}
         if(t<u.end)this.next=Math.min(this.next,t+SEC-a%SEC,u.pulse,u.end)}
+      if(raid){const d=raid*this.mul(s);this.hp[1-s][l]-=d;if(this.log)this.log.push({t,k:'ride',s:1-s,l,n:d,why:'raid'})}
       if(n)this.strike(s,l,n,'hit')}
     // damage, closures, exits
     for(let guard=0;guard<99;guard++){

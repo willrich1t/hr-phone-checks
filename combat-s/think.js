@@ -12,7 +12,7 @@ class Thinker{
   choose(g,s){const p=g.p[s],opts=[null],o=this.o,seen=new Set();
     for(const id of p.hand)for(let l=0;l<3;l++){if(!g.can(s,id,l)||o.noTrick&&g.C[id].trick)continue;const c=g.C[id];if(c.target==='all_enemies_all_open'){if(seen.has(id))continue;seen.add(id)}opts.push([id,l])}
     if(opts.length<2)return null;const sc=opts.map(()=>0),base=Math.floor(this.r()*1e9);let live=opts.map((_,i)=>i);
-    const go=(i,k)=>{const h=clone(g),q=h.p[1-s],r=K.rng(base+k*7919);const all=q.hand.concat(q.q);for(let a=all.length-1;a>0;a--){const b=Math.floor(r()*(a+1));[all[a],all[b]]=[all[b],all[a]]}q.hand=all.slice(0,q.hand.length);q.q=all.slice(q.hand.length);
+    const go=(i,k)=>{const h=clone(g),q=h.p[1-s],r=K.rng(base+k*7919);const all=q.hand.concat(q.q);if(!o.peek)for(let a=all.length-1;a>0;a--){const b=Math.floor(r()*(a+1));[all[a],all[b]]=[all[b],all[a]]}q.hand=all.slice(0,q.hand.length);q.q=all.slice(q.hand.length);
       const A=new P.Pilot(o.wA,base+k*31+1),B=new P.Pilot(o.wB,base+k*17+2);A.next=g.t+(opts[i]?9:o.every);B.next=g.t+1+Math.floor(r()*12);if(opts[i])h.play(s,opts[i][0],opts[i][1]);
       while(h.win===null){h.tick(Math.min(A.next,B.next));if(h.win!==null)break;A.act(h,s);B.act(h,1-s)}
       const d=h.win===s?1:h.win<0?.5:0;sc[i]+=d+.15*Math.tanh((h.t-g.t)/400)*(d?-.3:.3)+.1*(h.score[s]-h.score[1-s])/2};
