@@ -107,12 +107,13 @@ class Match{
       if(a>=q.e.len)return false;if(q.e.op!=='amp')this.next=Math.min(this.next,t+q.e.step-a%q.e.step);return true});
     // timed abilities
     for(let l=0;l<3;l++)if(this.open[l])for(let s=0;s<2;s++){const ar=this.army[s][l];if(ar.length>this.peak)this.peak=ar.length;for(const u of ar.slice())if(t===u.pulse){const e=u.c.pulse;u.pulse+=e.step;if(t>=u.fz&&!(this.R.plain&&t<u.st))this.effect(e,s,l,u.z,u)}}
-    // normal hits
+    // normal hits: a fighter gets ready for `warm` ticks after landing, then hits once a second
+    const W0=R.warm||0;
     for(let l=0;l<3;l++)if(this.open[l])for(let s=0;s<2;s++){const us=this.army[s][l];if(!us.length)continue;
       let bonus=null;const add=(src,amt)=>{if(amt<0){bonus=bonus||new Map();for(const u of us)if(u!==src)bonus.set(u,Math.max(bonus.get(u)||0,-amt*u.atk));return}const o=us.filter(u=>u.c.perf&&u!==src).sort((a,b)=>b.atk-a.atk);bonus=bonus||new Map();for(let i=0;i<3&&i<o.length;i++)bonus.set(o[i],Math.max(bonus.get(o[i])||0,amt))};
       for(const u of us)if(u.c.aura&&t>=u.fz&&t>=u.st)add(u,u.c.aura.pct?-u.c.aura.pct:u.c.aura.amount*u.z);if(amp[s][l])add(null,amp[s][l]);
-      let n=0,raid=0;for(const u of us){const a=t-u.start;if((a||R.land)&&a%SEC===0&&t>=u.fz&&t>=u.st){let h=u.atk+(bonus?bonus.get(u)||0:0);if(!a&&this.army[1-s][l].length)h*=R.landK;if(u.c.raid)raid+=h;else n+=h;if(this.log&&h)this.log.push({t,k:'swing',u:u.id,s,l,n:h,ride:u.c.raid||!this.army[1-s][l].length})}
-        if(t<u.end)this.next=Math.min(this.next,t+SEC-a%SEC,u.pulse,u.end)}
+      let n=0,raid=0;for(const u of us){const a=t-u.start;if((a||R.land)&&a>=W0&&(a-W0)%SEC===0&&t>=u.fz&&t>=u.st){let h=u.atk+(bonus?bonus.get(u)||0:0);if(!a&&this.army[1-s][l].length)h*=R.landK;if(u.c.raid)raid+=h;else n+=h;if(this.log&&h)this.log.push({t,k:'swing',u:u.id,s,l,n:h,ride:u.c.raid||!this.army[1-s][l].length})}
+        if(t<u.end)this.next=Math.min(this.next,a<W0?u.start+W0:t+SEC-(a-W0)%SEC,u.pulse,u.end)}
       if(raid){const d=raid*this.mul(s);this.hp[1-s][l]-=d;if(this.log)this.log.push({t,k:'ride',s:1-s,l,n:d,why:'raid'})}
       if(n)this.strike(s,l,n,'hit')}
     // damage, closures, exits
