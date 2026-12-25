@@ -27,8 +27,8 @@ function notesStart() {
     onRide: 0, // my Tricks that found no rival
     falls: 0, // fighters I dropped although the stage said "You fall in 3 s"
     greens: 0, // fighters I dropped where it said "You win here"
+    answers: [0, 0, 0], // fighters I sent against rivals to a stage where nobody of mine stood, while all six rides stand
     apart: 0, // my Tricks on a stage without a fighter of mine, while one of them was fighting elsewhere
-    most: [0, 0, 0],
   };
 }
 // just before one of my cards is played
@@ -38,6 +38,7 @@ function notePlay(c, l) {
     const f = fateAt(c.id, l);
     N.falls += f === 'falls';
     N.greens += f === 'wins';
+    if (!g.score[0] && !g.score[1] && g.army[1][l].length && !mine(l)) N.answers[l]++;
   } else if (!c.wide && c.target && g.army[1][l].length && !mine(l)) N.apart += [0, 1, 2].some((k) => g.open[k] && g.army[0][k].length && g.army[1][k].length);
 }
 function notes() {
@@ -101,7 +102,6 @@ function notes() {
     for (let l = 0; l < 3; l++) {
       if (g.open[l] && !s) {
         N.low = Math.min(N.low, g.hp[0][l] / g.max[0]);
-        N.most[l] = Math.max(N.most[l], g.army[0][l].length);
       }
       for (const u of g.army[s][l]) N.who.set(u.id, { id: cardOf(u.c.id), left: u.hp + u.sh });
     }
@@ -179,10 +179,9 @@ function tipText() {
   const cost = g.decks[0].reduce((a, i) => a + C[i].cost, 0) / 8;
   if (g.win !== 0 && opts.deck === 'own' && cost >= 3.8) say1('dear', 5, `Your deck costs ${cost.toFixed(1)} Energy a card. One or two cheaper cards help you answer in time.`);
   if (g.win !== 0 && !p.tricks && g.decks[0].some((i) => C[i].trick)) say1('notrick', 6, 'You played no Trick. One Trick on several rivals can turn a stage.');
-  const lost = [0, 1, 2].find((k) => N.fell[0][k] && N.most[k] < 2),
-    full = N.most.findIndex((v, k) => v >= 4 && N.fell[1][k] === null);
-  if (g.win === 1 && lost !== undefined && full >= 0 && full !== lost) say1('spread', 4, `You sent many fighters to the ${STAGE[full]} stage and few to the ${STAGE[lost]} one. Go where you are losing.`);
-  if (g.win === 1 && !o.length) say1('watch', 1, 'Watch the rival’s Energy: right after a dear card it cannot answer you on another stage.');
+  // who has learned the green words: letting one stage go is the next big step (worth 39 matches of 100 to a good player)
+  if (g.win === 1 && learned.has('win') && N.answers.every((v) => v)) say1('three', 40, 'You answered on all three stages. Give up a stage to win two.');
+  if (g.win === 1) say1('watch', 1, 'Watch the rival’s Energy: right after a dear card it cannot answer you on another stage.');
   o.sort((a, b) => b[0] - a[0]);
   const tip = o.find((x) => x[2] !== told) || o[0]; // not the same advice twice in a row, when there is another one
   if (!tip || (g.win === 0 && tip[0] < 8)) return '';

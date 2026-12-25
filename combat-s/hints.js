@@ -219,6 +219,7 @@ function tip() {
 }
 // ---- light on what the hint is about: the card in the hand, the stage, the fighter. No words on the board
 const low = (h) => !h.s || !g.army[0][h.l].length; // a rival with nobody in front has walked into your half
+let flight;
 function hintMarks(now) {
   const h = hint && !hint.past ? hint : null,
     p = still ? 0.8 : 0.55 + 0.45 * Math.sin(now / 190),
@@ -230,13 +231,19 @@ function hintMarks(now) {
       G = $('game').getBoundingClientRect(),
       d = $('demo');
     d.hidden = !b || !!sel;
+    if (flight) flight = flight.cancel(); // the card that flies from the hand to the stage
     if (b && !d.hidden) {
       const r = b.getBoundingClientRect(),
         v = cv.getBoundingClientRect();
-      d.style.setProperty('--x0', (r.left + r.width / 2 - G.left) / scale + 'px');
-      d.style.setProperty('--y0', (r.top + r.height / 2 - G.top) / scale + 'px');
-      d.style.setProperty('--x1', (v.left - G.left) / scale + LX[h.l] + 'px');
-      d.style.setProperty('--y1', (low(h) ? MID + HALF * 0.42 : MID - HALF * 0.3) + 'px');
+      const x0 = (r.left + r.width / 2 - G.left) / scale,
+        y0 = (r.top + r.height / 2 - G.top) / scale,
+        x1 = (v.left - G.left) / scale + LX[h.l],
+        y1 = low(h) ? MID + HALF * 0.42 : MID - HALF * 0.3,
+        at = (x, y, offset, opacity = 1) => ({ transform: `translate(${x}px, ${y}px)`, opacity, offset, easing: 'ease' });
+      d.style.setProperty('--x0', x0 + 'px');
+      d.style.setProperty('--y0', y0 + 'px');
+      // plain numbers: from keyframes with var() Chrome went on painting the stage of the lesson before
+      if (!still) flight = d.animate([at(x0, y0, 0), at(x0, y0, 0.12), at(x1, y1, 0.68), at(x1, y1, 0.82), at(x1, y1, 1, 0)], { duration: 1900, iterations: Infinity });
       d.innerHTML = still ? '' : `<img src="${thumb(C[h.id])}" alt=""><u></u>${h.k === 'win' ? `<em>${WIN}</em>` : ''}`;
       d.classList.toggle('stands', still);
     }
