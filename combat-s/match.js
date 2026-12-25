@@ -331,7 +331,7 @@ function rival(mine, A, B) {
     } else nextAsk = g.t + 14;
   };
   try {
-    worker = new Worker('worker.js?v=eea98746');
+    worker = new Worker('worker.js?v=dbbc212b');
     worker.onmessage = ({ data: d }) => {
       if (paused) held = () => take(d);
       else take(d);
