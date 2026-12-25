@@ -1,6 +1,6 @@
 /* A rival that thinks ahead works here, off the page's own thread. It follows the match move by move, like somebody who sits at the table:
    it is told its own deck, the levels, and every card that is played. It is never told your deck or your hand: here your cards are blanks until you play them. */
-importScripts('core.js?v=029edbea', 'pilot.js?v=029edbea', 'think.js?v=029edbea');
+importScripts('core.js?v=9af4a715', 'pilot.js?v=9af4a715', 'think.js?v=9af4a715');
 let g = null,
   brain = null,
   side = 1;

@@ -1,4 +1,4 @@
-window.COMBAT_VERSION="c19";window.RULE_SET={"ride":900,"start":5,"ramp":{"from":900,"per":150,"times":2,"max":8}};
+window.COMBAT_VERSION="c20";window.RULE_SET={"ride":900,"start":5,"ramp":{"from":900,"per":150,"times":2,"max":8}};
 window.CARDS=[
 {"n":1,"id":"rocket_rabbit","name":"Rocket Rabbit","cat":"performer","rar":"common","arena":1,"cost":2,"hp":24.254578451087905,"atk":3.9824107237394517,"dur":9000,"count":1,"traits":[],"fx":[{"trigger":"entrance","op":"damage","target":"front_or_ride","amount":5.198618555437472}]},
 {"n":2,"id":"bruno_the_bear","name":"Bruno the Bear","cat":"performer","rar":"common","arena":1,"cost":3,"hp":49.06140340835276,"atk":5.82441906652376,"dur":15000,"count":1,"traits":[],"fx":[]},
