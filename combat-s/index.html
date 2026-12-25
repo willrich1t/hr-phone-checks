@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Hype Rivals Combat S</title>
-<meta name="claude:search" content="A playable prototype of a three-stage card battle set in a night theme park. You drag fighters and Tricks onto three stages, break two of the rival's three rides and win. Four rival strengths, eight decks, a watch mode, the three rules, a measured skill ladder, a comparison with Combat R, and the numbers of all 52 cards at any level.">
+<meta name="claude:search" content="A playable prototype of a three-stage card battle set in a night theme park. You drag fighters and Tricks onto three stages, break two of the rival's three rides and win. Five rival strengths, eight decks, a watch mode, the three rules, a measured skill ladder, a comparison with the released game, and the numbers of all 52 cards at any level.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@500;700;800&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#1b0d33;--deep:#12082a;--ink:#fff6ea;--soft:#d8c9ee;--gold:#ffcf5a;--red:#e93d59;--blue:#2f7bff;--panel:#2b1650}
@@ -90,8 +90,8 @@ table{border-collapse:collapse;width:100%}td,th{padding:9px 10px 9px 0;text-alig
 <li><b>Strong</b><u>79%</u><i style="--w:79%"></i><span>Learned from thousands of practice matches against players who wait, rush or mix both.</span></li>
 <li><b>Master</b><u>72%</u><i style="--w:72%"></i><span>Imagines three ways the match could go before every card. Never sees your hand.</span></li>
 <li><b>Legend</b><u>73%</u><i style="--w:73%"></i><span>Imagines thirty ways before every card. Never sees your hand either.</span></li>
-</ol>
-<h3>What good players do</h3><ul class="rules">
+</ol><p class="fine">The same four steps in the released game: 72%, 69%, 79% and 75%.</p>
+<h3 style="margin-top:28px">What good players do</h3><ul class="rules">
 <li><b>Count the rival's Energy</b>A rival who has just spent 5 cannot answer you on another stage.</li>
 <li><b>Be there first</b>Every fighter needs two seconds before its first hit. Whoever already stands there hits first.</li>
 <li><b>Choose who stands in front</b>The first fighter on a stage takes the hits. A big one in front keeps a small, strong one alive.</li>
@@ -100,23 +100,25 @@ table{border-collapse:collapse;width:100%}td,th{padding:9px 10px 9px 0;text-alig
 <li><b>Go where you are losing</b>Help the stage that is under attack before you add to the one you are winning.</li>
 <li><b>Move the fight</b>Shove, Slippery Seal and Magnet Beam take a rival out of one stage and into another.</li>
 </ul></section>
-<section class="alt"><h2>Tested against Combat R</h2><div class="scroll"><table><thead><tr><th>Simulated players</th><th>Combat R</th><th>Combat S</th></tr></thead><tbody>
-<tr><td>A player who only waits and answers, against a beginner</td><td class="n">wins 95%</td><td class="n">wins 65%</td></tr>
-<tr><td>A player who thinks ahead, against that waiting player</td><td class="n">wins 27%</td><td class="n">wins 93%</td></tr>
-<tr><td>When both players wait, the one who then goes first</td><td class="n">wins 24%</td><td class="n">wins 88%</td></tr>
-<tr><td>A beginner whose first card comes 10 seconds late</td><td class="n">wins 33%</td><td class="n">wins 42%</td></tr>
-<tr><td>A beginner whose first card comes 40 seconds late</td><td class="n">wins 4%</td><td class="n">wins 32%</td></tr>
-<tr><td>A slow player who plays one card every 8 seconds</td><td class="n">wins 10%</td><td class="n">wins 47%</td></tr>
-<tr><td>Whoever loses the first ride still wins</td><td class="n">26%</td><td class="n">32%</td></tr>
-<tr><td>Matches that need overtime</td><td class="n">15%</td><td class="n">none</td></tr>
-<tr><td>Typical match length</td><td class="n">2:39</td><td class="n">2:00</td></tr>
-<tr><td>The same length for two level 2 players</td><td class="n">2:57</td><td class="n">2:00</td></tr>
-<tr><td>One card level higher for the whole deck, at level 9</td><td class="n">wins 57%</td><td class="n">wins 58%</td></tr>
-<tr><td>Three card levels higher for the whole deck, at level 15</td><td class="n">wins 67%</td><td class="n">wins 67%</td></tr>
-<tr><td>The best decks a computer search could find, against random decks</td><td class="n">win 73%</td><td class="n">win 67%</td></tr>
-</tbody></table></div><p>Every special rule of the first Combat S is gone: no opening bonus, no answering bonus, no free Energy, no timer that takes a healthy fighter away, and every card does one plain thing. Waiting used to be the best habit, because whoever came second lost nothing. The two seconds every fighter needs to get ready ended that. Both columns use the same tests, with the eight sample decks and with fresh random decks. People have not tested it yet, and the live game has not changed.</p></section>
+<section class="alt"><h2>Compared with the released game</h2><div class="scroll"><table><thead><tr><th>Simulated players</th><th>Released game</th><th>Combat&nbsp;S</th></tr></thead><tbody>
+<tr><td>A trained player, against someone who drops cards at random</td><td class="n">72%</td><td class="n">95%</td></tr>
+<tr><td>A player who only waits and answers, against a beginner</td><td class="n">63%</td><td class="n">65%</td></tr>
+<tr><td>That waiting player, against a trained player</td><td class="n">43%</td><td class="n">5%</td></tr>
+<tr><td>When both players wait, the one who then goes first</td><td class="n">70%</td><td class="n">88%</td></tr>
+<tr><td>A player who thinks ahead but never goes first, against the same player with free choice</td><td class="n">49%</td><td class="n">16%</td></tr>
+<tr><td>A player who thinks ahead but never answers, against the same player with free choice</td><td class="n">24%</td><td class="n">32%</td></tr>
+<tr><td>A beginner whose first card comes 10 seconds late</td><td class="n">50%</td><td class="n">42%</td></tr>
+<tr><td>A beginner whose first card comes 40 seconds late</td><td class="n">22%</td><td class="n">32%</td></tr>
+<tr><td>A slow player who plays one card every 8 seconds</td><td class="n">28%</td><td class="n">47%</td></tr>
+<tr><td>Whoever loses the first stage still wins</td><td class="n">30%</td><td class="n">32%</td></tr>
+<tr><td>Typical match length</td><td class="n">2:19</td><td class="n">2:00</td></tr>
+<tr><td>Length of the longest matches, one in twenty</td><td class="n">2:40</td><td class="n">3:00</td></tr>
+<tr><td>One card level higher for the whole deck, at level 9</td><td class="n">58%</td><td class="n">58%</td></tr>
+<tr><td>Three card levels higher for the whole deck, at level 15</td><td class="n">71%</td><td class="n">67%</td></tr>
+<tr><td>The strongest deck a computer search could find, against random decks</td><td class="n">86%</td><td class="n">68%</td></tr>
+</tbody></table></div><p>A percentage is how often that player wins. Both columns use the same simulated players, the same eight sample decks, fresh random decks and today's cards. The copy of the released game was checked against its own simulator: 968 of 968 matches ended exactly the same way. Combat S is worse in two places: a first card that comes 10 seconds late costs more, and the longest matches are longer. People have not tested Combat S yet, and the released game has not changed.</p></section>
 <section><h2>All 52 cards</h2><p><label for="lvl">Card level <b id="lvn" class="big">9</b></label><br><input id="lvl" type="range" min="1" max="15" value="9"></p><div id="all"></div></section>
 
-<script src="core.js?v=5a45857b"></script><script src="pilot.js?v=5a45857b"></script><script src="think.js?v=5a45857b"></script><script src="cards.js?v=5a45857b"></script><script src="text.js?v=5a45857b"></script><script src="sound.js?v=5a45857b"></script><script src="fx.js?v=5a45857b"></script><script src="game.js?v=5a45857b"></script><script src="page.js?v=5a45857b"></script>
+<script src="core.js?v=88c76f0f"></script><script src="pilot.js?v=88c76f0f"></script><script src="think.js?v=88c76f0f"></script><script src="cards.js?v=88c76f0f"></script><script src="text.js?v=88c76f0f"></script><script src="sound.js?v=88c76f0f"></script><script src="fx.js?v=88c76f0f"></script><script src="game.js?v=88c76f0f"></script><script src="page.js?v=88c76f0f"></script>
 </body>
 </html>
