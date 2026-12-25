@@ -1,0 +1,1375 @@
+:root {
+  color-scheme: dark;
+  --bg: #1b0d33;
+  --deep: #12082a;
+  --ink: #fff6ea;
+  --soft: #d8c9ee;
+  --gold: #ffcf5a;
+  --red: #e93d59;
+  --blue: #2f7bff;
+  --panel: #2b1650;
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font:
+    500 16px/1.5 Nunito,
+    system-ui,
+    sans-serif;
+  overflow-x: clip;
+}
+h1,
+h2,
+h3,
+h4,
+button,
+.big {
+  font-family: 'Baloo 2', Nunito, system-ui, sans-serif;
+  font-weight: 800;
+  line-height: 1.08;
+  margin: 0;
+}
+button {
+  font-size: 16px;
+  color: inherit;
+  border: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+button:focus-visible,
+input:focus-visible,
+a:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+.sheet[hidden],
+[hidden] {
+  display: none !important;
+}
+.top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--deep);
+}
+#fit {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+}
+/* the game is laid out in its own units: always 390 wide upright; match.js sets its height and scale. --big makes small words bigger on small screens */
+#game {
+  --big: 1;
+  --tap: 44px;
+  --t1: calc(13px * var(--big)); /* no letter smaller than 11.7 real pixels (D-170) */
+  position: absolute;
+  top: 0;
+  width: 390px;
+  height: 844px;
+  transform-origin: 0 0;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  overflow: hidden;
+  background: linear-gradient(#150c38, #2b1650 55%, #45204f);
+}
+#board {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 390px;
+  height: 844px;
+  touch-action: none;
+}
+/* ---- the numbers at the top */
+#hud {
+  position: absolute;
+  inset: 5px 6px auto;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font:
+    800 max(15px, var(--t1)) / 1 'Baloo 2',
+    sans-serif;
+}
+#hud > div {
+  height: 34px;
+  border-radius: 17px;
+  background: #1a1030e6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 8px 0;
+  gap: 3px;
+  white-space: nowrap;
+}
+#hud .r {
+  background: #b51f3b;
+}
+#hud .b {
+  background: #1f5fd0;
+}
+#hud u {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.pip {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -3px;
+  background: #00000059;
+  clip-path: polygon(50% 0, 63% 34%, 100% 36%, 71% 59%, 81% 96%, 50% 75%, 19% 96%, 29% 59%, 0 36%, 37% 34%);
+}
+.pip.on {
+  background: #ffd84d;
+}
+#hud .dial {
+  position: relative;
+  overflow: hidden;
+  flex: 1;
+  padding-inline: 5px;
+  gap: 5px;
+  color: var(--gold);
+}
+#hud .dial b {
+  color: #fff;
+  font-size: max(18px, var(--t1));
+}
+#dialb {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  transform: scaleX(0);
+  transform-origin: 0 0;
+  will-change: transform;
+  bottom: 0;
+  height: 4px;
+  background: var(--gold);
+}
+#hud .soon {
+  animation: nag 1s infinite steps(5);
+}
+#clock {
+  min-width: 50px;
+  font-variant-numeric: tabular-nums;
+}
+#hud #clock.last {
+  background: #b51f3b;
+}
+#pause {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  width: var(--tap);
+  height: var(--tap);
+  align-self: flex-start;
+  margin: -5px -6px 0 calc(44px - var(--tap)); /* the finger's area goes up to the corner of the screen, never past it */
+  padding: 5px 6px calc(var(--tap) - 41px) calc(var(--tap) - 44px);
+  border-radius: 14px;
+  background: #3a2168 content-box;
+}
+#pause i {
+  display: block;
+  width: 14px;
+  height: 16px;
+  margin: 0 auto;
+  border: solid #fff;
+  border-width: 0 5px;
+}
+/* ---- one strip above the stages for all words */
+#line {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  top: 43px;
+  height: 31px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background: #1a0d36f2;
+  border-radius: 11px;
+  padding: 1px 8px 0;
+  font:
+    800 calc(17px * var(--big)) / 1 'Baloo 2',
+    sans-serif;
+  white-space: nowrap;
+  text-wrap: balance;
+  pointer-events: none;
+  z-index: 2;
+}
+#line.gold {
+  background: var(--gold);
+  color: #2a1150;
+}
+#line.gold em {
+  font-style: normal;
+  margin-left: 5px;
+  padding: 2px 8px 1px;
+  border-radius: 9px;
+  background: #1a1030;
+  color: #8dffa8;
+}
+#line.bad {
+  background: #b51f3b;
+}
+#line.card1 {
+  display: block;
+  height: auto;
+  min-height: 31px;
+  padding-block: 2px 3px;
+  font:
+    700 max(14px, var(--t1)) / 1.12 Nunito,
+    sans-serif;
+  white-space: normal;
+  text-wrap: balance;
+}
+#line.card1 b {
+  color: var(--gold);
+  font-weight: 800;
+}
+#line.card1 i {
+  font-style: normal;
+  color: var(--soft);
+}
+/* ---- hand and Energy, measured from the bottom */
+#next {
+  position: absolute;
+  left: 6px;
+  bottom: 77px;
+  width: 38px;
+  text-align: center;
+}
+#next img {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  opacity: 0.9;
+  display: block;
+}
+#next small {
+  position: absolute;
+  z-index: 1;
+  inset: auto 0 0;
+  background: #170b30d9;
+  border-radius: 0 0 8px 8px;
+  font: 800 max(12px, var(--t1)) / 13px Nunito;
+  color: #fff;
+}
+#say {
+  position: absolute;
+  left: 6px;
+  bottom: calc(55px - var(--tap) / 2);
+  width: var(--tap);
+  height: var(--tap);
+  margin-left: calc((38px - var(--tap)) / 2);
+  padding: calc((var(--tap) - 34px) / 2) calc((var(--tap) - 38px) / 2);
+  border-radius: 14px;
+  background: #3a2168 content-box;
+}
+#say i {
+  display: block;
+  width: 30px;
+  height: 30px;
+  margin: 0 auto;
+  background: url(e/laugh.webp) 0 0/120px 30px no-repeat;
+}
+#cards {
+  position: absolute;
+  left: 49px;
+  bottom: 38px;
+  display: flex;
+  gap: 5px;
+}
+.card,
+#pick button,
+#slots button {
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+  background: #3a2168;
+}
+.card {
+  width: 80px;
+  height: 80px;
+  border-radius: 12px;
+  box-shadow: 0 0 0 2px #cdb8ff;
+  touch-action: none;
+}
+.card.trick {
+  box-shadow: 0 0 0 2px #ffcf5a;
+}
+.card img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+img.gone {
+  box-sizing: border-box;
+  padding: 30% 3px 0;
+  background: #3a2168;
+  color: #fff;
+  font:
+    700 max(11.5px, var(--t1)) / 1.05 Nunito,
+    sans-serif;
+  text-align: center;
+}
+#next img.gone {
+  font-size: 0;
+}
+/* price: always on top of everything else on the card */
+.card b,
+#pick button > b,
+#slots button > b {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 24px;
+  height: 24px;
+  background: #7b35e8;
+  border-radius: 0 0 10px 0;
+  font: 800 max(18px, var(--t1)) / 25px 'Baloo 2';
+  text-align: center;
+}
+.card span,
+#pick span {
+  position: absolute;
+  inset: auto 0 0;
+  background: #170b30e6;
+  font: 800 max(14px, var(--t1)) / 18px Nunito;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.3px;
+  white-space: nowrap;
+  text-align: center;
+}
+.card span.long,
+#pick span.long {
+  letter-spacing: -0.7px;
+}
+.card s,
+#pick s {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin: 0 1px 0 0;
+  background: var(--gold);
+  clip-path: polygon(50% 0, 61% 30%, 93% 14%, 76% 44%, 100% 58%, 71% 66%, 72% 100%, 48% 76%, 22% 95%, 28% 64%, 0 52%, 28% 40%, 14% 10%, 40% 28%);
+}
+.card s.h,
+#pick s.h {
+  margin-left: 4px;
+  background: #ff7d9c;
+  clip-path: polygon(50% 100%, 6% 54%, 0 30%, 10% 9%, 30% 5%, 50% 24%, 70% 5%, 90% 9%, 100% 30%, 94% 54%);
+}
+.card span.long s.h,
+#pick span.long s.h {
+  margin-left: 2px;
+}
+.card i {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 0;
+  background: #12082ab8;
+}
+.card em,
+#pick em {
+  position: absolute;
+  right: 0;
+  top: 0;
+  background: #170b30d9;
+  border-radius: 0 0 0 8px;
+  padding: 1px 5px 0;
+  font: 800 max(13px, var(--t1)) / 17px Nunito;
+  color: #ffcf5a;
+}
+.card.on {
+  transform: translateY(-9px);
+  box-shadow: 0 0 0 4px #fff3b8;
+}
+.card.lit {
+  box-shadow:
+    0 0 0 4px #ffe66b,
+    0 0 16px 6px #ffe66b99;
+  animation: lit 0.9s infinite alternate;
+}
+@keyframes lit {
+  to {
+    box-shadow:
+      0 0 0 4px #ffe66b,
+      0 0 6px 2px #ffe66b55;
+  }
+}
+#energy {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  height: 23px;
+  border-radius: 12px;
+  background: #1a1030;
+  overflow: hidden;
+}
+#en {
+  height: 100%;
+  transform: scaleX(0);
+  transform-origin: 0 0;
+  will-change: transform;
+  background: #a24bff;
+}
+#energy::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), #1a1030 calc(10% - 2px) 10%);
+}
+#energy.full {
+  animation: nag 1s steps(5) infinite;
+}
+@keyframes nag {
+  50% {
+    box-shadow: 0 0 0 4px #ffd84d;
+  }
+}
+#energy b {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  text-align: center;
+  font: 800 max(16px, var(--t1)) / 24px 'Baloo 2';
+  text-shadow:
+    0 0 3px #1a1030,
+    0 0 3px #1a1030;
+}
+/* ---- showing how to play the first card */
+#demo {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 60px;
+  height: 60px;
+  margin: -30px;
+  pointer-events: none;
+  animation: carry 1.9s infinite;
+  z-index: 3;
+}
+#demo img {
+  width: 60px;
+  border-radius: 12px;
+  box-shadow: 0 0 0 2px #fff;
+  display: block;
+}
+#demo u {
+  position: absolute;
+  left: 36px;
+  top: 40px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 6px #0008;
+}
+#demo em {
+  position: absolute;
+  left: 30px;
+  top: -24px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font: 800 max(15px, var(--t1)) / 1.2 'Baloo 2';
+  color: #8dffa8;
+  text-shadow:
+    0 0 3px #1a1030,
+    0 0 3px #1a1030,
+    0 1px 4px #1a1030;
+  animation: told 1.9s infinite;
+}
+@keyframes told {
+  0%,
+  50% {
+    opacity: 0;
+  }
+  62%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes carry {
+  0%,
+  12% {
+    transform: translate(var(--x0), var(--y0));
+    opacity: 1;
+  }
+  68%,
+  82% {
+    transform: translate(var(--x1), var(--y1));
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--x1), var(--y1));
+    opacity: 0;
+  }
+}
+#demo.stands {
+  animation: none;
+  transform: translate(var(--x0), calc(var(--y0) - 62px));
+  background: var(--gold);
+  width: 34px;
+  height: 36px;
+  margin: -18px -17px;
+  clip-path: polygon(30% 0, 70% 0, 70% 50%, 100% 50%, 50% 100%, 0 50%, 30% 50%);
+}
+#ghost {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 68px;
+  height: 68px;
+  pointer-events: none;
+  z-index: 3;
+}
+#ghost img {
+  width: 68px;
+  border-radius: 12px;
+  opacity: 0.88;
+  box-shadow: 0 0 0 2px #fff;
+}
+#tip {
+  display: none !important;
+}
+#lanes,
+#live {
+  position: absolute;
+  left: 0;
+  top: 300px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+#lanes:focus-within {
+  width: auto;
+  height: auto;
+  max-height: 94px; /* over the pictures of your rides, never over their health */
+  top: auto;
+  bottom: 126px;
+  left: 6px;
+  right: 6px;
+  clip-path: none;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  overflow: auto;
+  background: #1a0d36f2;
+  border-radius: 12px;
+  padding: 5px;
+  z-index: 2;
+}
+#lanes div {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 4px;
+}
+#lanes button {
+  background: #3a2168;
+  border-radius: 9px;
+  padding: 5px;
+  font: 700 max(12px, var(--t1)) / 1.2 Nunito;
+  text-align: left;
+  min-height: 34px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.side #lanes:focus-within {
+  left: calc(50% + 200px);
+  bottom: 6px;
+  max-height: 200px;
+}
+.card.gap {
+  background: #1a103080;
+  box-shadow: inset 0 0 0 2px #cdb8ff55;
+  cursor: default;
+}
+#turn {
+  position: absolute;
+  inset: 0;
+  background: #160a30f2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font:
+    800 20px/1.2 'Baloo 2',
+    sans-serif;
+  text-align: center;
+  padding: 12px;
+}
+#emo {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 126px;
+  display: flex;
+  justify-content: space-between;
+  background: #1a0d36f2;
+  border-radius: 18px;
+  padding: 7px;
+  z-index: 3;
+}
+#emo button {
+  width: 54px;
+  height: 54px;
+  padding: 0;
+  background: #3a2168;
+  border-radius: 14px;
+}
+#emo i {
+  display: block;
+  width: 50px;
+  height: 50px;
+  margin: 2px;
+  background-size: 200px 50px;
+}
+/* ---- sheets: menu, decks, deck maker, pause, result */
+.sheet {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  background: #160a30f2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  text-align: center;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+.sheet::before,
+.sheet::after {
+  content: '';
+  margin: auto;
+}
+.sheet h1 {
+  font-size: 38px;
+  color: var(--gold);
+}
+.sheet p {
+  margin: 0;
+  font-size: max(17px, var(--t1));
+  line-height: 1.3;
+  max-width: 36ch;
+}
+.sheet h3 {
+  font-size: max(19px, var(--t1));
+}
+.col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+.box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  background: #2b1650;
+  border-radius: 18px;
+  padding: 11px 10px 10px;
+}
+.box h3 span {
+  color: var(--gold);
+}
+.box p {
+  font-size: max(15px, var(--t1));
+  color: var(--soft);
+}
+.row {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+}
+.row > * {
+  flex: 1;
+}
+.go {
+  background: var(--gold);
+  color: #2a1150;
+  font-size: 25px;
+  border-radius: 16px;
+  padding: 8px 14px 6px;
+  min-height: 56px;
+  width: 100%;
+}
+.ghostb,
+#foes button,
+#decks button {
+  background: #45297c;
+  border-radius: 12px;
+  padding: 8px 8px 6px;
+  min-height: var(--tap);
+}
+.ghostb {
+  width: 100%;
+}
+.row .ghostb {
+  width: auto;
+}
+a.ghostb {
+  color: inherit;
+  text-decoration: none;
+  font: 800 16px/1.08 'Baloo 2';
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+/* a second button beside Play (two people, duo.js) is smaller */
+#play .ghostb {
+  flex: 0 0 38%;
+  font-size: max(16px, var(--t1));
+}
+.small #menu {
+  gap: 7px;
+  padding-block: 8px;
+}
+.small #menu h1 {
+  font-size: 30px;
+}
+.small #menu .col {
+  gap: 7px;
+}
+.small #menu .box {
+  padding: 8px 10px;
+  gap: 6px;
+}
+#more {
+  gap: 6px;
+}
+#more > * {
+  font-size: max(15px, var(--t1));
+  padding-inline: 2px;
+}
+#dinfo {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+  width: 100%;
+}
+#dinfo img,
+#decks img {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  display: block;
+}
+#foes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+}
+#foes button {
+  flex: 1 1 calc(100% / var(--n, 5) - 6px);
+  position: relative;
+  font-size: max(14px, var(--t1));
+  letter-spacing: -0.2px;
+  padding-inline: 1px;
+}
+#foes .beat::after {
+  content: '★';
+  position: absolute;
+  top: -5px;
+  right: 1px;
+  color: var(--gold);
+  font-size: max(12px, var(--t1));
+  line-height: 1;
+}
+#foes .on,
+#music [aria-pressed='true'],
+#decks .on {
+  background: #6a42b8;
+  box-shadow: 0 0 0 3px var(--gold);
+}
+.lv {
+  flex-direction: row;
+  gap: 14px;
+}
+.lv label {
+  flex: 1;
+  font: 700 max(15px, var(--t1)) / 1.2 Nunito;
+}
+.lv b {
+  font: 800 max(19px, var(--t1)) / 1 'Baloo 2';
+  color: var(--gold);
+}
+input[type='range'] {
+  width: 100%;
+  height: max(32px, var(--tap));
+  margin: calc((32px - max(32px, var(--tap))) / 2) 0;
+  accent-color: var(--gold);
+}
+#menu .ghostb {
+  min-height: var(--tap);
+}
+#decksheet {
+  overflow: hidden;
+}
+#decks {
+  flex: 1 1 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  display: grid;
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: 8px;
+  width: 100%;
+  padding: 4px;
+}
+#decks button {
+  text-align: left;
+  padding: 8px 10px;
+}
+#decks button b {
+  font-size: max(18px, var(--t1));
+}
+#decks small {
+  font: 700 max(14px, var(--t1)) / 1.2 Nunito;
+  color: var(--soft);
+}
+#decks i {
+  float: right;
+  margin: -2px -2px 0 6px;
+  padding: 2px 9px 1px;
+  border-radius: 9px;
+  background: #1a1030;
+  color: var(--gold);
+  font: 800 max(13px, var(--t1)) / 1.3 'Baloo 2';
+}
+#decks span {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+  margin-top: 5px;
+}
+#decks h4 {
+  font-size: max(17px, var(--t1));
+  margin: 8px 0 0;
+}
+/* ---- deck maker */
+#maker {
+  background: #160a30;
+  overflow: hidden;
+  gap: 7px;
+}
+#slots {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 5px;
+  width: 100%;
+}
+#slots button::after {
+  /* a finger may miss the picture by a little */
+  content: '';
+  position: absolute;
+  inset: -5px -2.5px;
+}
+#slots button {
+  overflow: visible;
+  aspect-ratio: 1/1.15;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 2px #7f5fc0;
+  opacity: 1;
+}
+#slots img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 10px;
+  display: block;
+}
+#slots button > b {
+  width: 18px;
+  height: 18px;
+  font: 800 max(14px, var(--t1)) / 19px 'Baloo 2';
+  border-radius: 0 0 8px 0;
+}
+#slots em {
+  display: none;
+}
+#slots.ask button {
+  box-shadow: 0 0 0 3px var(--gold);
+  animation: nag 1s infinite;
+}
+#maker #bags {
+  font: 700 max(15px, var(--t1)) / 1.1 Nunito;
+  color: var(--soft);
+}
+#maker #bagc {
+  height: 84px;
+  width: 100%;
+  max-width: none;
+  background: #2b1650;
+  border-radius: 12px;
+  padding: 6px 8px;
+  font-size: max(14px, var(--t1));
+  line-height: 1.25;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+#maker #bagc {
+  display: block;
+}
+#bagc b {
+  color: var(--gold);
+}
+#bagc i {
+  font-style: normal;
+  color: var(--soft);
+}
+#bagc small {
+  font-size: max(13px, var(--t1));
+  color: var(--soft);
+}
+#pick {
+  display: grid;
+  grid-auto-rows: max-content;
+  grid-template-columns: repeat(4, 1fr);
+  align-content: start;
+  gap: 7px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  width: 100%;
+  flex: 1 1 0;
+  padding: 4px;
+}
+#pick button {
+  border-radius: 12px;
+  aspect-ratio: 1;
+}
+#pick img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+#pick .on {
+  box-shadow: 0 0 0 4px var(--gold);
+}
+#pick .new {
+  box-shadow: 0 0 0 4px #fff;
+}
+#maker .row .ghostb {
+  flex: 0 0 90px;
+}
+button:disabled {
+  cursor: default;
+}
+#bagok:disabled {
+  opacity: 0.4;
+}
+#maker .go {
+  font-size: 20px;
+  min-height: max(48px, var(--tap));
+}
+/* ---- pause */
+.mini {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  font-size: max(16px, var(--t1));
+  line-height: 1.3;
+  color: var(--soft);
+  text-wrap: balance;
+}
+#hold {
+  gap: 18px;
+}
+#sets,
+#hold {
+  gap: 14px;
+}
+#hold .ghostb {
+  font-size: max(15px, var(--t1));
+}
+#hold > *,
+#sets > * {
+  max-width: 380px;
+}
+#music {
+  width: 100%;
+  text-align: center;
+}
+#music div {
+  display: grid;
+  grid-template-columns: 1.35fr 1.15fr 0.7fr;
+  gap: 6px;
+  margin: 6px 0;
+}
+#music button {
+  font-size: max(14px, var(--t1));
+  padding: 4px;
+  min-width: 0;
+}
+#music small {
+  display: block;
+  font-size: max(13px, var(--t1));
+  line-height: 1.3;
+  text-wrap: balance;
+  color: var(--soft);
+}
+/* ---- result */
+#end {
+  background: #160a30f5;
+}
+#stages {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+  width: 100%;
+}
+#stages > div {
+  background: #2b1650;
+  border-radius: 14px;
+  padding: 7px 4px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  box-shadow: inset 0 0 0 2px #7f5fc0;
+}
+#stages .won {
+  background: #143a72;
+  box-shadow: inset 0 0 0 2px #7db4ff;
+}
+#stages .lost {
+  background: #5d1430;
+  box-shadow: inset 0 0 0 2px #ff7686;
+}
+#stages .both {
+  background: linear-gradient(90deg, #143a72 50%, #5d1430 50%);
+}
+#stages .ride {
+  height: 40px;
+}
+#stages .lost .ride,
+#stages .both .ride {
+  filter: grayscale(0.7) brightness(0.8);
+  transform: rotate(-12deg);
+}
+#stages b {
+  font: 800 max(16px, var(--t1)) / 1.1 'Baloo 2';
+}
+#stages u {
+  text-decoration: none;
+  font: 800 max(14px, var(--t1)) / 1.1 Nunito;
+}
+#stages .open u i {
+  font-style: normal;
+  color: #a8d0ff;
+}
+#stages .open u i + i {
+  color: #ffb1b8;
+}
+#stages span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 30px;
+  font: 700 max(12.5px, var(--t1)) / 1.1 Nunito;
+  text-align: left;
+}
+#stages span img {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  flex: none;
+}
+#stages .long {
+  letter-spacing: -0.4px;
+}
+#stages .long img {
+  width: 20px;
+  height: 20px;
+}
+#aw {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: center;
+}
+#aw b {
+  font: 800 max(16px, var(--t1)) / 1 'Baloo 2';
+  background: #ffcf5a;
+  color: #2a1150;
+  border-radius: 20px;
+  padding: 8px 12px 6px;
+  animation: pop 0.45s backwards cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+@keyframes pop {
+  from {
+    transform: scale(0) rotate(-8deg);
+  }
+}
+#mvp {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+  font-size: max(15px, var(--t1));
+  line-height: 1.2;
+}
+#mvp img {
+  width: 66px;
+  height: 66px;
+  border-radius: 14px;
+  box-shadow: 0 0 0 3px var(--gold);
+}
+#mvp b {
+  font: 800 20px/1.1 'Baloo 2';
+  color: var(--gold);
+}
+#end #tip1 {
+  width: 100%;
+  max-width: none;
+  background: #143f3b;
+  border-radius: 14px;
+  padding: 9px 12px;
+  font-size: max(15px, var(--t1));
+  text-align: left;
+}
+#tip1 b {
+  color: #7dffb0;
+}
+#end #endr {
+  font-size: max(14px, var(--t1));
+  color: var(--soft);
+}
+#copied {
+  width: 100%;
+  height: 90px;
+  font: 12px/1.3 monospace;
+  background: #12082a;
+  color: inherit;
+  border: 1px solid #7f5fc0;
+  border-radius: 8px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#end .ghostb {
+  font-size: max(15px, var(--t1));
+}
+/* ---- a phone held sideways, or a low window: numbers left, board in the middle, hand right */
+.side #hud {
+  inset: 12px auto auto 14px;
+  width: calc(50% - 223px);
+  height: auto;
+  flex-wrap: wrap;
+  gap: 9px;
+  font-size: 21px;
+}
+.side #hud > div {
+  height: 46px;
+  border-radius: 23px;
+  flex: 1 1 44%;
+}
+.side .pip {
+  width: 23px;
+  height: 23px;
+}
+.side #hud .dial {
+  flex: 1 1 60%;
+}
+.side #hud .dial b {
+  font-size: 24px;
+}
+.side #hud #clock {
+  flex: 1 1 60%;
+  font-size: 28px;
+}
+.side #pause {
+  width: 62px;
+  height: 58px;
+  align-self: auto;
+  margin: 0;
+  padding: 6px 0;
+}
+.side #line {
+  left: 14px;
+  right: auto;
+  width: calc(50% - 223px);
+  top: 190px;
+  height: auto;
+  min-height: 60px;
+  padding: 12px;
+  font-size: 22px;
+  line-height: 1.15;
+  white-space: normal;
+}
+.side #line.gold {
+  flex-wrap: wrap;
+}
+.side #line.gold em {
+  margin: 5px 0 0;
+  white-space: nowrap;
+}
+.side #line.card1 {
+  font-size: max(17px, var(--t1));
+  line-height: 1.3;
+}
+.side #cards {
+  left: auto;
+  right: 14px;
+  bottom: 74px;
+  width: calc(50% - 223px);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  justify-items: center;
+}
+.side .card {
+  --t1: 0px;
+  width: 80px;
+  height: 80px;
+  zoom: var(--cz, 1.6);
+}
+.side .card.on {
+  transform: none; /* two rows: a raised card would cover the numbers of the one above */
+}
+.side #energy {
+  left: auto;
+  right: 14px;
+  bottom: 20px;
+  width: calc(50% - 223px);
+  height: 36px;
+  border-radius: 18px;
+}
+.side #energy b {
+  font-size: 24px;
+  line-height: 38px;
+}
+.side #next {
+  left: auto;
+  right: 14px;
+  bottom: auto;
+  top: 14px;
+  width: 62px;
+}
+.side #next img {
+  width: 62px;
+  height: 62px;
+}
+.side #next small {
+  font-size: max(16px, var(--t1));
+  line-height: 18px;
+}
+.side #say {
+  left: 14px;
+  bottom: 20px;
+  width: 62px;
+  height: 58px;
+  margin: 0;
+  padding: 2px 0;
+}
+.side #say i {
+  width: 46px;
+  height: 46px;
+  background-size: 184px 46px;
+}
+.side #emo {
+  left: 14px;
+  right: auto;
+  width: calc(50% - 223px);
+  bottom: 84px;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.side #menu,
+.side #end {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  padding: 10px 26px;
+}
+.side #menu::before,
+.side #menu::after,
+.side #end::before,
+.side #end::after {
+  display: none;
+}
+.side #menu .col,
+.side #end .col {
+  max-width: 440px;
+  margin: auto 0;
+}
+.side #decks,
+.side #pick {
+  width: 100%;
+}
+.side #decks {
+  grid-template-columns: 1fr 1fr;
+}
+.side #decks h4 {
+  grid-column: 1/-1;
+}
+.side #pick {
+  grid-template-columns: repeat(auto-fill, minmax(86px, 1fr));
+}
+.side #maker {
+  padding-inline: 26px;
+}
+.side #slots {
+  max-width: 420px;
+}
+.side #slots button {
+  aspect-ratio: 1;
+}
+.side #sets {
+  gap: 10px;
+}
+.side #sets > * {
+  max-width: 560px;
+}
+.side #sets .sw {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+}
+.side #maker #bagc {
+  height: 70px;
+  min-height: 70px;
+}
+.still #game * {
+  animation: none !important;
+}
+/* keys are explained only where there is a keyboard */
+.keys {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .keys {
+    display: block;
+  }
+}
+#board {
+  outline: 0;
+}

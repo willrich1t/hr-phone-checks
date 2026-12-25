@@ -5,133 +5,115 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
 <title>Hype Rivals Combat S</title>
-<meta name="claude:search" content="A playable prototype of a three-stage card battle set in a night theme park. You drag fighters and Tricks onto three stages, break two of the rival's three rides and win. Five rival strengths, eight decks, a watch mode, the three rules, a measured skill ladder, a comparison with the released game, and the numbers of all 52 cards at any level.">
+<meta name="claude:search" content="A playable prototype of a three-stage card battle set in a night theme park. You drag fighters and Tricks onto three stages, break two of the rival's three rides and win. Computer rivals in steps, ready decks, a deck maker, card levels, a watch mode, the rules, a measured skill ladder, a comparison with the released game, and the numbers of all 52 cards at any level.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@500;700;800&display=swap">
-<style>
-:root{color-scheme:dark;--bg:#1b0d33;--deep:#12082a;--ink:#fff6ea;--soft:#d8c9ee;--gold:#ffcf5a;--red:#e93d59;--blue:#2f7bff;--panel:#2b1650}
-*{box-sizing:border-box;min-width:0}
-html,body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3,button,.big{font-family:"Baloo 2",Nunito,system-ui,sans-serif;font-weight:800;line-height:1.08;margin:0}
-button{font-size:16px;color:inherit;border:0;cursor:pointer;touch-action:manipulation}
-button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
-.top{display:grid;grid-template-columns:minmax(0,1fr);background:var(--deep)}
-#fit{position:relative;overflow:hidden;width:100%}
-#game{position:absolute;top:0;width:390px;height:844px;transform-origin:0 0;user-select:none;-webkit-user-select:none;overflow:hidden;background:#24123f}
-#board{position:absolute;inset:0;width:390px;height:844px;touch-action:none}
-#hud{position:absolute;inset:8px 8px auto;height:42px;display:flex;align-items:center;gap:6px;font:800 15px/1 "Baloo 2",sans-serif}
-#hud>div{height:36px;border-radius:18px;background:#1a1030e6;display:flex;align-items:center;justify-content:center;padding:2px 11px 0;gap:6px;white-space:nowrap}
-#hud .r{background:#b51f3b}#hud .b{background:#1f5fd0}#hud u{text-decoration:none;font-size:21px}
-#hud .dial{position:relative;overflow:hidden;flex:1;color:var(--gold)}#hud .dial u{color:#fff}
-#dialb{position:absolute;left:0;bottom:0;height:4px;background:var(--gold)}
-#next{position:absolute;left:6px;top:738px;width:38px;text-align:center}#next img{width:38px;height:38px;border-radius:8px;opacity:.85;display:block}#next small{font:800 13px/1.1 Nunito;color:#fff}
-#cards{position:absolute;left:49px;top:726px;display:flex;gap:5px}
-.card{position:relative;width:80px;height:80px;padding:0;border-radius:12px;overflow:hidden;background:#3a2168;box-shadow:0 0 0 2px #cdb8ff;touch-action:none}
-.card.trick{box-shadow:0 0 0 2px #ffcf5a}.card img{width:100%;height:100%;display:block;pointer-events:none}.card b{position:absolute;left:0;top:0;width:24px;height:24px;background:#7b35e8;border-radius:0 0 10px 0;font:800 17px/25px "Baloo 2"}
-.card span{position:absolute;inset:auto 0 0;background:#170b30d9;font:800 13px/18px Nunito;white-space:nowrap}.card s{text-decoration:none;color:var(--gold);margin-right:1px}.card s.h{color:#ff7d9c}.card i{position:absolute;inset:0 0 auto;background:#12082ab8}.card.on{transform:translateY(-9px);box-shadow:0 0 0 4px #fff3b8}
-#energy{position:absolute;left:8px;right:8px;top:814px;height:22px;border-radius:11px;background:#1a1030;overflow:hidden}#en{height:100%;background:#a24bff;background-image:repeating-linear-gradient(90deg,transparent 0 35.4px,#1a1030 35.4px 37.4px)}#energy.full{animation:nag 1s infinite}@keyframes nag{50%{box-shadow:0 0 0 4px #ffd84d}}#energy b{position:absolute;inset:0;text-align:center;font:800 15px/23px "Baloo 2"}
-#hud .soon{animation:nag 1s infinite}#hud .last{background:#b51f3b}
-.card em{position:absolute;right:0;top:0;background:#170b30d9;border-radius:0 0 0 8px;padding:1px 5px 0;font:800 12px/17px Nunito;color:#ffcf5a}
-#game.small .card span{font-size:15px;line-height:18px;letter-spacing:-.5px}#game.small .card em{font-size:14px}#game.small #next small{font-size:15px}#game.small #tip{font-size:16.5px}#game.small #hud{font-size:16.5px}#game.small .sheet p{font-size:19px}
-#lanes,#live{position:absolute;left:0;top:300px;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#lanes:focus-within{width:auto;height:auto;left:20px;right:20px;clip-path:none;display:flex;gap:6px}#lanes button{flex:1;background:#3a2168;border-radius:12px;min-height:44px}
-#turn{position:absolute;inset:0;background:#160a30f2;display:flex;align-items:center;justify-content:center;font:800 24px/1.2 "Baloo 2",sans-serif;text-align:center;padding:16px}
-#decks #own{background:none;box-shadow:inset 0 0 0 2px #7f5fc0}#menu h1{font-size:36px}#menu{gap:10px}#dinfo{display:flex;flex-wrap:wrap;gap:4px;justify-content:center}#dinfo img{width:38px;height:38px;border-radius:8px}#dinfo span{width:100%;font-size:14px;line-height:1.2}
-#maker{background:#160a30}#pick{display:grid;grid-template-columns:repeat(5,1fr);align-content:start;gap:7px;overflow:auto;width:100%;flex:1;padding:4px}#pick button{position:relative;padding:0;border-radius:12px;overflow:hidden;background:#3a2168}#pick img{width:100%;aspect-ratio:1;height:auto;display:block}#pick button.on{box-shadow:0 0 0 4px var(--gold)}#pick b{position:absolute;left:0;top:0;width:22px;height:22px;background:#7b35e8;border-radius:0 0 9px 0;font:800 15px/23px "Baloo 2"}#bagc{min-height:66px;font-size:15px;line-height:1.35}#bagok:disabled{opacity:.45}
-#ghost{position:absolute;left:0;top:0;width:68px;height:68px;pointer-events:none}#ghost img{width:68px;border-radius:12px;opacity:.88;box-shadow:0 0 0 2px #fff}
-#tip{position:absolute;left:10px;right:10px;bottom:128px;background:#1a0d36f2;border-radius:12px;padding:8px 12px;font-size:14px;line-height:1.35;pointer-events:none}
-.sheet{position:absolute;inset:0;background:#160a30e8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:18px;text-align:center}
-.sheet[hidden],[hidden]{display:none!important}
-.sheet h1{font-size:44px;color:var(--gold)}.sheet p{margin:0;font-size:17px;max-width:32ch}.sheet h3{font-size:18px;margin-top:4px}
-#decks{display:grid;grid-template-columns:1fr 1fr;gap:7px;width:100%}#decks button,#foes button,.ghostb{background:#3a2168;border-radius:12px;padding:7px 8px;min-height:44px}#decks span{display:flex;gap:3px;justify-content:center;margin-top:3px}#decks img{width:34px;height:34px;border-radius:7px}
-#foes{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;width:100%}.on{box-shadow:0 0 0 3px var(--gold)}#decks .on,#foes .on{background:#5a35a0}
-.go{background:var(--gold);color:#2a1150;font-size:24px;border-radius:16px;padding:10px 34px;min-height:54px;width:100%}
-.row{display:flex;gap:8px;width:100%}.row>*{flex:1}
-.bar{display:flex;flex-wrap:nowrap;gap:6px;justify-content:center;padding:8px 16px 14px}.bar button{background:#3a2168;border-radius:12px;padding:8px 11px;min-height:44px;white-space:nowrap}
-#end{background:#160a30f2}
-#aw{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}#aw b{font:800 17px/1 "Baloo 2";background:#ffcf5a;color:#2a1150;border-radius:20px;padding:9px 14px 7px;animation:pop .45s backwards cubic-bezier(.2,1.6,.4,1)}@keyframes pop{from{transform:scale(0) rotate(-8deg)}}
-#mvp{display:flex;gap:12px;align-items:center;text-align:left;font-size:15px;line-height:1.25}#mvp img{width:78px;height:78px;border-radius:16px;box-shadow:0 0 0 3px var(--gold)}#mvp b{font:800 20px/1.1 "Baloo 2";color:var(--gold)}
-#emo{position:absolute;left:12px;right:12px;bottom:128px;display:flex;justify-content:space-between;background:#1a0d36f2;border-radius:18px;padding:7px}#emo button{width:54px;height:54px;padding:0;background:#3a2168;border-radius:14px}#emo i{display:block;width:50px;height:50px;margin:2px;background-size:200px 50px}
-@media(prefers-reduced-motion:reduce){#aw b,#energy.full{animation:none}}
-#hold{background:#160a30b0;font-size:34px;width:100%}
-section{padding:clamp(28px,5vw,52px) max(16px,4vw)}section>*{max-width:1080px;margin-inline:auto}
-h2{font-size:clamp(28px,5vw,40px);margin-bottom:14px;max-width:1080px}
-.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:18px 28px;padding:0;margin-block:0;list-style:none}.rules b{display:block;font:800 21px/1.15 "Baloo 2";color:var(--gold)}
-.alt{background:#5b1740}.alt2{background:#143a72}
-table{border-collapse:collapse;width:100%}td,th{padding:9px 10px 9px 0;text-align:left;border-bottom:1px solid #ffffff2e;vertical-align:top}th{font-size:14px}td.n{font:800 20px/1.2 "Baloo 2";white-space:nowrap}td.n:last-child,th:last-child{color:var(--gold)}
-#lvl{width:min(100%,340px);accent-color:var(--gold);height:44px}
-#all{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px 20px}
-.it{display:grid;grid-template-columns:64px 1fr;gap:11px;align-items:start}.it div:first-child{position:relative}.it img{width:64px;height:64px;border-radius:10px;display:block}.it em{position:absolute;left:0;top:0;font:800 15px/22px "Baloo 2";width:22px;text-align:center;background:#7b35e8;border-radius:10px 0 8px 0}.it b{font:800 18px/1.1 "Baloo 2"}.it p{margin:1px 0 0;font-size:14px;line-height:1.38;color:var(--soft)}
-@media(min-width:1000px){.top{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center}.top .say{padding:32px 5vw 32px 0;order:2}}
-.say{padding:22px 16px 6px}.say h1{font-size:clamp(30px,5vw,46px);margin-bottom:8px}.say p{margin:0 0 8px;max-width:58ch}
-@media(max-width:999px){.say{order:2}}
-.big3 li{font-size:18px}.big3 b{font-size:26px}.fine{margin:22px auto 0;color:#d5e3ff}
-.ladder{background:#0f3d3a}.ladder ol{list-style:none;padding:0;margin-block:18px 30px;display:grid;gap:10px}.ladder ol li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 14px;align-items:baseline}.ladder ol b{font:800 20px/1.15 "Baloo 2"}.ladder ol u{text-decoration:none;font:800 24px/1 "Baloo 2";color:var(--gold)}.ladder ol i{grid-column:1/-1;height:12px;border-radius:6px;background:linear-gradient(90deg,#ffcf5a var(--w),#ffffff24 var(--w));position:relative}.ladder ol i::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:#fff}.ladder ol span{grid-column:1/-1;font-size:15px;color:#cfe9e4}.ladder h3{font-size:26px;margin-bottom:14px}
-</style>
+<link rel="stylesheet" href="game.css?v=029edbea">
+<link rel="stylesheet" href="page.css?v=029edbea">
+<link rel="stylesheet" href="duo.css?v=029edbea">
 </head>
 <body>
 <div class="top">
  <div>
- <div id="fit" data-pad="64"><div id="game">
+ <div id="fit"><div id="game">
   <canvas id="board" aria-label="Match board with three stages"></canvas>
-  <div id="hud"><div class="r">Rival <u id="them">0</u></div><div class="b"><u id="you">0</u> You</div><div class="dial" id="dialw">Ride hits <u id="dial">×1</u><i id="dialb"></i></div><div id="clock">0:00</div></div>
-  <div id="next"></div><div id="cards"></div><div id="energy"><div id="en" style="width:0"></div><b id="enn">0</b></div>
-  <div id="ghost" hidden></div><div id="tip" hidden></div><div id="emo" hidden></div>
-  <button id="hold" class="sheet" hidden>Paused<br>Tap to go on</button>
-  <div id="wait" class="sheet" hidden><h1 id="waitt">Setting the stage</h1><button id="retry" class="go" hidden>Try again</button></div>
+  <div id="hud">
+   <div class="r" role="img"><u id="them">0</u>Rival<i class="pip"></i><i class="pip"></i></div>
+   <div class="b" role="img"><u id="you">0</u>You<i class="pip"></i><i class="pip"></i></div>
+   <div class="dial" id="dialw"><span id="dialt">Ride hits</span><b id="dial">×1</b><i id="dialb"></i></div>
+   <div id="clock" aria-label="Time left">5:00</div>
+   <button id="pause" aria-label="Pause"><i></i></button>
+  </div>
+  <div id="line" hidden></div>
+  <div id="next"></div><div id="cards"></div>
+  <button id="say" aria-label="Emotes" hidden><i></i></button>
+  <div id="energy"><div id="en"></div><b id="enn">0</b></div>
+  <div id="demo" hidden></div><div id="ghost" hidden></div><div id="tip" hidden></div><div id="emo" hidden></div>
   <div id="lanes"><button data-l="0">Left stage</button><button data-l="1">Middle stage</button><button data-l="2">Right stage</button></div><div id="live" aria-live="polite"></div>
-  <div id="menu" class="sheet"><h1>Combat S</h1><p>Break two of your rival's three rides. Drag a card onto a stage, or tap the card and then the stage.</p>
-   <h3>Your deck</h3><div id="decks"></div><div id="dinfo"></div><h3>Your rival</h3><div id="foes"></div><button id="go" class="go">Play</button><button id="watch" class="ghostb" style="width:100%">Watch two simulated players</button></div>
-  <div id="maker" class="sheet" hidden><h3 id="bagt"></h3><div id="pick"></div><p id="bagc"></p><div class="row"><button id="bagx" class="ghostb">Back</button><button id="bagok" class="ghostb on">Use this deck</button></div></div>
-  <div id="end" class="sheet" hidden><h1 id="endt"></h1><div id="aw"></div><p id="ends"></p><div id="mvp"></div><button id="again" class="go">Play again</button><button id="change" class="ghostb" style="width:100%">Change deck or rival</button></div>
- </div><div id="turn" hidden>Turn your phone upright to play</div></div>
- <div class="bar"><button id="pause">Pause</button><button id="say">Emotes</button><button id="mute">Sound on</button><button id="quit">New match</button></div>
+  <div id="hold" class="sheet" hidden><h1>Paused</h1><button id="resume" class="go">Go on</button>
+   <ul class="mini"><li>Fighters stay on a stage and hit whoever is in front.</li><li>Nobody in front? They hit the ride.</li><li>Tricks hit where you drop them.</li><li>Break 2 of the 3 rides at the top.</li><li class="keys">Keys: 1 to 4 a card, A S D a stage, P pause. Or arrows and Enter.</li></ul>
+   <div class="row sw"></div><button id="quit" class="ghostb">Leave the match</button></div>
+  <div id="wait" class="sheet" hidden><h1 id="waitt">Setting the stage</h1><button id="retry" class="go" hidden>Try again</button><button id="waitx" class="ghostb" hidden>Back to the menu</button></div>
+  <div id="menu" class="sheet"><div class="col"><h1>Combat S</h1><p>Break 2 of your rival’s 3 rides.</p>
+    <div class="box"><h3>Your deck: <span id="dname"></span></h3><div id="dinfo"></div><p id="dsum"></p><div class="row"><button id="chdeck" class="ghostb">Change deck</button><button id="own" class="ghostb">Make your own</button></div></div></div>
+   <div class="col"><div class="box"><h3>Your rival</h3><div id="foes"></div><p id="fline"></p></div>
+    <div class="box lv"><label>Your cards: level <b id="lvat">9</b><input id="lva" type="range" min="1" max="15" value="9"></label><label>Rival’s cards: level <b id="lvbt">9</b><input id="lvb" type="range" min="1" max="15" value="9"></label></div>
+    <div class="row" id="play"><button id="go" class="go">Play</button></div>
+    <div class="row" id="more"><button id="watch" class="ghostb">Watch</button><a href="#rules" class="ghostb">Rules</a><a href="#cards52" class="ghostb">Cards</a><button id="chsets" class="ghostb">Settings</button></div></div></div>
+  <div id="sets" class="sheet" hidden><h1>Settings</h1><div class="col sw"></div><div id="music" role="group" aria-labelledby="musict" hidden><b id="musict">Music</b><div><button class="ghostb" data-m="today">Today’s music</button><button class="ghostb" data-m="new">New tunes</button><button class="ghostb" data-m="off">Off</button></div><small>Today’s music is the released game’s. The new tunes change from match to match.</small></div><p id="calm" hidden>Your device asks for less motion. This game has its own switch, so you choose here.</p><button id="hintsnew" class="ghostb">Show the hints of the first match again</button><button id="setx" class="go">Done</button></div>
+  <div id="decksheet" class="sheet" hidden><h3>Choose a deck</h3><div id="decks"></div><button id="deckx" class="ghostb">Back</button></div>
+  <div id="maker" class="sheet" hidden><h3 id="bagt" aria-live="polite"></h3><div id="slots"></div><p id="bags"></p><p id="bagc"></p><div id="pick"></div><div class="row"><button id="bagx" class="ghostb">Back</button><button id="bagok" class="go">Use this deck</button></div></div>
+  <div id="end" class="sheet" hidden><div class="col"><h1 id="endt"></h1><p id="ends"></p><div id="stages"></div><div id="aw"></div></div><div class="col"><div id="mvp"></div><p id="tip1"></p><p id="endr"></p><textarea id="copied" readonly hidden aria-label="My results"></textarea>
+   <button id="next1" class="go" hidden></button><button id="again" class="go">Play again</button><div class="row"><button id="change" class="ghostb">Change deck or rival</button><button id="copy" class="ghostb">Copy my results</button></div></div></div>
+ </div><div id="turn" hidden>This window is too low to play. Turn your phone upright.</div></div>
  </div>
- <div class="say"><h1>Break two rides</h1><p>Put a fighter on a stage. It hits the rival in front of it, or the ride when nobody stands there. Break two of the three rides at the top before two of yours at the bottom break.</p><p>Play with the sound on. Every hit lands on the beat, and the music grows with the Hype.</p><p>There are five rivals. Beat Legend and its cards grow one level each time.</p>
+ <div class="say"><h1>Break two rides</h1><p>Put a fighter on a stage. It hits the rival in front of it, or the ride when nobody stands there. Break two of the three rides at the top before two of yours at the bottom fall.</p><p>Play with the sound on: every hit lands on the beat.</p><p>On a computer: drag with the mouse, or use the keys. 1 to 4 choose a card, A, S and D play it on a stage, P pauses. With the arrows and Enter you can also choose who a Trick hits.</p>
 </div>
 </div>
-<section class="alt2"><h2>Learn it in seconds</h2><ul class="rules big3">
-<li><b>Put fighters on a stage</b>They stay until they are knocked out. They hit whoever stands in front of them. If nobody does, they hit the ride.</li>
+<section class="alt2" id="rules"><h2>Learn it in seconds</h2><ul class="rules big3">
+<li><b>Put fighters on a stage</b>They stay until they are knocked out and hit whoever stands in front of them. If nobody does, they hit the ride.</li>
 <li><b>Break two rides</b>You both have three. The first to break two wins.</li>
-<li><b>Tricks hit where you drop them</b>On one rival, on a whole stage, or on your own team. If nobody stands there, they hit the ride too. The ring shows who gets hit.</li>
-</ul><p class="fine">Every fighter hits once a second, starting one second after it lands. You get 1 Energy every 2.8 seconds and can hold 10. Up to five fighters fit on your side of a stage. Every minute, hits on rides count one time more, up to five times, so no match drags on. At 5:00 whoever broke more rides wins, then whoever has more ride health left. That is all there is to learn.</p></section>
+<li><b>Tricks hit where you drop them</b>On one rival, or on a whole stage. If nobody stands there, they hit the ride.</li>
+</ul>
+<h3 class="gap">All the rules</h3><ul class="exact">
+<li><b>Energy</b>You start with <span data-r="start">5</span>, get 1 every <span data-r="pay">2.8</span> seconds and can hold <span data-r="cap">10</span>.</li>
+<li><b>Cards</b>You hold four. When a card has landed, the next one of your eight comes into your hand.</li>
+<li><b>Fighters</b>They land half a second after you drop them and hit once a second, first one second after landing. Up to <span data-r="slots">5</span> fit on your side of a stage, helpers included.</li>
+<li><b>In front</b>Whoever came first stands in front and takes the hits. Somebody pushed or pulled to another stage goes to the back there.<span data-r="raid"> Shadow Raccoon never stands in front while a friend is there.</span></li>
+<li><b>Hits on rides grow</b><span data-r="steps">They count ×1 in the first minute, then one more every minute, up to ×5.</span> A Trick always does the number on its card.</li>
+<li><b>Stunned or frozen</b>The fighter does nothing for that time. Its next ability comes that much later.</li>
+<li><b>Boosts</b>Only the biggest one counts. They do not add up, and they make hits on rides stronger too. A stunned or frozen fighter boosts nobody.</li>
+<li><b>Tricks that last</b><span data-r="last">Amp Up and Stink Cloud</span> stay on their stage even if your fighters fall. Played there again, they start from the beginning.</li>
+<li><b>Shield</b>Extra health that goes first. Healing does not bring it back.</li>
+<li><b>Push and pull</b>A pushed fighter goes to the open stage with the fewest of its friends. Without a free place it stays.</li>
+<li><b>A broken ride</b>Its stage closes and everybody there leaves. If your fighter had not landed yet, you get its Energy back.</li>
+<li><b>Same moment</b>Everything in one moment counts for both players. Both rides can break together, and then both count.</li>
+<li><b>The end</b>Two broken rides win. After 5:00, or if both break their second ride together: more broken rides win, then more ride health left, as shown. If that is equal too, it is a draw.</li>
+</ul></section>
 <section class="ladder"><h2>Hard to master</h2><p>Each player below meets the one a step lower, with the same decks and the same card levels. The number is how often the better player wins.</p>
-<ol><li><b>First touch</b><u>start</u><span>Drops any card on any stage. Every fighter does something useful, so this already works.</span></li>
-<li><b>Fair</b><u>84%</u><i style="--w:84%"></i><span>Has learned half of what Strong knows, and makes small mistakes.</span></li>
-<li><b>Strong</b><u>88%</u><i style="--w:88%"></i><span>Learned from thousands of practice matches against players who wait, rush or mix both.</span></li>
-<li><b>Master</b><u>81%</u><i style="--w:81%"></i><span>Imagines three ways the match could go before every card. Never sees your hand.</span></li>
-<li><b>Legend</b><u>75%</u><i style="--w:75%"></i><span>Imagines thirty ways before every card. Never sees your hand either.</span></li>
-</ol><p class="fine">The same four steps in the released game: 72%, 69%, 87% and 75%.</p>
+<ol id="steps"></ol><p class="fine">The released game with the same players: Easy 91%, Fair 84%, Good 79%, Skilled 81%, Tough 77%, Strong 69%, Master 57%, Legend 65%.</p>
 <h3 style="margin-top:28px">What good players do</h3><ul class="rules">
+<li><b>Drop where it says “You win here”</b>While you hold a fighter, every stage with rivals tells you how the fight there would go: “You win here”, “You hold 9 s” or “You fall in 3 s”.</li>
 <li><b>Count the rival's Energy</b>A rival who has just spent almost all of it cannot answer you on another stage.</li>
-<li><b>Be there first</b>Every fighter needs a second before its first hit. Whoever already stands there hits first.</li>
+<li><b>Be there first</b>Every fighter needs a second before its first hit. Whoever already stands there hits first. If nobody ever attacks, it is a draw.</li>
 <li><b>Choose who stands in front</b>The first fighter on a stage takes the hits. A big one in front keeps a small, strong one alive.</li>
-<li><b>Hold a Trick for the right second</b>Popcorn Blast on three small fighters is worth three times as much as on one.</li>
+<li><b>Hold a Trick for the right second</b>Popcorn Blast on three small fighters is worth three times as much as on one. Best of all: drop it where your own fighter is fighting.</li>
 <li><b>Give up a stage to win two</b>Only two rides count. The third one can fall.</li>
-<li><b>Go where you are losing</b>Help the stage that is under attack before you add to the one you are winning.</li>
 <li><b>Move the fight</b>Shove, Slippery Seal and Magnet Beam take a rival out of one stage and into another.</li>
 </ul></section>
-<section class="alt"><h2>Compared with the released game</h2><div class="scroll"><table><thead><tr><th>Simulated players</th><th>Released game</th><th>Combat&nbsp;S</th></tr></thead><tbody>
-<tr><td>A trained player, against someone who drops cards at random</td><td class="n">72%</td><td class="n">97%</td></tr>
-<tr><td>A trained player, against a beginner</td><td class="n">83%</td><td class="n">97%</td></tr>
-<tr><td>A beginner who only waits and answers, against an ordinary beginner</td><td class="n">49%</td><td class="n">46%</td></tr>
-<tr><td>A beginner who only attacks and never answers, against an ordinary beginner</td><td class="n">54%</td><td class="n">62%</td></tr>
-<tr><td>The best player who only waits, against a trained player</td><td class="n">46%</td><td class="n">29%</td></tr>
-<tr><td>A trained player who only attacks, against a trained player</td><td class="n">37%</td><td class="n">37%</td></tr>
-<tr><td>When both players wait, the one who then goes first</td><td class="n">70%</td><td class="n">86%</td></tr>
-<tr><td>A player who thinks ahead but never goes first, against the same player with free choice</td><td class="n">53%</td><td class="n">45%</td></tr>
-<tr><td>A player who thinks ahead but never answers, against the same player with free choice</td><td class="n">24%</td><td class="n">20%</td></tr>
-<tr><td>A beginner whose first card comes 10 seconds late</td><td class="n">50%</td><td class="n">45%</td></tr>
-<tr><td>A beginner whose first card comes 20 seconds late</td><td class="n">37%</td><td class="n">29%</td></tr>
-<tr><td>A beginner whose first card comes 40 seconds late</td><td class="n">22%</td><td class="n">36%</td></tr>
-<tr><td>A slow player who plays one card every 8 seconds</td><td class="n">28%</td><td class="n">46%</td></tr>
-<tr><td>Whoever loses the first stage still wins</td><td class="n">30%</td><td class="n">32%</td></tr>
-<tr><td>Typical match length</td><td class="n">2:19</td><td class="n">1:53</td></tr>
-<tr><td>Length of the longest matches, one in twenty</td><td class="n">2:40</td><td class="n">2:51</td></tr>
-<tr><td>One card level higher for the whole deck, at level 9</td><td class="n">58%</td><td class="n">58%</td></tr>
-<tr><td>Three card levels higher for the whole deck, at level 15</td><td class="n">71%</td><td class="n">70%</td></tr>
-<tr><td>The strongest deck a computer search could find, against random decks</td><td class="n">81%</td><td class="n">76%</td></tr>
-</tbody></table></div><p>A percentage is how often that player wins. Both columns use the same simulated players, the same eight sample decks, fresh random decks and today's cards. The copy of the released game was checked against its own simulator: 968 of 968 matches ended exactly the same way. Combat S is worse in three places. A first card that comes 10 or 20 seconds late costs more. A beginner who only attacks wins a little too often. The longest matches are a little longer. People have not tested Combat S yet, and the released game has not changed.</p></section>
-<section><h2>All 52 cards</h2><p><label for="lvl">Card level <b id="lvn" class="big">9</b></label><br><input id="lvl" type="range" min="1" max="15" value="9"></p><div id="all"></div></section>
+<section class="alt"><h2>Compared with the released game</h2><p>Simulated players, not people. Both columns use the same kinds of players, trained in the same way in both games, fresh random decks and today’s cards of each game. A percentage is how often the player named in the row wins.</p><div class="scroll"><table><thead><tr><th>Simulated players</th><th>Released game</th><th>Combat&nbsp;S</th></tr></thead><tbody><tr><th colspan="3">Fair decks</th></tr>
+<tr><td>The best deck a computer search finds, against random decks</td><td class="n">99%</td><td class="n">68%</td></tr>
+<tr><td>The eight ready decks against each other, weakest to strongest</td><td class="n">16 to 78%</td><td class="n">48 to 52%</td></tr>
+<tr><td>The best deck made only from the first 20 cards</td><td class="n">85%</td><td class="n">72%</td></tr>
+<tr><td>One card level higher for the whole deck, at level 9</td><td class="n">60%</td><td class="n">61%</td></tr>
+<tr><td>Three card levels higher for the whole deck, at level 15</td><td class="n">73%</td><td class="n">77%</td></tr>
+</tbody><tbody><tr><th colspan="3">Skill</th></tr>
+<tr><td>Strong against someone who drops cards at random</td><td class="n">100%</td><td class="n">100%</td></tr>
+<tr><td>Strong who only waits and answers, against Strong</td><td class="n">6%</td><td class="n">1%</td></tr>
+<tr><td>Strong who only attacks, against Strong</td><td class="n">0%</td><td class="n">0%</td></tr>
+<tr><td>The best fixed plan we could write, against Strong</td><td class="n">24%</td><td class="n">22%</td></tr>
+<tr><td>Strong loses the first ride and still wins</td><td class="n">12%</td><td class="n">35%</td></tr>
+</tbody><tbody><tr><th colspan="3">Beginners</th></tr>
+<tr><td>A beginner against someone who drops cards at random</td><td class="n">60%</td><td class="n">44%</td></tr>
+<tr><td>The same beginner, but dropping where the board says “You win here”</td><td class="n">–</td><td class="n">65%</td></tr>
+<tr><td>A slow beginner with one card every 8 seconds, against an ordinary one</td><td class="n">26%</td><td class="n">54%</td></tr>
+<tr><td>A beginner whose first card comes 10 seconds late</td><td class="n">49%</td><td class="n">48%</td></tr>
+<tr><td>A beginner whose first card comes 20 seconds late</td><td class="n">43%</td><td class="n">38%</td></tr>
+<tr><td>A beginner who only waits and answers</td><td class="n">30%</td><td class="n">44%</td></tr>
+<tr><td>A beginner who only attacks and never answers</td><td class="n">65%</td><td class="n">67%</td></tr>
+<tr><td>A beginner who never plays a Trick</td><td class="n">63%</td><td class="n">61%</td></tr>
+<tr><td>A beginner loses the first ride and still wins</td><td class="n">30%</td><td class="n">28%</td></tr>
+</tbody><tbody><tr><th colspan="3">Length</th></tr>
+<tr><td>Typical match, beginners</td><td class="n">2:28</td><td class="n">1:54</td></tr>
+<tr><td>One match in twenty is longer than, beginners</td><td class="n">2:56</td><td class="n">2:30</td></tr>
+<tr><td>Typical match, Strong</td><td class="n">2:20</td><td class="n">1:54</td></tr>
+<tr><td>A match between beginners is decided this long before its end</td><td class="n">21 s</td><td class="n">34 s</td></tr>
+</tbody></table></div><h3 style="margin:28px 0 8px;font-size:26px">Where Combat S is not better</h3><ul class="rules"><li><b>Decided earlier</b>A match between beginners is decided about 34 seconds before its end, in the released game 21. Whoever loses the first ride still comes back almost as often as today, and Strong three times as often.</li><li><b>Beginners need the green words</b>A beginner who does not look at them beats random cards in only 44%, today in 60%. With them it is 65%.</li><li><b>Only attacking pays a little more</b>A beginner who only attacks beats an ordinary one in 67%, today in 65%. A beginner who drops where it says “You win here” beats that attacker in 56%.</li><li><b>Levels count a little more</b>Three card levels at level 15 win 77%, today 73%.</li></ul><p>The copy of the released game was checked against its own simulator: 968 of 968 matches ended exactly the same way. No person has tested Combat S yet, and the released game has not changed.</p></section>
+<section id="cards52"><h2>All 52 cards</h2><p><label for="lvl">Card level <b id="lvn" class="big">9</b></label><br><input id="lvl" type="range" min="1" max="15" value="9"></p><div id="all"></div></section>
 
-<script src="core.js?v=1f2b3a73"></script><script src="pilot.js?v=1f2b3a73"></script><script src="think.js?v=1f2b3a73"></script><script src="cards.js?v=1f2b3a73"></script><script src="text.js?v=1f2b3a73"></script><script src="sound.js?v=1f2b3a73"></script><script src="fx.js?v=1f2b3a73"></script><script src="game.js?v=1f2b3a73"></script><script src="page.js?v=1f2b3a73"></script>
+<script src="core.js?v=029edbea"></script><script src="pilot.js?v=029edbea"></script><script src="think.js?v=029edbea"></script><script src="cards.js?v=029edbea"></script><script src="rivals.js?v=029edbea"></script><script src="decks.js?v=029edbea"></script><script src="text.js?v=029edbea"></script><script src="music.js?v=029edbea"></script><script src="sound.js?v=029edbea"></script><script src="fxart.js?v=029edbea"></script><script src="fx.js?v=029edbea"></script>
+<script src="match.js?v=029edbea"></script><script src="events.js?v=029edbea"></script><script src="show.js?v=029edbea"></script>
+<script src="aim.js?v=029edbea"></script><script src="board.js?v=029edbea"></script><script src="play.js?v=029edbea"></script>
+<script src="hints.js?v=029edbea"></script><script src="result.js?v=029edbea"></script><script src="menu.js?v=029edbea"></script><script src="page.js?v=029edbea"></script>
+<script src="link.js?v=029edbea"></script><script src="duo.js?v=029edbea"></script><script src="table.js?v=029edbea"></script>
 </body>
 </html>
