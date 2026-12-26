@@ -1,0 +1,169 @@
+/* test.html: the pages between the matches. While one is on show the game is hidden, and the other way round */
+#trial {
+  max-width: 620px;
+  margin: 0 auto;
+  padding: clamp(20px, 5vw, 44px) 18px 56px;
+  outline: 0;
+}
+body.asking .top,
+body:not(.asking) #trial {
+  display: none;
+}
+#trial h1 {
+  font-size: clamp(30px, 8vw, 40px);
+  color: var(--gold);
+  margin-bottom: 10px;
+}
+#trial p {
+  margin: 0 0 14px;
+  font-size: 18px;
+}
+#trial .where {
+  font-size: 15px;
+  color: var(--soft);
+  margin-bottom: 6px;
+}
+#trial ol {
+  margin: 0 0 18px;
+  padding-left: 24px;
+  font-size: 18px;
+}
+#trial li {
+  margin-bottom: 8px;
+}
+#trial fieldset {
+  border: 0;
+  margin: 0 0 22px;
+  padding: 0;
+}
+#trial legend,
+#trial .ask {
+  display: block;
+  font: 800 20px/1.2 'Baloo 2', Nunito, sans-serif;
+  margin-bottom: 8px;
+  padding: 0;
+}
+#trial .opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#trial .opts label {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 52px;
+}
+#trial .opts input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+#trial .opts span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-height: 48px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: #45297c;
+  font-weight: 700;
+}
+#trial .opts input:checked + span {
+  background: var(--gold);
+  color: #2a1150;
+}
+#trial .opts input:focus-visible + span {
+  outline: 3px solid var(--gold);
+  outline-offset: 3px;
+}
+#trial .ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 15px;
+  color: var(--soft);
+  margin-top: 4px;
+}
+#trial textarea {
+  display: block;
+  width: 100%;
+  min-height: 76px;
+  padding: 10px 12px;
+  margin-bottom: 22px;
+  font: 500 17px/1.4 Nunito, system-ui, sans-serif;
+  color: var(--ink);
+  background: #12082a;
+  border: 2px solid #7f5fc0;
+  border-radius: 12px;
+  resize: vertical;
+}
+#trial textarea.code {
+  min-height: 200px;
+  font: 13px/1.4 ui-monospace, monospace;
+}
+#trial .miss legend,
+#trial .miss.ask {
+  color: #ffb3c0;
+}
+#trial .miss legend::after,
+#trial .miss.ask::after {
+  content: ' Please answer this one.';
+  font: 700 15px/1.2 Nunito, sans-serif;
+}
+#trial .check {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 48px;
+  font-size: 18px;
+  font-weight: 700;
+  margin-bottom: 18px;
+}
+#trial .check input {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  accent-color: var(--gold);
+}
+#trial #older {
+  color: #ffb3c0;
+  font-weight: 700;
+}
+#trial .go,
+#trial .ghostb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  text-align: center;
+  text-decoration: none;
+  margin-bottom: 12px;
+}
+#trial .go {
+  font: 800 24px/1.1 'Baloo 2', Nunito, sans-serif;
+}
+#trial .ghostb {
+  min-height: 48px;
+}
+/* in the test the end of a match has only the test's own buttons, and nothing that leads elsewhere */
+.trial #next1,
+.trial #again,
+.trial #end .row:not(#tgo),
+.trial #hintsnew {
+  display: none;
+}
+#tgo {
+  flex-wrap: wrap;
+}
+#end #tgo .ghostb,
+#end #tgo .go {
+  flex: 1 1 40%;
+  width: auto;
+  min-height: 56px;
+  font-size: 20px;
+}

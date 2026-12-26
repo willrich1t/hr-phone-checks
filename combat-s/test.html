@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Test two games</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="game.css?v=46c2e184">
+<link rel="stylesheet" href="trial.css?v=46c2e184">
+</head>
+<body class="asking">
+<main id="trial" tabindex="-1"></main>
+<div class="top">
+ <div>
+ <div id="fit"><div id="game">
+  <canvas id="board" aria-label="Match board with three stages"></canvas>
+  <div id="hud">
+   <div class="r" role="img"><u id="them">0</u>Rival<i class="pip"></i><i class="pip"></i></div>
+   <div class="b" role="img"><u id="you">0</u>You<i class="pip"></i><i class="pip"></i></div>
+   <div class="dial" id="dialw"><span id="dialt">Ride hits</span><b id="dial">×1</b><i id="dialb"></i></div>
+   <div id="clock" aria-label="Time left">5:00</div>
+   <button id="pause" aria-label="Pause"><i></i></button>
+  </div>
+  <div id="line" hidden></div>
+  <div id="next"></div><div id="cards"></div>
+  <button id="say" aria-label="Emotes" hidden><i></i></button>
+  <div id="energy"><div id="en"></div><b id="enn">0</b></div>
+  <div id="demo" hidden></div><div id="ghost" hidden></div><div id="tip" hidden></div><div id="emo" hidden></div>
+  <div id="lanes"><button data-l="0">Left stage</button><button data-l="1">Middle stage</button><button data-l="2">Right stage</button></div><div id="live" aria-live="polite"></div>
+  <div id="hold" class="sheet" hidden><h1>Paused</h1><button id="resume" class="go">Go on</button>
+   <ul class="mini"><li>Fighters stay on a stage and hit whoever is in front.</li><li>Nobody in front? They hit the ride.</li><li>Tricks hit where you drop them.</li><li>Break 2 of the 3 rides at the top.</li><li class="keys">Keys: 1 to 4 a card, A S D a stage, P pause. Or arrows and Enter.</li></ul>
+   <div class="row sw"></div><button id="quit" class="ghostb">Leave the match</button></div>
+  <div id="wait" class="sheet" hidden><h1 id="waitt">Setting the stage</h1><button id="retry" class="go" hidden>Try again</button><button id="waitx" class="ghostb" hidden>Back to the menu</button></div>
+  <div id="menu" class="sheet"><div class="col"><h1>Combat S</h1><p>Break 2 of your rival’s 3 rides.</p>
+    <div class="box"><h3>Your deck: <span id="dname"></span></h3><div id="dinfo"></div><p id="dsum"></p><div class="row"><button id="chdeck" class="ghostb">Change deck</button><button id="own" class="ghostb">Make your own</button></div></div></div>
+   <div class="col"><div class="box"><h3>Your rival</h3><div id="foes"></div><p id="fline"></p></div>
+    <div class="box lv"><label>Your cards: level <b id="lvat">9</b><input id="lva" type="range" min="1" max="15" value="9"></label><label>Rival’s cards: level <b id="lvbt">9</b><input id="lvb" type="range" min="1" max="15" value="9"></label></div>
+    <div class="row" id="play"><button id="go" class="go">Play</button></div>
+    <div class="row" id="more"><button id="watch" class="ghostb">Watch</button><a href="#rules" class="ghostb">Rules</a><a href="#cards52" class="ghostb">Cards</a><button id="chsets" class="ghostb">Settings</button></div></div></div>
+  <div id="sets" class="sheet" hidden><h1>Settings</h1><div class="col sw"></div><div id="music" role="group" aria-labelledby="musict" hidden><b id="musict">Music</b><div><button class="ghostb" data-m="today">Today’s music</button><button class="ghostb" data-m="new">New tunes</button><button class="ghostb" data-m="off">Off</button></div><small>Today’s music is the released game’s. The new tunes change from match to match.</small></div><p id="calm" hidden>Your device asks for less motion. This game has its own switch, so you choose here.</p><button id="hintsnew" class="ghostb">Show the hints of the first match again</button><button id="setx" class="go">Done</button></div>
+  <div id="decksheet" class="sheet" hidden><h3>Choose a deck</h3><div id="decks"></div><button id="deckx" class="ghostb">Back</button></div>
+  <div id="maker" class="sheet" hidden><h3 id="bagt" aria-live="polite"></h3><div id="slots"></div><p id="bags"></p><p id="bagc"></p><div id="pick"></div><div class="row"><button id="bagx" class="ghostb">Back</button><button id="bagok" class="go">Use this deck</button></div></div>
+  <div id="end" class="sheet" hidden><div class="col"><h1 id="endt"></h1><p id="ends"></p><div id="stages"></div><div id="aw"></div></div><div class="col"><div id="mvp"></div><p id="tip1"></p><p id="endr"></p><textarea id="copied" readonly hidden aria-label="My results"></textarea>
+   <button id="next1" class="go" hidden></button><button id="again" class="go">Play again</button><div class="row"><button id="change" class="ghostb">Change deck or rival</button><button id="copy" class="ghostb">Copy my results</button></div></div></div>
+ </div><div id="turn" hidden>This window is too low to play. Turn your phone upright.</div></div>
+ </div>
+</div>
+<noscript><p>This test needs JavaScript.</p></noscript>
+<script src="core.js?v=46c2e184"></script><script src="pilot.js?v=46c2e184"></script><script src="think.js?v=46c2e184"></script><script src="cards.js?v=46c2e184"></script><script src="rivals.js?v=46c2e184"></script><script src="decks.js?v=46c2e184"></script><script src="text.js?v=46c2e184"></script><script src="music.js?v=46c2e184"></script><script src="sound.js?v=46c2e184"></script><script src="fxart.js?v=46c2e184"></script><script src="fx.js?v=46c2e184"></script>
+<script src="match.js?v=46c2e184"></script><script>{const g=store.get,s=store.set;store.get=(k,d)=>g('test-'+k,d);store.set=(k,v)=>s('test-'+k,v);still=false;document.body.classList.remove('still');delete DECKS.own}</script><script src="events.js?v=46c2e184"></script><script src="show.js?v=46c2e184"></script>
+<script src="aim.js?v=46c2e184"></script><script src="board.js?v=46c2e184"></script><script src="play.js?v=46c2e184"></script>
+<script src="hints.js?v=46c2e184"></script><script src="result.js?v=46c2e184"></script><script src="menu.js?v=46c2e184"></script><script src="trial.js?v=46c2e184"></script>
+</body>
+</html>
