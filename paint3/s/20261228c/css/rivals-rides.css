@@ -1,0 +1,421 @@
+/* HYPE RIVALS: the ride match's screen (RichDog/client/rides/screen.js, hand.js). Loaded with its module only.
+   Everything of the match stands in .rd, one box inside the match root. It wears data-board="park", so the names, the
+   clock, the Energy and the rail beside the hand look as they do in every match (rivals.css, THE PARK MATCH BOARD);
+   what is written here is only what the ride match has of its own. */
+.rd{ position:relative; flex:1; min-height:0; display:flex; flex-direction:column; isolation:isolate; margin-inline:calc(-1 * var(--rr-gutter, 0px)); padding-inline:var(--rr-gutter, 0px); font-family:'Baloo 2','Nunito',system-ui,sans-serif; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+.rd > *{ position:relative; }
+.rd > .rd-board{ position:absolute; inset:0; z-index:0; } /* no overflow, transform or opacity: the renderer's own canvases stand in it */
+.rd > .m-topgap,.rd > #m-hud,.rd > .match-banner,.rd > .rd-strip,.rd > .rd-room,.rd > #m-energy,.rd > .rd-row{ z-index:1; }
+.rd > .rd-layer,.rd > #m-taunts{ position:absolute; inset:0; pointer-events:none; z-index:25; }
+.rd > .rd-layer{ z-index:20; }
+
+/* ---- the rival's name and Trophies, the clock ---- */
+.rd #m-hud{ display:flex; align-items:center; flex:none; }
+.rd #m-rivalchip{ flex:0 999 auto; min-width:0; }
+.rd .rd-face-of{ position:relative; flex:none; border-radius:50%; display:grid; place-items:center; overflow:hidden; background:radial-gradient(circle at 38% 30%,#ff9db8,#b02452); color:#401020; font-size:1.1rem; line-height:1; font-weight:800; }
+.rd .m-rival-name{ flex:0 1 auto; min-width:0; font-weight:800; white-space:normal; word-break:break-all; overflow:hidden; }
+.rd .rd-gap{ display:none; }
+.rd #m-clock{ flex:none !important; margin-inline-start:auto; display:grid !important; justify-items:end; }
+.rd #m-timer{ font-weight:800; }
+.rd[data-late] #m-timer{ color:#ff8fa1 !important; }
+.rd .m-clock-pause{ display:none; }
+.rd[data-held] .m-clock-pause{ display:block; position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.rd[data-held] #m-timer::before{ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23f5de94' stroke-linecap='round'%3E%3Ccircle cx='10' cy='11.5' r='7' stroke-width='2'/%3E%3Cpath d='M8.3 8.9V14.1M11.7 8.9V14.1' stroke-width='2'/%3E%3C/svg%3E"); }
+/* ---- Coach Bravo's line. In the first match it has a place of its own under his name, two lines high, so the stages
+   never move under a sentence; the hints of the matches after it stand over the name and the clock for their seconds ---- */
+.rd > .rd-strip{ position:absolute; inset-inline:0; top:calc(.2rem + var(--rr-inset-top, 0px) + var(--rr-netbar-h, 0px)); min-height:3.05rem; display:flex; justify-content:center; align-items:center; margin:0 .55rem; pointer-events:none; z-index:2; }
+.rd > .rd-strip[hidden]{ display:flex; visibility:hidden; }
+.rd[data-lesson="first"] > .rd-strip{ position:relative; top:auto; flex:none; margin-top:.2rem; }
+.rd .rd-strip > div{ max-width:100%; box-sizing:border-box; text-wrap:balance; overflow-wrap:anywhere; font-weight:800; }
+.rd > .rd-hud > *{ transition:opacity .18s ease; }
+.rd[data-line]:not([data-lesson="first"])[data-way="under"] > .rd-hud > *{ opacity:0; }
+
+/* ---- the room of the stages: every press on them lands here, the board behind it draws ---- */
+.rd > .rd-room{ flex:1; min-height:0; touch-action:none; margin-top:-.3rem; }
+.rd[data-lesson="first"] > .rd-room{ margin-top:0; }
+.rd .rd-lanes{ position:absolute; inset:0; }
+.rd .rd-lane{ position:absolute; border-radius:.8rem; }
+.rd .rd-aim{ position:absolute; inset:0; width:100%; height:100%; padding:0; border:0; border-radius:inherit; background:none; color:transparent; opacity:0; pointer-events:none; }
+.rd .rd-aim:focus-visible{ opacity:1; outline:.18rem solid #8ff0e6; outline-offset:-.18rem; }
+.rd .rd-who{ --row:min(2.75rem,calc(100% / var(--of,1))); inset:calc(var(--i,0) * var(--row)) 0 auto; height:var(--row); border-radius:.6rem; }
+.rd .rd-lane[data-word]:not([data-word=""])::after{ content:attr(data-word); position:absolute; left:4%; right:4%; top:44%; padding:.2rem; border-radius:.6rem; background:rgba(16,10,40,.82); color:#fff; font-size:.85rem; font-weight:800; line-height:1.15; text-align:center; }
+
+/* ---- the hand ---- */
+.rd > .rd-row{ flex:none; display:flex; gap:.4rem; align-items:flex-end; touch-action:none; }
+.rd .bt-rail{ flex:none; display:flex; flex-direction:column; align-self:stretch; }
+.rd #m-emote{ flex:1 1 auto; display:flex; flex-direction:column; min-height:0; }
+.rd .bt-next{ position:relative; flex:none; width:100%; }
+.rd .bt-next-tag{ position:absolute; }
+.rd #m-nextcard{ width:100%; aspect-ratio:1; overflow:hidden; }
+.rd #m-hand{ flex:1; display:flex; gap:.4rem; align-items:flex-end; min-width:0; }
+.rd .rd-card{ flex:1 1 0; min-width:0; aspect-ratio:1; padding:0; border:0; border-radius:.42rem; background:none; position:relative; cursor:pointer; touch-action:none; -webkit-user-drag:none; -webkit-tap-highlight-color:transparent; transition:transform .12s ease,opacity .12s ease; box-shadow:0 .25rem .5rem -.1rem rgba(0,0,0,.55); }
+.rd .rd-card[data-empty]{ cursor:default; box-shadow:inset 0 0 0 1px rgba(232,190,100,.35); background:rgba(16,10,40,.35); }
+.rd .rd-face{ display:block; width:100%; height:100%; border-radius:.42rem; background:linear-gradient(160deg,#2b2069,#171041); position:relative; overflow:hidden; font-family:'Baloo 2','Nunito',system-ui,sans-serif; pointer-events:none; }
+.rd .rd-art{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.rd .rd-cost{ position:absolute; border-radius:50%; color:#fff; font-size:max(.8rem,11px); font-weight:800; display:flex; align-items:center; justify-content:center; }
+/* what is still missing of the card's Energy, from the top down */
+.rd .rd-short{ position:absolute; inset:0; z-index:1; background:rgba(12,7,34,.66); transform-origin:50% 0; transform:scaleY(0); }
+.rd .rd-card.is-up{ transform:translateY(-.5rem); box-shadow:0 .5rem .8rem -.1rem rgba(0,0,0,.65); }
+.rd .rd-card.is-out{ opacity:.28; }
+.rd .rd-card:focus-visible{ outline:.16rem solid #8ff0e6; outline-offset:.1rem; }
+.rd .rd-card.is-going > .rd-face{ animation:rdGoing .7s ease-in-out infinite alternate; }
+@keyframes rdGoing{ from{ opacity:.95; } to{ opacity:.5; } }
+/* a tapped fighter's hits and health */
+.rd .rd-n{ display:inline-flex; align-items:center; gap:.08rem; font-weight:800; white-space:nowrap; color:#fff; font-variant-numeric:tabular-nums; }
+.rd .rd-n > svg{ flex:none; width:.78em; height:.78em; }
+.rd .rd-n > i{ font-style:normal; font-size:.82em; opacity:.85; }
+.rd .rd-n-hit > svg{ color:#ffd24d; }
+.rd .rd-n-health > svg{ color:#ff6f86; }
+.rd .rd-ghost{ position:absolute; left:0; top:0; width:4.4rem; height:4.4rem; border-radius:.5rem; box-shadow:0 .5rem 1rem rgba(0,0,0,.55); will-change:transform; }
+.rd .rd-ghost[hidden]{ display:none; }
+
+/* ---- the Energy ---- */
+.rd > #m-energy{ flex:none; display:flex; align-items:center; }
+.rd .rd-bolt{ display:grid; place-items:center; color:#fff; }
+.rd #m-epips{ flex:1; display:flex; }
+.rd .rd-pip{ flex:1; position:relative; overflow:hidden; background:rgba(255,255,255,.14); }
+.rd #m-epips > .rd-pip > .pip-fill{ position:absolute; inset:0; transform-origin:0 50%; transform:scaleX(0); }
+[dir="rtl"] .rd #m-epips > .rd-pip > .pip-fill{ transform-origin:100% 50%; }
+.rd #m-energy > .bal{ font-weight:800; }
+.rd .rd-full{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:.85rem; font-weight:800; line-height:1; color:#fff; text-shadow:0 0 4px #3a0f66,0 0 4px #3a0f66,0 1px 2px #1a0633; opacity:0; pointer-events:none; }
+.rd #m-energy[data-full] .rd-full{ opacity:1; animation:rdFull 1s ease-in-out infinite alternate; }
+@keyframes rdFull{ from{ transform:scale(1); } to{ transform:scale(1.05); } }
+
+/* ---- what a tapped fighter is ---- */
+.rd .rd-look{ position:absolute; left:50%; bottom:calc(var(--rd-foot, 30%) + .4rem); transform:translateX(-50%); width:max-content; max-width:min(20rem,calc(100% - 1.1rem)); box-sizing:border-box; padding:.4rem .7rem .45rem; border-radius:.8rem; background:rgba(16,10,40,.9); box-shadow:0 0 0 1px rgba(255,243,214,.35),0 .4rem 1rem rgba(0,0,0,.4); color:#fff; text-align:center; }
+.rd .rd-look h3{ margin:0; font-size:1rem; font-weight:800; line-height:1.2; color:#fff3d6; }
+.rd .rd-look small{ margin-inline-start:.35rem; font-size:.8rem; color:#ffd76a; }
+.rd .rd-look p{ margin:.1rem 0 0; font-size:.88rem; font-weight:600; line-height:1.3; text-wrap:balance; }
+.rd .rd-look-n .rd-more{ color:#8ff0a4; }
+.rd .rd-look-n{ display:flex; justify-content:center; gap:.7rem; font-size:1rem; }
+
+/* ---- the end: the board alone ---- */
+.rd > .rd-row,.rd > #m-energy{ transition:opacity .4s ease,transform .4s ease; }
+.rd[data-over] > .rd-row,.rd[data-over] > .rd-energy{ opacity:0; transform:translateY(40%); pointer-events:none; }
+/* the arena's painting over a first board whose pictures are still on their way to the graphics (screen.js, uncover) */
+.rd > .rd-cover{ position:absolute; inset:0; z-index:30; width:100%; height:100%; max-width:none; object-fit:cover; transition:opacity .22s ease; }
+.rd > .rd-cover[data-gone]{ opacity:0; pointer-events:none; }
+/* the result is about to rise over the board, which keeps no id then (by class only, so it holds after that) */
+.rd > .rd-hud,.rd > .rd-strip,.rd > .rd-layer{ transition:opacity .22s ease; }
+.rd[data-out] > .rd-hud,.rd[data-out] > .rd-strip,.rd[data-out] > .rd-layer,.rd[data-out][data-way="side"]{ opacity:0; }
+.rd[data-out][data-way="side"]{ transition:opacity .22s ease; }
+
+/* ---- a low, wide window: the match takes all of it, the hand stands beside the stages (screen.js, turn) ---- */
+html[data-rides-wide]{ --rr-frame-w:100vw; font-size:calc(100vh / 27); }
+html[data-rides-wide] .rd{ margin-inline:calc(-1 * var(--rr-gutter, 0px)); padding-inline:var(--rr-inset-left, 0px) var(--rr-inset-right, 0px); display:grid; grid-template-columns:minmax(0,1fr) 17rem; grid-template-rows:auto auto auto minmax(0,1fr) auto auto; column-gap:.4rem; }
+.rd[data-way="side"] > .m-topgap{ grid-column:1 / 3; grid-row:1; }
+/* (the park board's low-window rule widens its bar into the gutters beside the column; here the match has the whole window) */
+.rd[data-way="side"] > #m-hud{ grid-column:2; grid-row:2 / 4; flex-wrap:wrap; row-gap:.5rem !important; margin-inline:.55rem !important; }
+.rd[data-way="side"] #m-rivalchip{ flex:1 1 100%; justify-content:start; }
+.rd[data-way="side"] .bt-rail{ justify-content:space-between; }
+.rd[data-way="side"] #m-emote{ flex:0 0 2.9rem; }
+.rd[data-way="side"] #m-clock{ margin-inline-start:auto; }
+.rd[data-way="side"] > .rd-strip{ position:relative; top:auto; grid-column:1; grid-row:2; align-self:start; margin-top:0; }
+.rd[data-way="side"]:not([data-lesson="first"]) > .rd-strip{ position:absolute; top:.2rem; }
+.rd[data-way="side"] > .match-banner{ grid-column:1; grid-row:3; }
+.rd[data-way="side"] > .rd-room{ grid-column:1; grid-row:3 / 7; margin-top:0; margin-bottom:max(.3rem,var(--rr-inset-bottom, 0px)); }
+.rd[data-way="side"] > .rd-row{ grid-column:2; grid-row:5; }
+.rd[data-way="side"] > #m-energy{ grid-column:2; grid-row:6; }
+.rd[data-way="side"] #m-hand{ display:grid; grid-template-columns:1fr 1fr; }
+.rd[data-way="side"] .rd-look{ left:0; right:17.4rem; transform:none; margin-inline:auto; bottom:.6rem; }
+[dir="rtl"] .rd[data-way="side"] .rd-look{ left:17.4rem; right:0; }
+/* ---- the first match and the hints after it (part 9: lesson.js) ---- */
+.rd .rd-strip[data-kind="lesson"] > div{ display:flex; align-items:center; gap:.5rem; max-width:26rem; padding:.2rem .95rem .24rem .28rem; border-radius:1.5rem; background:linear-gradient(180deg,#fffaf0,#ffe9bd); box-shadow:0 .2rem .6rem rgba(0,0,0,.4); color:#2b1650; font-size:1.06rem; line-height:1.18; text-align:start; }
+[dir="rtl"] .rd .rd-strip[data-kind="lesson"] > div{ padding-inline:.28rem .95rem; }
+.rd .rd-strip[data-kind="lesson"] em{ font-style:normal; color:#0c7a3c; }
+.rd .rd-coach{ position:relative; flex:none; width:2.2rem; height:2.2rem; border-radius:50%; overflow:hidden; display:grid; place-items:center; background:radial-gradient(circle at 38% 30%,#ffe08a,#f0a52a); }
+.rd .rd-coach img{ display:block; width:100%; height:100%; object-fit:cover; }
+/* what a lesson has no use for keeps its place unseen: a coach is sent no emotes */
+.rd[data-lesson="first"] #m-emote{ visibility:hidden; }
+/* "Skip training" and Coach Bravo's voice, beside his name for the whole lesson */
+.rd .rd-ways{ display:inline-flex; align-items:center; flex:0 1 auto; min-width:0; }
+.rd .rd-ways .m-played-before{ display:inline-flex; margin-inline:0; line-height:1.1; text-align:start; text-wrap:balance; hyphens:none; padding-inline:.1rem; }
+/* (the clock keeps its place in every language: the link takes a second line before it gives way) */
+.rd[data-lesson] #m-rivalchip{ flex:0 1 auto !important; column-gap:.4rem !important; }
+.rd[data-lesson] #m-clock{ min-width:0; }
+.rd .rd-ways .coach-voice-toggle{ margin:0 -.5rem; width:var(--tap-min); height:var(--tap-min); font-size:1.1rem; color:#50f1ff; }
+.rd .rd-ways .coach-voice-toggle[aria-pressed="false"]{ color:#ecd6af; }
+/* the glove that shows a drop */
+.rd .rd-show{ position:absolute; left:0; top:0; width:0; height:0; z-index:3; will-change:transform; }
+.rd .rd-show[hidden],.rd .rd-show-card[hidden]{ display:none; }
+.rd .rd-show-card{ position:absolute; left:0; top:0; transform:translate(-50%,-50%); border-radius:.5rem; box-shadow:0 .5rem 1rem rgba(0,0,0,.5); }
+.rd .rd-show-hand{ position:absolute; left:-1.41rem; top:-.32rem; width:4.1rem; height:5rem; transform-origin:34% 6%; filter:drop-shadow(0 .16rem .28rem rgba(20,8,50,.55)); overflow:visible; }
+
+/* ---- AROUND THE MATCH (part 11: meta.js, demo.js, result.js): a card's sheet, an upgrade, the result ---- */
+.card-dialog .cd-rides{ margin-top:.7rem; padding-top:.7rem; border-top:1px solid #83c7ff; }
+.card-dialog .cd-rides .cd-effect{ margin-top:.65rem; }
+.card-dialog .cd-rides .cd-effect:first-child{ margin-top:0; }
+.card-dialog .cd-rides .cd-effect-text{ text-align:center; text-wrap:balance; }
+.card-dialog .cd-rides .rdm-note{ margin:.28rem 0 0; font-size:var(--fs-label); font-weight:600; line-height:1.35; text-align:center; text-wrap:balance; color:#d5e8ff; }
+.card-dialog .rdm-wait{ min-height:19rem; }
+/* The card's short show on the match's own board (demo.js): as wide as the sheet and nearly as tall, so the fighters have the size a match gives them. */
+.card-dialog .rdm-demo{ position:relative; margin-top:.7rem; block-size:clamp(9.5rem, 34vh, 17rem); border-radius:.83rem; overflow:hidden; background:#2a1d48; contain:strict; }
+.card-dialog .rdm-demo-board{ position:absolute; inset:0; opacity:0; transition:opacity .22s ease; }
+.card-dialog .rdm-demo.is-on > .rdm-demo-board{ opacity:1; }
+.card-dialog .rdm-demo.is-cut > .rdm-demo-board{ opacity:0; }
+.card-dialog .rdm-demo + .cd-effect{ margin-top:.7rem; }
+/* One tile a number, as many beside each other as the card has (up to four), all as tall as the tallest. */
+.card-dialog .rdm-nums{ display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:.4rem; margin-top:.7rem; }
+.card-dialog .rdm-num{ display:flex; flex-direction:column; align-items:center; min-width:0; padding:.42rem .2rem .4rem; border-radius:.75rem; background:#0d378b; box-shadow:inset 0 0 0 1px #83c7ff; text-align:center; }
+.card-dialog .rdm-num-l{ display:flex; align-items:center; justify-content:center; flex:1 1 auto; font-size:var(--fs-micro); font-weight:800; line-height:1.15; color:#d5e8ff; overflow-wrap:anywhere; hyphens:auto; }
+.card-dialog .rdm-num > b{ margin-top:.16rem; font-size:1.18rem; font-weight:900; line-height:1.1; color:#fff; white-space:nowrap; }
+.card-dialog .rdm-num > b small,.rdm-gain b small{ font-size:.72em; font-weight:800; opacity:.85; }
+.card-dialog .rdm-num > i{ margin-top:.12rem; font-size:var(--fs-label); font-style:normal; font-weight:900; line-height:1.1; color:#8bffc0; }
+.card-dialog .rdm-nums:has(> .rdm-num:only-child) .rdm-num{ justify-self:center; width:min(100%,11rem); }
+/* An upgrade's numbers, old to new: in its confirmation (on the cream summary) and on the moment after it. */
+.rdm-gains{ display:flex; flex-direction:column; gap:.2rem; margin-top:.3rem; }
+.rdm-gain{ display:flex; align-items:center; gap:.35rem; font-size:var(--fs-label); font-weight:800; line-height:1.2; }
+.rdm-gain > span{ min-width:0; margin-inline-end:auto; overflow-wrap:anywhere; }
+.rdm-gain > b{ flex:none; font-weight:900; }
+.upgrade-summary .rdm-gain > svg,.upgrade-summary .rdm-gain-next{ color:#0b7548 !important; }
+.rdm-reveal{ width:min(17rem,86vw); margin:1rem auto 0; padding:.6rem .9rem; border-radius:1rem; background:rgba(13,30,86,.72); box-shadow:inset 0 0 0 1px rgba(131,199,255,.6); text-align:start; }
+.rdm-reveal .rdm-gains{ margin-top:0; gap:.35rem; }
+.rdm-reveal .rdm-gain{ font-size:var(--fs-body); color:#fff; }
+.rdm-reveal .rdm-gain-next{ color:#35d68a; }
+/* The deck builder: with a Trick coming into a deck of exactly three fighters, the fighters stand back. */
+[data-rides-keeps]{ opacity:.42; }
+/* The result: under the score a tent in the winner's color for each stage, in the order they stood in, which no language turns
+   around; a dash where nobody won. */
+.rs-board > .rdm-rides{ grid-column:1 / -1; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.45rem; direction:ltr; }
+.rdm-ride{ display:grid; grid-template-rows:100%; place-items:center; min-width:0; block-size:var(--rdm-pic,3.4rem); }
+.rdm-ride-art{ display:block; max-inline-size:100%; inline-size:auto; block-size:100%; object-fit:contain; }
+.rdm-ride-dash{ position:relative; display:block; box-sizing:border-box; block-size:80%; inline-size:min(100%,calc(var(--rdm-pic,3.4rem) * 1.4)); border:1.5px dashed #a8b6e0; border-radius:.55rem; opacity:.65; }
+.rdm-ride-dash::after{ content:""; position:absolute; inset:0; margin:auto; inline-size:.9rem; block-size:.2rem; border-radius:.1rem; background:#a8b6e0; }
+/* The painted page (the owner's handoff, 2026-12-27): the park in the winner's color, a tilted title, one sentence, the painter,
+   and a dark card with a gold rim: YOU, the tents, RIVAL, the three stages and one line that says why. */
+.rdm-painted::before{ content:none; }
+.rdm-painted[data-end="won"]{ background:#170d43 !important; }
+.rdm-painted[data-end="lost"]{ background:#29092f !important; }
+.rdm-painted[data-end="draw"]{ background:#1b0b3a !important; }
+.rdm-page{ position:absolute; inset:0; background:50% 12%/cover no-repeat; pointer-events:none; }
+.rs-shell.rdm-painted .rs-share-row{ position:absolute; inset-block-start:0; inset-inline-end:0; z-index:2; }
+.rs-shell.rdm-painted .rs-share{ display:grid; place-items:center; inline-size:max(3rem,var(--tap-min)); min-height:0; block-size:max(3rem,var(--tap-min)); padding:0; border-radius:50%; background:rgba(24,13,62,.62); border:0; box-shadow:inset 0 0 0 1px rgba(255,255,255,.14); color:#fff; }
+.rdm-painted .rs-share > svg{ inline-size:1.45rem; block-size:1.45rem; }
+.rdm-painted .rs-verdict{ align-self:stretch; padding:2.2rem 0 0; position:relative; z-index:1; }
+.rdm-painted .rs-head{ position:relative; z-index:0; inline-size:fit-content; max-inline-size:100%; margin-inline:auto; font-size:4.1rem; line-height:1; transform:rotate(-3deg); color:transparent !important; text-shadow:none; }
+.rdm-painted .rs-head::after{ content:attr(data-word); position:absolute; inset:0; background:linear-gradient(#fffbe4 18%,#ffe27a 52%,#ffb629 86%); -webkit-background-clip:text; background-clip:text; }
+.rdm-painted:not([data-end="won"]) .rs-head::after{ background-image:linear-gradient(#fff 24%,#fff3d6 62%,#ffdcae 90%); }
+.rdm-painted .rs-head::before{ content:attr(data-word); position:absolute; inset:0; z-index:-1; color:#43206d; -webkit-text-stroke:.52rem #43206d; paint-order:stroke fill; stroke-linejoin:round; text-shadow:0 .22rem 0 #2b1150; }
+@supports (content:"x" / ""){ .rdm-painted .rs-head:is(.rs-head)::before,.rdm-painted .rs-head:is(.rs-head)::after{ content:attr(data-word) / ""; } }
+.rdm-painted .rs-head.rs-head-fit1{ font-size:3.3rem; }
+.rdm-painted .rs-head.rs-head-fit2{ font-size:2.6rem; }
+.rs-shell .rs-reason.rdm-pill{ justify-content:center; min-inline-size:min(22.6rem,100%); margin-top:.7rem; padding:.42rem 1.2rem; font-size:1.42rem; line-height:1.15; color:#fff; background:rgba(22,38,120,.8); box-shadow:none; text-wrap:balance; }
+.rs-shell[data-end="lost"] .rs-reason.rdm-pill{ background:rgba(74,18,62,.84); }
+.rs-shell[data-end="draw"] .rs-reason.rdm-pill{ background:rgba(58,22,84,.84); }
+/* the painter takes what is left: whole on a phone, down to the belly where the page is short, with the card before the cut */
+.rdm-show{ flex:1000 1 0; align-self:stretch; min-height:9.5rem; max-height:21.5rem; margin-inline:-1.25rem; margin-block:-.7rem -.55rem; overflow:hidden; pointer-events:none; }
+.rdm-show > i{ display:block; block-size:max(100%,14rem); background:50% 100%/contain no-repeat; }
+.rdm-show + i{ display:none; }
+.rs-shell.rdm-painted .rs-board{ position:relative; z-index:1; max-width:24.6rem; grid-template-columns:minmax(0,1fr) fit-content(8.8rem) minmax(0,1fr); gap:.1rem .2rem; padding:1rem .95rem .85rem; border-radius:1.7rem; background:linear-gradient(#2c1a5c,#191338); box-shadow:inset 0 0 0 .14rem #ffd67c,0 .5rem 1rem rgba(9,4,34,.45); }
+.rdm-painted .rs-seat{ grid-row:1; display:block; }
+.rdm-painted .rs-seat[data-rs-seat="you"]{ grid-column:1; }
+.rdm-painted .rs-seat[data-rs-seat="rival"]{ grid-column:3; }
+.rdm-painted .rs-seat > :is(.rs-face,.rs-nm,.rr-tro){ display:none; }
+.rs-shell.rdm-painted .rs-who{ font-size:1.15rem; letter-spacing:0; text-shadow:none; color:#8ae2ff; }
+.rs-shell.rdm-painted .rs-seat[data-rs-seat="rival"] .rs-who{ color:#ffa3ab; }
+/* a long word for the rival (fitResultRoles): the word in the middle goes on two lines first, then the two outer ones are a little smaller */
+.rs-shell.rdm-painted .rs-board:is(.rs-who-fit1,.rs-who-fit2){ grid-template-columns:minmax(0,1fr) min-content minmax(0,1fr); }
+.rs-shell.rdm-painted .rs-board.rs-who-fit2{ padding-inline:.4rem; grid-template-columns:minmax(min-content,1fr) min-content minmax(min-content,1fr); }
+.rs-shell.rdm-painted .rs-who-fit2 .rs-who{ font-size:max(1rem,12px); overflow-wrap:normal; hyphens:none; }
+.rs-shell.rdm-painted .rs-ovlabel{ grid-area:1/2; position:static; inline-size:auto; overflow:visible; overflow-wrap:normal; hyphens:none; block-size:auto; clip-path:none; align-self:center; margin:0; font-size:var(--fs-micro); line-height:1.15; letter-spacing:0; color:#d9ccff; text-shadow:none; text-wrap:balance; }
+.rs-shell.rdm-painted .rs-score{ display:contents; }
+.rdm-painted .rs-score > *{ grid-row:2; justify-self:center; align-self:center; font-size:3.7rem; line-height:1; }
+.rs-shell.rdm-painted .rs-score > b:first-child{ grid-column:1; color:#7fe0ff; }
+.rs-shell.rdm-painted .rs-score > b:last-child{ grid-column:3; color:#ffa3ab; }
+.rs-shell.rdm-painted .rs-score > .rs-dash{ grid-column:2; inline-size:1.75rem; block-size:.42rem; border-radius:.21rem; background:#d9ccff; font-size:0; }
+.rs-shell.rdm-painted .rs-board > .rdm-rides{ grid-row:3; margin-top:.25rem; padding-top:.7rem; border-top:1px solid rgba(255,255,255,.17); }
+.rdm-why{ grid-column:1/-1; grid-row:4; margin-top:.35rem; font-size:1.12rem; font-weight:800; line-height:1.2; color:#fff; text-wrap:balance; }
+.rdm-why > b{ white-space:nowrap; margin-inline-start:.5rem; }
+.rdm-why > b > i{ font-style:normal; margin-inline:.3rem; }
+/* what the match paid, in one row under the card */
+.rdm-painted [data-result-prize]{ flex-flow:row wrap !important; justify-content:center; gap:.4rem .9rem !important; max-width:none !important; }
+.rdm-painted .rs-prizes{ inline-size:auto; max-width:none; }
+.rs-shell.rdm-painted .rs-delta > b{ font-size:2.3rem; }
+.rdm-painted .rs-delta .i-trophy{ inline-size:2.1rem !important; block-size:2.1rem !important; top:-.06rem; }
+.rdm-painted .rs-why{ inline-size:1.9rem; block-size:1.9rem; }
+.rdm-painted.rs-fit1 .rs-verdict{ padding-top:1.4rem; }
+.rdm-painted.rs-fit1 .rdm-show{ min-height:8.5rem; }
+.rs-shell.rdm-painted.rs-fit1 .rs-board{ padding-block:.75rem .65rem; }
+.rs-shell.rdm-painted.rs-fit2 .rs-verdict{ padding-top:.5rem; }
+.rs-shell.rdm-painted.rs-fit2 .rdm-show{ min-height:7rem; }
+.rdm-painted.rs-fit2 .rdm-best{ display:none; }
+.rdm-painted.rs-fit2 .rdm-best + .rs-recap-tip{ padding-top:0; border-top:0; }
+.rdm-painted.rs-fit2 .rdm-notes:not([data-tip]){ display:none; }
+.rdm-painted.rdm-tight .rdm-show{ display:none; }
+.rdm-face{ display:block; border-radius:50%; object-fit:cover; background:#0d378b; box-shadow:0 0 0 .1rem #ffdd78; }
+/* The best fighter and the one tip, on the result's paper. */
+.rdm-best{ position:relative; display:flex; align-items:center; gap:.6rem; min-width:0; }
+.rdm-best > .rdm-face{ flex:none; inline-size:2.7rem; block-size:2.7rem; }
+.rdm-best > .emo-sig{ inset-block:0; inset-inline:0 auto; inline-size:2.7rem; margin:0; display:grid; place-items:center; place-content:center; }
+.rdm-best > .emo-sig + .rdm-face{ visibility:hidden; }
+.rs-fit2 .rdm-best > .emo-sig{ inline-size:2.2rem; }
+.rdm-best-who,.rdm-best-did{ display:flex; flex-direction:column; min-width:0; gap:.08rem; font-size:var(--fs-label); font-weight:700; line-height:1.2; color:var(--show-ink); }
+.rdm-best-who{ flex:1 1 auto; }
+.rdm-best-who > b{ font-size:var(--fs-body); font-weight:900; overflow-wrap:anywhere; }
+.rdm-best-did{ flex:none; max-width:46%; font-weight:800; text-align:end; }
+/* what decided a match on time, beside its reason: own number first, each in its side's colour */
+.rdm-left{ flex:none; display:inline-flex; gap:.22rem; margin-inline-start:.5rem; font-weight:800; }
+.rdm-left > b[data-seat="you"]{ color:#8fc8ff; }
+.rdm-left > b[data-seat="rival"]{ color:#ff9db6; }
+.rdm-left > i{ font-style:normal; color:#cfe2ff; }
+.rdm-best + .rs-recap-tip{ padding-top:.4rem; border-top:1px solid rgba(37,69,116,.22); }
+.rs-fit1 .rdm-ride{ --rdm-pic:2.8rem; }
+.rs-fit2 .rdm-ride{ --rdm-pic:2.5rem; }
+.rs-fit2 .rdm-best > .rdm-face{ inline-size:2.2rem; block-size:2.2rem; }
+.rs-shell.rs-fit2.rdm-tight{ --rs-face:3rem; }
+.rdm-tight .rs-stakes{ padding-block:.15rem; }
+.rdm-tight .rs-ovlabel{ position:absolute; inline-size:1px; block-size:1px; overflow:hidden; clip-path:inset(50%); }
+.rdm-tight .rdm-ride{ --rdm-pic:2.1rem; }
+.rdm-tight .rdm-best + .rs-recap-tip{ padding-top:.25rem; }
+.rdm-tight .rs-reason{ margin-top:.2rem; padding-block:.28rem; }
+/* ---- the rules in pictures (part 9: rules.js): How to play, and the card of the search screen ----
+   A stage of the board at the size of rivals.css .rp (--rp-w, a stage's width). */
+.rp.rdr[data-n="2"]{ width:calc(var(--rp-w) * 2 + .25rem); }
+.rdr-st{ position:relative; flex:1; min-width:0; overflow:hidden; border-radius:calc(var(--rp-w) * .16); box-shadow:0 .1rem .25rem rgba(10,6,40,.4); }
+.rdr-st > img{ position:absolute; left:50%; height:auto; transform:translateX(-50%); }
+.rdr-st > .rdr-floor{ inset:0; width:100%; height:100%; object-fit:cover; transform:none; }
+.rdr-st > .rdr-long{ top:-3%; width:auto; height:106%; }
+.rdr-st > .rdr-tent{ width:calc(var(--rp-w) * .86); }
+.rdr-st > .rdr-tent[data-side="rival"]{ top:1.5%; }
+.rdr-st > .rdr-tent[data-side="you"]{ bottom:calc(var(--rp-w) * .13 + 3%); }
+.rdr-bar{ position:absolute; left:12%; right:12%; height:calc(var(--rp-w) * .13); border-radius:1rem; overflow:hidden; background:#241536; box-shadow:0 0 0 1px #e9c98a; }
+.rdr-bar[data-side="rival"]{ top:calc(1.5% + var(--rp-w) * .62); }
+.rdr-bar[data-side="you"]{ bottom:3%; }
+.rdr-bar > b{ position:absolute; inset-block:0; left:0; background:#f2536d; }
+.rdr-bar[data-side="you"] > b{ background:#3b8cf5; }
+.rdr-st > .rdr-who{ width:auto; height:calc(var(--rp-w) * .66); transform:translate(-50%,-100%); }
+.rdr-st > .rdr-hit{ width:calc(var(--rp-w) * .42); transform:translate(-50%,-50%); }
+.rp.rdr[data-painted]{ height:auto; aspect-ratio:4/3; border-radius:.8rem; overflow:hidden; background:#2f3a8e; box-shadow:0 .1rem .25rem rgba(10,6,40,.4); }
+.rp.rdr[data-painted] > img{ display:block; width:100%; height:100%; object-fit:cover; }
+.rp.rp-card{ width:6.6rem; height:4.95rem; }
+/* the cards' other marks stand in the middle of the same column */
+.ht-mark{ flex:none; display:grid; place-items:center; width:6.6rem; }
+.ht-mark > .ht-cost{ width:4.2rem; }
+.ht-mark > .ht-ic{ align-self:center; width:3.4rem; height:3.4rem; border-radius:1rem; }
+/* ---- THE STORY OF THE TWO PAINTERS (the owner's handoff, 2026-12-27; client/rides/story.js) ----
+   The goal and the three rival tents stand there from the first frame on (the audit of PR 1203: "explain the two-tent objective
+   immediately"); round them one round of nine seconds, three to a sentence: they come in; each calls a color; two of the tents are painted. Everything is
+   a transform or an opacity, so the page's compositor moves it while the first match loads. The picture is laid out in the
+   units of the 390 px wide screen it was painted for (--u), its first row 150 px down that screen. */
+.rdm-story{ position:absolute; inset:0; z-index:95; overflow:hidden; container-type:size; background:#1d1144; color:#fff; animation:rdmStIn .3s ease-out; --t:9s; }
+@keyframes rdmStIn{ from{ opacity:0; } }
+.rdm-st-page{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; outline:none; }
+.rdm-st-park{ position:absolute; inset:0; background:50% 0/cover no-repeat; pointer-events:none; }
+.rdm-st-art{ position:relative; flex:1 1 0; min-height:0; width:100%; margin-top:calc(max(100cqw,46.2cqh) * .3); container-type:size; pointer-events:none; }
+.rdm-st-set{ --u:min(calc(100cqw / 390),calc(100cqh / 380)); position:absolute; left:50%; bottom:0; width:calc(390 * var(--u)); height:calc(380 * var(--u)); margin-left:calc(-195 * var(--u)); }
+.rdm-st-set i{ position:absolute; display:block; background:50% 100%/contain no-repeat; }
+.rdm-st-who{ position:absolute; top:calc(70 * var(--u)); height:calc(241 * var(--u)); will-change:transform; }
+.rdm-st-who.rdm-st-b{ left:calc(3 * var(--u)); width:calc(188 * var(--u)); animation:rdmStBruno var(--t) both infinite; }
+.rdm-st-who.rdm-st-r{ left:calc(204 * var(--u)); width:calc(175 * var(--u)); animation:rdmStRocket var(--t) both infinite; }
+.rdm-st-set .rdm-st-fig{ inset:0; transform-origin:50% 100%; animation:rdmStBreathe 1.5s ease-in-out infinite alternate; }
+.rdm-st-r > .rdm-st-fig{ animation-delay:-.7s; }
+.rdm-st-set .rdm-st-shade{ left:11%; right:7%; bottom:calc(-4 * var(--u)); height:calc(16 * var(--u)); border-radius:50%; background:rgba(12,4,34,.34); }
+@keyframes rdmStBreathe{ to{ transform:scale(.992,1.018); } }
+@keyframes rdmStBruno{
+  0%{ transform:translate(calc(-215 * var(--u)),0) rotate(-4deg); animation-timing-function:cubic-bezier(.2,.75,.3,1); }
+  6%{ transform:translate(calc(7 * var(--u)),0) rotate(1.5deg); } 8.5%,32%{ transform:none; }
+  34.5%{ transform:translate(0,calc(-11 * var(--u))) rotate(-2deg); } 37.5%,64%{ transform:none; }
+  71%{ transform:none; } 73%{ transform:translate(0,calc(-5 * var(--u))) rotate(-4deg); }
+  76%,78.5%{ transform:none; } 80.5%{ transform:translate(0,calc(-5 * var(--u))) rotate(-4deg); }
+  83.5%,95.5%{ transform:none; animation-timing-function:cubic-bezier(.6,0,.9,.5); }
+  100%{ transform:translate(calc(-215 * var(--u)),0) rotate(-3deg); }
+}
+@keyframes rdmStRocket{
+  0%,1.5%{ transform:translate(calc(215 * var(--u)),0) rotate(4deg); animation-timing-function:cubic-bezier(.2,.75,.3,1); }
+  7.5%{ transform:translate(calc(-7 * var(--u)),0) rotate(-1.5deg); } 10%,34%{ transform:none; }
+  36.5%{ transform:translate(0,calc(-13 * var(--u))) rotate(2deg); } 39.5%,95.5%{ transform:none; animation-timing-function:cubic-bezier(.6,0,.9,.5); }
+  100%{ transform:translate(calc(215 * var(--u)),0) rotate(3deg); }
+}
+/* the color each of them picked, thrown up behind them */
+.rdm-st-set .rdm-st-cloud{ opacity:0; will-change:transform,opacity; animation:rdmStCloud var(--t) both infinite; }
+.rdm-st-set .rdm-st-cloud.rdm-st-b{ left:calc(-16 * var(--u)); top:calc(50 * var(--u)); width:calc(216 * var(--u)); height:calc(220 * var(--u)); background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 224'%3E%3ClinearGradient id='g' x1='.2' y1='0' x2='.5' y2='1'%3E%3Cstop stop-color='%233cc4f7'/%3E%3Cstop offset='.6' stop-color='%231b82ee'/%3E%3Cstop offset='1' stop-color='%231558cf'/%3E%3C/linearGradient%3E%3Cpath fill='url(%23g)' d='M8 86C10 52 32 50 44 36C56 20 78 22 92 30C104 37 112 26 130 27C152 28 158 48 174 56C194 66 204 84 203 108C202 128 212 140 206 160C199 184 176 180 162 196C148 212 124 206 108 211C86 218 74 204 56 203C32 202 22 186 16 166C10 146 4 120 8 86Z'/%3E%3Cg fill='%232196f3'%3E%3Ccircle cx='58' cy='14' r='9'/%3E%3Ccircle cx='170' cy='24' r='7'/%3E%3Ccircle cx='192' cy='42' r='4'/%3E%3Ccircle cx='24' cy='34' r='4'/%3E%3C/g%3E%3Cg fill='%23fff' opacity='.6'%3E%3Cellipse cx='55.3' cy='10.8' rx='2.9' ry='1.8'/%3E%3Cellipse cx='167.9' cy='21.6' rx='2.2' ry='1.4'/%3E%3Cellipse cx='190.8' cy='40.6' rx='1.3' ry='0.8'/%3E%3Cellipse cx='22.8' cy='32.6' rx='1.3' ry='0.8'/%3E%3C/g%3E%3C/svg%3E"); }
+.rdm-st-set .rdm-st-cloud.rdm-st-r{ left:calc(178 * var(--u)); top:calc(48 * var(--u)); width:calc(226 * var(--u)); height:calc(230 * var(--u)); background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 224'%3E%3ClinearGradient id='g' x1='.2' y1='0' x2='.5' y2='1'%3E%3Cstop stop-color='%23ff6a62'/%3E%3Cstop offset='.6' stop-color='%23ec2f55'/%3E%3Cstop offset='1' stop-color='%23bf1650'/%3E%3C/linearGradient%3E%3Cpath fill='url(%23g)' d='M10 104C8 82 22 74 28 58C36 38 58 44 72 34C88 22 104 34 122 28C142 21 158 28 170 42C182 56 200 60 206 82C211 100 218 112 214 134C210 156 212 176 194 188C178 199 170 212 146 210C126 208 112 220 90 214C70 208 52 212 38 196C26 182 22 172 18 154C14 138 12 122 10 104Z'/%3E%3Cg fill='%23f0414f'%3E%3Ccircle cx='44' cy='16' r='8'/%3E%3Ccircle cx='150' cy='10' r='8'/%3E%3Ccircle cx='180' cy='20' r='4'/%3E%3Ccircle cx='22' cy='34' r='5'/%3E%3C/g%3E%3Cg fill='%23fff' opacity='.6'%3E%3Cellipse cx='41.6' cy='13.2' rx='2.6' ry='1.6'/%3E%3Cellipse cx='147.6' cy='7.2' rx='2.6' ry='1.6'/%3E%3Cellipse cx='178.8' cy='18.6' rx='1.3' ry='0.8'/%3E%3Cellipse cx='20.5' cy='32.2' rx='1.6' ry='1.0'/%3E%3C/g%3E%3C/svg%3E"); animation-delay:.16s; }
+@keyframes rdmStCloud{ 0%,32%{ opacity:0; transform:scale(.3); } 34%{ opacity:.86; } 36%{ opacity:.86; transform:scale(1.05); } 38%,61%{ opacity:.86; transform:none; } 65%,100%{ opacity:0; transform:scale(.94); } }
+.rdm-st-says{ position:absolute; top:calc(6 * var(--u)); max-width:calc(172 * var(--u)); padding:calc(8 * var(--u)) calc(17 * var(--u)) calc(9 * var(--u)); border-radius:calc(23 * var(--u)); background:#fffbe9; box-shadow:0 calc(3 * var(--u)) 0 rgba(60,24,90,.28); font-size:calc(27 * var(--u)); font-weight:800; line-height:1.1; white-space:nowrap; opacity:0; transform-origin:50% 118%; animation:rdmStSays var(--t) both infinite; }
+.rdm-st-says::after{ content:""; position:absolute; bottom:calc(-11 * var(--u)); left:50%; width:calc(24 * var(--u)); height:calc(13 * var(--u)); margin-left:calc(-12 * var(--u)); background:inherit; clip-path:polygon(0 0,100% 0,46% 100%); }
+.rdm-st-says.rdm-st-b{ right:calc(214 * var(--u)); color:#1466dc; --r:-3deg; }
+.rdm-st-says.rdm-st-r{ left:calc(214 * var(--u)); color:#d8204a; --r:3deg; animation-delay:.16s; }
+@keyframes rdmStSays{ 0%,34%{ opacity:0; transform:scale(.2) rotate(var(--r)); } 36%{ opacity:1; transform:scale(1.12) rotate(var(--r)); } 38%,61%{ opacity:1; transform:rotate(var(--r)); } 63.5%,100%{ opacity:0; transform:scale(.6) rotate(var(--r)); } }
+/* three rival tents, two of them painted blue */
+.rdm-st-tents{ position:absolute; left:calc(22 * var(--u)); right:calc(22 * var(--u)); bottom:0; height:calc(65 * var(--u)); display:grid; grid-template-columns:repeat(3,1fr); transform-origin:50% 100%; animation:rdmStTents var(--t) both infinite; }
+@keyframes rdmStTents{ 0%,65%{ transform:none; } 67%{ transform:scale(1.06); } 69.5%,100%{ transform:none; } }
+.rdm-st-tent{ position:relative; }
+.rdm-st-set .rdm-st-tent > i{ inset:0; }
+.rdm-st-set .rdm-st-tent > .rdm-st-new{ opacity:0; transform-origin:50% 100%; animation:rdmStNew1 var(--t) both infinite; }
+.rdm-st-set .rdm-st-tent > .rdm-st-splat{ inset:-6% 8%; background-position:50%; opacity:0; animation:rdmStSplat1 var(--t) both infinite; }
+.rdm-st-two > .rdm-st-new{ animation-name:rdmStNew2 !important; }
+.rdm-st-two > .rdm-st-splat{ animation-name:rdmStSplat2 !important; }
+@keyframes rdmStNew1{ 0%,76.4%{ opacity:0; transform:none; } 77%{ opacity:1; transform:scale(1.16,.86); } 79.5%{ opacity:1; transform:scale(.97,1.05); } 82%,96.5%{ opacity:1; transform:none; } 99.5%,100%{ opacity:0; transform:none; } }
+@keyframes rdmStNew2{ 0%,83.9%{ opacity:0; transform:none; } 84.5%{ opacity:1; transform:scale(1.16,.86); } 87%{ opacity:1; transform:scale(.97,1.05); } 89.5%,96.5%{ opacity:1; transform:none; } 99.5%,100%{ opacity:0; transform:none; } }
+@keyframes rdmStSplat1{ 0%,75.8%{ opacity:0; transform:scale(.3); } 76.4%{ opacity:1; transform:scale(1.25); } 78%{ opacity:1; transform:scale(1.5); } 81%,100%{ opacity:0; transform:scale(1.7); } }
+@keyframes rdmStSplat2{ 0%,83.3%{ opacity:0; transform:scale(.3); } 83.9%{ opacity:1; transform:scale(1.25); } 85.5%{ opacity:1; transform:scale(1.5); } 88.5%,100%{ opacity:0; transform:scale(1.7); } }
+.rdm-st-set .rdm-st-shot{ left:calc(134 * var(--u)); top:calc(83 * var(--u)); width:calc(22 * var(--u)); height:calc(22 * var(--u)); border-radius:50%; background:radial-gradient(circle at 34% 28%,#c9efff 0 12%,#37a5ff 34%,#1260e0 78%); opacity:0; animation:rdmStShot1 var(--t) linear both infinite; }
+.rdm-st-set .rdm-st-shot.rdm-st-two{ animation-name:rdmStShot2; }
+@keyframes rdmStShot1{ 0%,72.6%{ opacity:0; transform:scale(.4); } 73%{ opacity:1; transform:none; } 76%{ opacity:1; transform:translate(calc(-68 * var(--u)),calc(262 * var(--u))) scale(1.3); } 76.3%,100%{ opacity:0; transform:translate(calc(-68 * var(--u)),calc(262 * var(--u))) scale(1.3); } }
+@keyframes rdmStShot2{ 0%,80.1%{ opacity:0; transform:scale(.4); } 80.5%{ opacity:1; transform:none; } 83.5%{ opacity:1; transform:translate(calc(50 * var(--u)),calc(262 * var(--u))) scale(1.3); } 83.8%,100%{ opacity:0; transform:translate(calc(50 * var(--u)),calc(262 * var(--u))) scale(1.3); } }
+/* the words, Start, and which of the three it is */
+.rdm-st-low{ position:relative; flex:none; display:flex; flex-direction:column; align-items:center; width:100%; padding:1rem 0 calc(clamp(.7rem,9cqh,5.6rem) + var(--rr-inset-bottom,0px)); text-align:center; }
+.rdm-st-title{ margin:0; padding:0 1rem; font-size:2.35rem; line-height:1.1; font-weight:800; color:#ffe27a; overflow-wrap:anywhere; text-wrap:balance; }
+/* the goal under it, there from the first frame; it nods as the tents take their paint */
+.rdm-st-goal{ margin:0; padding:.2rem .8rem 0; max-width:27rem; font-size:1.3rem; line-height:1.2; font-weight:900; text-wrap:balance; overflow-wrap:anywhere; animation:rdmStTents var(--t) both infinite; }
+.rdm-st-lines{ display:grid; width:100%; max-width:27rem; padding:.45rem .8rem 0; color:#d8cdfb; }
+.rdm-st-lines > p{ grid-area:1/1; margin:0; opacity:0; text-wrap:balance; overflow-wrap:anywhere; animation:rdmStLine1 var(--t) both infinite; }
+.rdm-st-lines > p:nth-child(2){ animation-name:rdmStLine2; }
+.rdm-st-lines > p:nth-child(3){ align-self:center; animation-name:rdmStLine3; }
+.rdm-st-lines b,.rdm-st-lines span{ display:block; line-height:1.24; }
+.rdm-st-lines b{ font-size:1.08rem; font-weight:800; }
+.rdm-st-lines span{ font-size:1.08rem; font-weight:700; }
+@keyframes rdmStLine1{ 0%{ opacity:0; } 2.5%,31%{ opacity:1; } 33%,100%{ opacity:0; } }
+@keyframes rdmStLine2{ 0%,32.5%{ opacity:0; } 35%,64%{ opacity:1; } 66%,100%{ opacity:0; } }
+@keyframes rdmStLine3{ 0%,65.5%{ opacity:0; } 68%,97.5%{ opacity:1; } 100%{ opacity:0; } }
+.rdm-story .rdm-st-foot{ padding:1rem 1.3rem 0; }
+.rdm-story .wl-start{ display:flex; align-items:center; justify-content:center; gap:.7rem; }
+.rdm-st-play{ flex:none; width:.95rem; height:1.15rem; background:currentColor; clip-path:polygon(0 0,100% 50%,0 100%); }
+[dir="rtl"] .rdm-st-play{ transform:scaleX(-1); }
+.rdm-st-dots{ display:flex; gap:.4rem; margin-top:1rem; }
+.rdm-st-dots > i{ position:relative; width:.95rem; height:.45rem; }
+.rdm-st-dots > i::before{ content:""; position:absolute; inset:0 .25rem; border-radius:50%; background:#8276a8; }
+.rdm-st-dots > i::after{ content:""; position:absolute; inset:0; border-radius:.23rem; background:#ffe27a; opacity:0; animation:rdmStLine1 var(--t) both infinite; }
+.rdm-st-dots > i:nth-child(2)::after{ animation-name:rdmStLine2; }
+.rdm-st-dots > i:nth-child(3)::after{ animation-name:rdmStLine3; }
+@container (max-height:620px){
+  .rdm-st-title{ font-size:1.8rem; }
+  .rdm-st-goal{ padding-top:.1rem; font-size:1.12rem; }
+  .rdm-st-lines{ padding-top:.25rem; }
+  .rdm-st-lines :is(b,span){ font-size:1rem; }
+  .rdm-story .wl-start{ min-height:max(3rem,44px); font-size:1.5rem; }
+  .rdm-story .rdm-st-foot{ padding-top:.6rem; }
+  .rdm-st-dots{ margin-top:.6rem; }
+  .rdm-st-low{ padding-top:.5rem; }
+}
+/* The first page of a new player (rivals.js, welcomeStory): the same story as the welcome page, with the language over it and
+   "I've played before" under it. Under a phone's own bar at the top the painting starts lower by most of that bar, so the
+   language stays above the game's name in it. */
+.wl-rides{ background:#1d1144; }
+.rdm-st-own{ animation:none; --in:calc(var(--rr-inset-top,0px) * .8); }
+.rdm-st-own .rdm-st-page{ background:linear-gradient(#4d2c7c,#74479e var(--in),#1d1144 calc(var(--in) + 1px)); }
+.rdm-st-own .rdm-st-park{ top:var(--in); }
+.rdm-st-own .rdm-st-park::before{ content:""; position:absolute; top:-1px; left:0; right:0; height:calc(var(--in) * 1.1); background:linear-gradient(#74479e,transparent); }
+.rdm-st-own .rdm-st-art{ margin-top:calc(max(100cqw,46.2cqh) * .3 + var(--in)); }
+/* the painting has the crown and the name in it: said to a screen reader, and drawn over it where only its middle shows */
+.rdm-st-own .wl-brand{ position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.rdm-st-head{ position:absolute; top:0; left:0; right:0; z-index:2; }
+.rdm-st-own .rdm-st-low{ padding-bottom:max(clamp(.3rem,4.2cqh,2.6rem),calc(var(--rr-inset-bottom,0px) + .3rem)); }
+.rdm-st-own .wl-played{ width:auto; max-width:100%; margin-top:.5rem; padding:.3rem 1.3rem; }
+.rdm-st-lines > .rdm-st-state{ grid-area:1/1; align-self:center; justify-self:center; max-width:none; min-height:0; margin:0; padding:0 .8rem; font-size:1.24rem; line-height:1.3; color:#fff; opacity:0; animation:none; }
+.wl-rides[data-welcome-state="retry"] .rdm-st-lines > :is(p:not(.rdm-st-state)){ visibility:hidden; }
+.wl-rides[data-welcome-state="retry"] .rdm-st-state{ opacity:1; }
+.wl-rides[data-welcome-state="loading"] .wl-played{ visibility:hidden; }
+/* its pictures come up as they are in */
+.rdm-st-park,.rdm-st-set{ transition:opacity .45s; }
+.rdm-st-late :is(.rdm-st-park,.rdm-st-set){ opacity:0; }
+/* a tablet and a laptop (the app is a column three wide and four high there): the same picture from under its name on, so the
+   two painters stand as large and as near their tents as on a phone */
+@container (min-aspect-ratio:3/5){
+  .rdm-st-park{ background-position:50% -36cqw; }
+  .rdm-st-own .rdm-st-park{ top:0; }
+  .rdm-st-own .rdm-st-park::before{ top:0; height:calc(var(--in) + 9rem); background:linear-gradient(rgba(52,24,98,.92),rgba(52,24,98,.6) 45%,transparent); }
+  .rdm-st-art,.rdm-st-own .rdm-st-art{ margin-top:.6rem; }
+  .rdm-st-own .wl-brand{ position:relative; align-self:flex-start; width:auto; height:auto; margin:calc(var(--in) + 1.1rem) 1.4rem 0; overflow:visible; clip-path:none; flex-direction:row; font-size:2.1rem; }
+  .rdm-st-own .wl-brand > svg.i{ width:2.6rem; height:2.4rem; }
+}

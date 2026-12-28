@@ -1,0 +1,119 @@
+/* A whole match on a phone, without a server: the client harness's page with its fake API, the tests' match host as the
+   server (rides-wire-host.mjs, rides-lesson-host.mjs) and a rival that thinks (pilot.js). This file puts them together: it
+   clears what the match before left on the device, waits for a tap (a phone plays no sound before one), looks for a match,
+   lets the host answer it, plays the rival, writes the result the server would, and measures the frames.
+   play.html is a match, first.html the first minutes of a new player: the welcome page and the first match with the Coach. */
+(function () {
+  'use strict';
+  const FIRST = /first\.html$/.test(location.pathname), q = new URLSearchParams(location.search), here = new URL('./', location.href).pathname, KEY = 'paint-check-v1:' + here; // (every export keeps its own runs)
+  const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { return {}; } };
+  const kept = read(), write = () => { try { localStorage.setItem(KEY, JSON.stringify(kept)); } catch (_) { } };
+  if (!navigator.serviceWorker || !navigator.serviceWorker.controller) { location.replace(here + '?again=' + (FIRST ? 'first' : 'match')); return; }
+  /* only what the game and its fake server wrote: the other test pages of this address keep their results in the same store */
+  const OURS = /^(hype[-_]|hr[-_]|rr[-_]|rivals[._-])/;
+  for (const store of ['localStorage', 'sessionStorage']) try { const s = window[store]; for (const k of Object.keys(s)) if (OURS.test(k)) s.removeItem(k); } catch (_) { }
+  write(); if (!FIRST) try { localStorage.setItem('hype-rivals-rides-story-v1', '1'); } catch (_) { }
+  const faults = [], missing = []; let result = null, started = 0;
+  addEventListener('error', (e) => { if (e.message) faults.push(String((e.error && e.error.stack) || e.message).slice(0, 300)); });
+  addEventListener('unhandledrejection', (e) => faults.push('promise ' + String((e.reason && e.reason.stack) || e.reason).slice(0, 300)));
+  navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.missing) missing.push(e.data.missing); });
+  const nap = (ms) => new Promise((done) => setTimeout(done, ms));
+  const until = async (test, ms) => { const t0 = performance.now(); for (;;) { let v = null; try { v = test(); } catch (_) { } if (v) return v; if (performance.now() - t0 > ms) return null; await nap(40); } };
+  const match = () => window.RR && RR.Match, hubs = () => window.__harness.connections.filter((c) => String(c.url || '').includes('/api/ws/rivals-match'));
+  const joined = () => { const c = hubs().at(-1); return c && c.state === 'Connected' && c.invocations.some((i) => i.method === 'JoinMatch') ? c : null; };
+
+  /* ---- the frames: every interval while the match runs, a second of them at a time */
+  const frames = { all: [], from: 0, on: false, away: 0 };
+  document.addEventListener('visibilitychange', () => { frames.from = 0; if (document.hidden) frames.away++; }); // (a page put away draws nothing: no gap of ours)
+  (function beat(now) { if (frames.on && !document.hidden) { if (frames.from) frames.all.push(now - frames.from); frames.from = now; } else frames.from = 0; requestAnimationFrame(beat); })(performance.now());
+  function measured() {
+    const a = frames.all; if (a.length < 60) return null; // (a picture that stood for two seconds and more counts like every other)
+    const total = a.reduce((x, y) => x + y, 0), seconds = []; let t = 0, n = 0;
+    for (const d of a) { t += d; n++; if (t >= 1000) { seconds.push(n * 1000 / t); t = 0; n = 0; } }
+    seconds.sort((x, y) => x - y); const sorted = a.slice().sort((x, y) => x - y);
+    return { fps: Math.round(a.length * 1000 / total), low: Math.round(seconds[Math.floor(seconds.length * 0.05)] || 0), long: a.filter((d) => d > 100).length, worst: Math.round(sorted.at(-1)), stood: a.filter((d) => d >= 2000).length, away: frames.away, secs: Math.round(total / 1000) };
+  }
+  function keep() {
+    const m = measured(); if (!m) return; let how = ''; try { how = RR.MatchRenderer?.report?.()?.rend || ''; } catch (_) { }
+    kept.runs = [...(kept.runs || []).slice(-5), { at: new Date().toISOString().slice(0, 16), kind: FIRST ? 'first' : 'match', ...m, how, rival: [Math.round(thought.all), Math.round(thought.worst)], w: innerWidth, h: innerHeight, dpr: devicePixelRatio, faults: faults.slice(0, 2), missing: missing.slice(0, 3) }]; write();
+  }
+
+  /* ---- what the server writes when a match is over */
+  const thought = { all: 0, worst: 0 }, swings = [], falls = [], kos = new Map(); let units = new Map();
+  const listen = (m) => {
+    swings.length = falls.length = 0; kos.clear(); units = new Map(); const push = Array.prototype.push, seen = (u) => u && units.get(u);
+    for (const side of m.army) for (const l of side) for (const u of l) units.set(u.id, u.c.n);
+    m.log.push = function (e) {
+      if (e.k === 'in') units.set(e.u, rideHost.C[e.id].n); else if (e.k === 'swing') swings.push(e);
+      else if (e.k === 'out' && e.ko) { const last = swings.findLast((x) => x.s !== e.s && x.l === e.l); if (last) { const k = last.s + ':' + seen(last.u); kos.set(k, (kos.get(k) || 0) + 1); } }
+      else if (e.k === 'close') for (const s of e.w === 2 ? [0, 1] : [e.w]) { const last = swings.findLast((x) => x.s === s && x.l === e.l); falls.push({ side: 1 - s, stage: e.l, ms: e.t * 100, card: (last && seen(last.u)) || 2 }); }
+      return push.call(this, e);
+    };
+  };
+  function written(m) {
+    const h = window.__harness, me = 0, scale = 54833 / m.max[0], id = String(RR.Match._summary?.match_id || ''), won = m.win === me, draw = m.win < 0;
+    const best = [0, 1].map((s) => { const by = new Map(); for (const e of swings) if (e.s === s) { const n = units.get(e.u); by.set(n, (by.get(n) || 0) + (e.eff ?? e.n)); } const top = [...by].sort((a, b) => b[1] - a[1])[0]; return top ? { card: top[0], damage: Math.round(top[1]), kos: kos.get(s + ':' + top[0]) || 0 } : null; });
+    const rides = { v: 1, max: 54833, hp: m.hp.map((a) => a.map((x) => Math.max(0, Math.round(x * scale)))), fell: falls.slice(0, 6), best };
+    h.matchResult = {
+      match: { match_id: id, player_side: h.selfSeat, mode: 'pvp', active: false, result_available: true, match_rules: 'rides', result: won ? 'player_a' : draw ? 'draw' : 'player_b', end_reason: m.why === 'two' ? 'second_ovation' : 'final_tiebreak', rival_display_name: 'Pixel Pilot', rival_trophies: 1502, rival_emotes_muted: false },
+      trophy_deltas: { blue: won ? 30 : draw ? 0 : -18 },
+      final_shares: { blue_ovations: m.score[0], red_ovations: m.score[1], stages: [0, 1, 2].map((l) => ({ stage_id: l, open: m.open[l], winner: null, blue_hype_milli: rides.max - rides.hp[1][l], red_hype_milli: rides.max - rides.hp[0][l] })), rides },
+      terminal_delivery: { delivery_id: 'rides-delivery', match_id: id, player_id: '9001', final_result_version: 1, payload: { match_id: id, player_id: '9001', rides_tips: [] } },
+    };
+    result = { won, draw };
+  }
+  /* the last frame of a match must find the result written: it is written before the frame leaves */
+  const watch = () => rideHost.mangle((name, body) => { const m = rideHost.match; if (name === 'Snapshot' && body.IsFinal && m && m.win !== null && !result) { if (FIRST) result = { won: true }; else written(m); frames.on = false; keep(); } return body; });
+
+  /* ---- a match against the thinking rival */
+  function rival(level) {
+    const P = window.CombatPilot, clever = level === 'strong', bot = new P.Pilot(clever ? window.CombatStrong : { slow: 14, vary: 16, noise: 1.1, stray: 0.09 }, 77 + Date.now() % 1e6);
+    const timer = setInterval(() => {
+      const m = rideHost.match; if (!m || m.win !== null || result) return clearInterval(timer);
+      const seen = new Proxy(m, { get: (o, k) => k === 'play' ? (s, id, l, u) => rideHost.play(s, rideHost.C[id].n, l, u ? u.id : 0) : typeof o[k] === 'function' ? o[k].bind(o) : o[k] });
+      const t0 = performance.now(); try { bot.act(seen, 1); } catch (e) { faults.push('rival ' + String(e && e.stack).slice(0, 200)); clearInterval(timer); }
+      const took = performance.now() - t0; thought.all += took; thought.worst = Math.max(thought.worst, took);
+    }, 100);
+  }
+  const script = (src) => new Promise((yes, no) => { const s = document.createElement('script'); s.src = src; s.onload = yes; s.onerror = () => no(new Error(src)); document.head.appendChild(s); });
+
+  /* ---- the tap before the first sound */
+  const door = document.createElement('div'); let say = null;
+  door.innerHTML = '<style>#pc{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:#1b1147;color:#fff;font:800 20px/1.3 "Baloo 2",system-ui,sans-serif;text-align:center}#pc button{font:inherit;font-size:24px;color:#3b2100;background:#ffc93c;border:0;border-radius:18px;padding:16px 44px;box-shadow:0 5px 0 #c98a10}#pc p{margin:0 24px 18px}#pc[data-wait] button{visibility:hidden}</style><div id="pc" data-wait><div><p>Loading the match…</p><button type="button">Play</button></div></div>';
+  const put = () => { document.body.appendChild(door); say = (t, ready) => { door.querySelector('p').textContent = t; door.querySelector('#pc').toggleAttribute('data-wait', !ready); }; };
+  if (document.body) put(); else addEventListener('DOMContentLoaded', put, { once: true });
+  const tapped = () => new Promise((done) => door.querySelector('button').addEventListener('click', done, { once: true }));
+
+  async function run() {
+    const ok = await until(() => window.__harness && (window.__harness.ready === true || window.__harness.bootError), 90000);
+    if (!ok || window.__harness.bootError) { say('The page did not start: ' + String(window.__harness?.bootError?.message || window.__harness?.bootError || 'too slow')); keep(); return; }
+    await until(() => window.rideHost, 5000); window.CombatS = rideHost.K;
+    window.__harness.matchRules = 'rides'; window.__paintCheck = { frames, thought, faults, missing, get result() { return result; }, measured };
+    if (FIRST) return first();
+    await script(here + 'pilot.js'); window.CombatStrong = (await (await fetch(here + 'cards.json')).json()).strong;
+    say('Ready.', true); await tapped(); door.remove(); started = performance.now();
+    match().begin(); await until(() => match().m?.phase === 'opening', 30000);
+    /* the opening card stands as long as it does in the game, and no longer than that */
+    if (!(await until(joined, 6500))) { match().startPlay(); await until(joined, 30000); }
+    const decks = DECKS, turn = (kept.turn = ((kept.turn || 0) + 1) % decks.length); write();
+    rideHost.start({ decks: [decks[turn], decks[(turn + 1) % decks.length]], levels: 9, me: 0, rival: 'none', lag: 40, jitter: 20, seed: 1 + Date.now() % 100000, prepare: listen });
+    watch(); frames.on = true; rival(q.get('rival'));
+    await until(() => result, 400000); await until(() => match().m?.phase === 'result', 30000); const next = await until(() => match().m?.phase !== 'result' && { again: !!match().m?.phase }, 3600000);
+    /* Play again on the result opens the next match in the next park, Home leaves for the start page */
+    if (next && next.again) { q.set('match_arena', String(1 + Number(q.get('match_arena')) % 18)); location.replace(location.pathname + '?' + q); } else location.replace(here);
+  }
+  async function first() {
+    say('A device that has never seen the game.', true); await tapped(); door.remove();
+    /* Start on the welcome page asks for the first match; the host answers as soon as the page has joined it */
+    window.__harness.releaseQueue(); await until(joined, 3600000);
+    rideHost.startLesson({ lag: 40 }); watch(); frames.on = true;
+    /* the match's last moment is seen; what follows (the first reward, Home) needs a server */
+    await until(() => result, 1800000); await until(() => !document.querySelector('.m-root') || match().m?.phase !== 'playing', 5200); location.replace(here + '?done=first');
+  }
+  const DECKS = [
+    ['bruno_the_bear', 'rocket_rabbit', 'snack_cart', 'piano_llama', 'balloon_vendor', 'confetti_kid', 'popcorn_blast', 'water_balloon'],
+    ['drumline_ducks', 'ninja_lemur', 'cannonball_coyote', 'disco_panda', 'beach_ball_crew', 'squeaky_mouse', 'snowball_toss', 'spotlight_flick'],
+    ['sir_slothington', 'ferret_duo', 'strongman_otter', 'hype_hamster', 'mailman_sprint', 'hype_dragon', 'big_splash', 'encore_flowers'],
+  ];
+  run().catch((e) => { faults.push(String(e && e.stack).slice(0, 300)); keep(); if (say) say('Something stopped: ' + String(e && e.message)); });
+})();
