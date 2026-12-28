@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b1147">
+<meta name="robots" content="noindex">
+<title>Paint the Park: play it</title>
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;background:#1b1147;color:#fff;font:600 17px/1.45 "Baloo 2",system-ui,sans-serif}
+main{max-width:460px;margin:0 auto;padding:0 20px calc(28px + env(safe-area-inset-bottom))}
+img{display:block;width:calc(100% + 40px);margin:0 -20px;height:min(44vh,360px);object-fit:cover;object-position:50% 30%}
+body.has-result img{height:min(20vh,165px)}
+h1{margin:18px 0 4px;font-size:36px;line-height:1.05;font-weight:800;color:#ffd35c}
+p{margin:0 0 16px}
+label{display:block;margin:0 0 12px;font-size:15px}
+select{display:block;width:100%;margin-top:4px;padding:11px 12px;border:2px solid #5b46b8;border-radius:12px;background:#2b1d6b;color:#fff;font:inherit;font-size:17px}
+button{display:block;width:100%;min-height:54px;margin:0 0 12px;border:0;border-radius:16px;font:inherit;font-size:20px;font-weight:800;cursor:pointer}
+#go{background:#ffc93c;color:#3b2100;box-shadow:0 5px 0 #c98a10}
+#new{background:#2f7bf6;color:#fff;box-shadow:0 5px 0 #1b51ad}
+#copy{min-height:44px;font-size:16px;background:#38277f;color:#fff}
+button[disabled]{opacity:.55}
+section{margin-bottom:16px;padding:14px 16px 4px;border-radius:16px;background:#2b1d6b}
+h2{margin:0 0 4px;font-size:19px}
+#note:empty{display:none}
+button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+<img id="cover" alt="Bruno the Bear celebrating with a blue paintbrush">
+<h1>Paint the Park</h1>
+<section id="last" hidden><h2>Last match on this phone</h2><p id="line"></p><button id="copy">Copy the result</button></section>
+<p>Paint two of the rival's three tents before they paint two of yours. Drag a card onto a stage.</p>
+<label>Park<select id="park"><option value="0">Any park</option><option value="1">Starter Park</option><option value="2">Snack Street</option><option value="3">Sugar Rush Square</option><option value="4">Ride Queue Junction</option><option value="5">Bumper Boulevard</option><option value="6">Splash Lagoon</option><option value="7">Frostpop Pier</option><option value="8">Lantern Hollow</option><option value="9">Mirror Manor</option><option value="10">Jungle Parade</option><option value="11">Mascot Workshop</option><option value="12">Robot Arcade</option><option value="13">Galaxy Garage</option><option value="14">Snow Carnival</option><option value="15">Frostpeak Fair</option><option value="16">Kraken Harbor</option><option value="17">Crownfire Coliseum</option><option value="18">Finale Fair</option></select></label>
+<label>Your cards<select id="deck"><option value="0">Another deck each time</option><option value="1">New player's deck</option><option value="2">Straight at the tents</option><option value="3">Protectors and long throwers</option><option value="4">Crowds and supporters</option><option value="5">Sprayers</option><option value="6">Ghost, Yeti and hunters</option><option value="7">Giants</option><option value="8">Tents and Tricks</option><option value="9">Bubble, Kraken and Grand Parade</option><option value="10">The rest</option></select></label>
+<label>Rival<select id="rival"><option value="easy">Easy</option><option value="strong" selected>Strong</option></select></label>
+<button id="go">Play a match</button>
+<button id="new">Start as a new player</button>
+<p id="note" role="status"></p>
+</main>
+<script>
+{
+  const $ = (id) => document.getElementById(id), KEY = 'paint-check-v1:' + new URL('./', location.href).pathname, note = (t) => { $('note').textContent = t; };
+  let kept = {}; try { kept = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (_) { }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(kept)); } catch (_) { } };
+  if (kept.park) $('park').value = kept.park; if (kept.rival) $('rival').value = kept.rival; if (kept.deck) $('deck').value = kept.deck;
+  const last = (kept.runs || []).at(-1);
+  if (last) {
+    document.body.classList.add('has-result'); $('last').hidden = false;
+    $('line').textContent = last.fps + ' FPS on average, ' + last.low + ' FPS in the slowest seconds, over ' + last.secs + ' seconds.';
+  }
+  $('copy').onclick = async () => { const text = 'paint-check ' + JSON.stringify({ page: KEY.split('/').at(-2), ua: navigator.userAgent, runs: kept.runs }); try { await navigator.clipboard.writeText(text); $('copy').textContent = 'Copied'; } catch (_) { note(text); } };
+  /* the page's files are answered by the service worker, so the match opens once it holds the page */
+  const ready = async () => {
+    if (!('serviceWorker' in navigator)) throw new Error('This browser can not run the test page. Open the link in Safari or Chrome.');
+    await navigator.serviceWorker.register('sw.js?20261228h'); await navigator.serviceWorker.ready;
+    if (!navigator.serviceWorker.controller) await new Promise((done) => { navigator.serviceWorker.addEventListener('controllerchange', done, { once: true }); setTimeout(done, 6000); });
+    if (!navigator.serviceWorker.controller) throw new Error('Please load this page once more.');
+    /* On Pages the files can live in a sibling export. Let the worker resolve the same paths as in the match. */
+    if (!$('cover').src) {
+      $('cover').src = '/img/rivals/park/rides/stills/show-won.webp';
+      document.fonts.add(new FontFace('Baloo 2', 'url("/fonts/hype-rivals/baloo2-latin.woff2")', { weight: '400 800', display: 'swap' }));
+    }
+  };
+  const open = async (where) => {
+    kept.park = $('park').value; kept.rival = $('rival').value; kept.deck = $('deck').value; save(); $('go').disabled = $('new').disabled = true; note('Loading…');
+    try { await ready(); location.href = where; } catch (e) { note(e.message); $('go').disabled = $('new').disabled = false; }
+  };
+  const park = () => { let n = +$('park').value; if (!n) n = 1 + Math.floor(Math.random() * 18); return n; };
+  $('go').onclick = () => open('play.html?rides=1&economy=1&server_locale=en&match_renderer=gpu&match_arena=' + park() + '&rival=' + $('rival').value + '&deck=' + $('deck').value);
+  $('new').onclick = () => open('first.html?rides=1&economy=1&server_locale=en&match_renderer=gpu&scenario=first_run&queue_hold=1&lesson_summary=1&welcome=1&match_arena=1&rookie_account=graduate&ranked_finished=0');
+  addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+  const again = new URLSearchParams(location.search).get('again');
+  if (new URLSearchParams(location.search).get('done')) { note('That was the first match of a new player.'); history.replaceState(null, '', './'); }
+  if (again) ready().then(() => { history.replaceState(null, '', './'); }).catch((e) => note(e.message)); else ready().catch(() => { });
+}
+</script>
+</body>
+</html>
