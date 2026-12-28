@@ -1,0 +1,575 @@
+(() => { "use strict"; const boot = () => { const R = {}; /* The 52 cards as the ride match plays them. Written by tools/build_rivals_rides_cards.mjs from
+   RichDog/Rivals/Content/Packs/rides.v1.json; edit the pack, never this file. No names: they come from the game's texts. */
+R.CARDS = [
+{"spec":1,"id":"rocket_rabbit","type":"performer","cost":2,"count":1,"health_micro":23337773,"attack_micro":3831878,"traits":[],"effects":[{"trigger":"entrance","op":"damage","target":"front_or_ride","amount_micro":5002115}]},
+{"spec":2,"id":"bruno_the_bear","type":"performer","cost":3,"count":1,"health_micro":47779928,"attack_micro":5672286,"traits":[],"effects":[]},
+{"spec":3,"id":"beach_ball_crew","type":"performer","cost":3,"count":3,"health_micro":17716614,"attack_micro":1856614,"traits":[],"effects":[]},
+{"spec":4,"id":"piano_llama","type":"performer","cost":4,"count":1,"health_micro":56558829,"attack_micro":9070107,"traits":[],"effects":[]},
+{"spec":5,"id":"sir_slothington","type":"performer","cost":5,"count":1,"health_micro":101198798,"attack_micro":7906873,"traits":[],"effects":[]},
+{"spec":6,"id":"balloon_vendor","type":"performer","cost":3,"count":1,"health_micro":41952724,"attack_micro":4777774,"traits":[],"effects":[{"trigger":"aura","op":"amp","target":"friends","amount_micro":1630476,"share_bp":3100}]},
+{"spec":7,"id":"water_balloon","type":"trick","cost":1,"count":0,"health_micro":0,"attack_micro":0,"traits":[],"effects":[{"trigger":"trick","op":"damage","target":"front_act","amount_micro":14036974}]},
+{"spec":8,"id":"popcorn_blast","type":"trick","cost":1,"count":0,"health_micro":0,"attack_micro":0,"traits":[],"effects":[{"trigger":"zone","op":"damage","target":"all_enemies","amount_micro":1141454,"period_ms":1000,"duration_ms":10000}]},
+{"spec":9,"id":"squeaky_mouse","type":"performer","cost":1,"count":1,"health_micro":6872384,"attack_micro":3086480,"traits":[],"effects":[]},
+{"spec":10,"id":"startle_horn","type":"trick","cost":1,"count":0,"health_micro":0,"attack_micro":0,"traits":[],"effects":[{"trigger":"trick","op":"startle","target":"all_enemies","duration_ms":1000},{"trigger":"trick","op":"damage","target":"all_enemies","amount_micro":2908858}]},
+{"spec":11,"id":"pretzel_pigeons","type":"performer","cost":1,"count":2,"health_micro":5226562,"attack_micro":1257875,"traits":[],"effects":[]},
+{"spec":12,"id":"ferret_duo","type":"performer","cost":2,"count":2,"health_micro":13405575,"attack_micro":2367384,"traits":[],"effects":[]},
+{"spec":13,"id":"confetti_kid","type":"performer","cost":3,"count":1,"health_micro":48995164,"attack_micro":5625355,"traits":[],"effects":[{"trigger":"finale","op":"startle","target":"all_enemies","duration_ms":1000}]},
+{"spec":14,"id":"spotlight_flick","type":"trick","cost":1,"count":0,"health_micro":0,"attack_micro":0,"traits":[],"effects":[{"trigger":"trick","op":"startle","target":"strongest_act","duration_ms":1000},{"trigger":"trick","op":"damage","target":"strongest_act","amount_micro":9439409}]},
+{"spec":15,"id":"mailman_sprint","type":"performer","cost":3,"count":1,"health_micro":37554969,"attack_micro":5990863,"traits":[],"effects":[{"trigger":"entrance","op":"startle","target":"front_act","duration_ms":1000}]},
+{"spec":16,"id":"shove","type":"trick","cost":4,"count":0,"health_micro":0,"attack_micro":0,"traits":[],"effects":[{"trigger":"trick","op":"damage","target":"front_act","amount_micro":80638521},{"trigger":"trick","op":"push","target":"front_act"}]},
+{"spec":17,"id":"snowball_toss","type":"trick","cost":1,"count":0,"health_micro":0,"attack_micro":0,"traits":[],"effects":[{"trigger":"trick","op":"freeze","target":"front_act","duration_ms":2000},{"trigger":"trick","op":"damage","target":"front_act","amount_micro":3375103}]},
+{"spec":18,"id":"drumline_ducks","type":"performer","cost":4,"count":4,"health_micro":19121546,"attack_micro":1805522,"traits":[],"effects":[]},
+{"spec":19,"id":"encore_flowers","type":"trick","cost":1,"count":0,"health_micro":0,"attack_micro":0,"traits":[],"effects":[{"trigger":"trick","op":"encore","target":"own_stage","amount_micro":16561289}]},
+{"spec":20,"id":"cannonball_coyote","type":"performer","cost":3,"count":1,"health_micro":31662435,"attack_micro":5012626,"traits":[],"effects":[{"trigger":"finale","op":"damage","target":"front_or_ride","amount_micro":31662435}]},
+{"spec":21,"id":"strongman_otter","type":"performer","cost":4,"count":1,"health_micro":50994284,"attack_micro":7358734,"traits":[],"effects":[{"trigger":"static","op":"shield","target":"self","amount_micro":18882753}]},
+{"spec":22,"id":"big_splash","type":"trick","cost":2,"count":0,"health_micro":0,"attack_micro":0,"traits":[],"effects":[{"trigger":"trick","op":"damage","target":"front_act","amount_micro":29578357}]},
+{"spec":23,"id":"drumroll_dog","type":"performer","cost":3,"count":1,"health_micro":44264652,"attack_micro":4735117,"traits":[],"effects":[{"trigger":"pulse","op":"damage","target":"all_enemies","amount_micro":5146926,"period_ms":4000}]},
+{"spec":24,"id":"freeze_pop","type":"trick","cost":2,"count":0,"health_micro":0,"attack_micro":0,"traits":[],"effects":[{"trigger":"trick","op":"freeze","target":"strongest_act","duration_ms":2000},{"trigger":"trick","op":"damage","target":"strongest_act","amount_micro":21102758}]},
+{"spec":25,"id":"hype_hamster","type":"performer","cost":3,"count":1,"health_micro":39707778,"attack_micro":4321663,"traits":[],"effects":[{"trigger":"pulse","op":"crescendo","target":"self","amount_micro":786561,"cap_micro":99000000,"period_ms":2000}]},
+{"spec":26,"id":"firefly_swarm","type":"performer","cost":3,"count":5,"health_micro":8652573,"attack_micro":1480905,"traits":[],"effects":[]},
+{"spec":27,"id":"amp_up","type":"trick","cost":2,"count":0,"health_micro":0,"attack_micro":0,"traits":[],"effects":[{"trigger":"zone","op":"amp","target":"friends","share_bp":5411,"duration_ms":45000}]},
+{"spec":28,"id":"shadow_raccoon","type":"performer","cost":3,"count":1,"health_micro":41979518,"attack_micro":5369032,"traits":[],"effects":[{"trigger":"pulse","op":"startle","target":"front_act","period_ms":4000,"duration_ms":1000}]},
+{"spec":29,"id":"slippery_seal","type":"performer","cost":3,"count":1,"health_micro":42745205,"attack_micro":5602501,"traits":[],"effects":[{"trigger":"finale","op":"push","target":"front_act"}]},
+{"spec":30,"id":"lifeguard_capybara","type":"performer","cost":4,"count":1,"health_micro":58773036,"attack_micro":7170525,"traits":[],"effects":[{"trigger":"entrance","op":"heal","target":"friends","amount_micro":14431251}]},
+{"spec":31,"id":"bounce_house","type":"attraction","cost":4,"count":1,"health_micro":65258808,"attack_micro":5321856,"traits":[],"effects":[{"trigger":"pulse","op":"spawn","target":"own_stage","period_ms":5000,"helper":{"id":"bouncer","health_micro":5935753,"attack_micro":1521813}}]},
+{"spec":32,"id":"stink_cloud","type":"trick","cost":2,"count":0,"health_micro":0,"attack_micro":0,"traits":[],"effects":[{"trigger":"zone","op":"damage","target":"all_enemies","amount_micro":1712318,"period_ms":1000,"duration_ms":15000}]},
+{"spec":33,"id":"peacock_prince","type":"performer","cost":4,"count":1,"health_micro":51412031,"attack_micro":7995505,"traits":[],"effects":[{"trigger":"entrance","op":"startle","target":"all_enemies","duration_ms":1000}]},
+{"spec":34,"id":"snack_cart","type":"attraction","cost":4,"count":1,"health_micro":72173261,"attack_micro":6481114,"traits":[],"effects":[{"trigger":"pulse","op":"heal","target":"friends","amount_micro":2541279,"period_ms":3000}]},
+{"spec":35,"id":"bulldozer_beetle","type":"performer","cost":5,"count":1,"health_micro":66763397,"attack_micro":8217324,"traits":[],"effects":[{"trigger":"entrance","op":"push","target":"front_act"}]},
+{"spec":36,"id":"snow_cone_yeti","type":"performer","cost":5,"count":1,"health_micro":80349327,"attack_micro":8241218,"traits":[],"effects":[{"trigger":"entrance","op":"freeze","target":"front_act","duration_ms":2000}]},
+{"spec":37,"id":"magnet_beam","type":"trick","cost":4,"count":0,"health_micro":0,"attack_micro":0,"traits":[],"effects":[{"trigger":"trick","op":"damage","target":"pull","amount_micro":15992471},{"trigger":"trick","op":"pull","target":"pull"}]},
+{"spec":38,"id":"disco_panda","type":"performer","cost":5,"count":1,"health_micro":85630952,"attack_micro":8525178,"traits":[],"effects":[{"trigger":"aura","op":"amp","target":"friends","amount_micro":2885931,"share_bp":4500}]},
+{"spec":39,"id":"phoenix_chick","type":"performer","cost":5,"count":1,"health_micro":58382900,"attack_micro":9844717,"traits":[],"effects":[{"trigger":"finale","op":"rebirth","target":"own_stage","helper":{"id":"phoenix_reborn","health_micro":29206304,"attack_micro":6276442}}]},
+{"spec":40,"id":"ninja_lemur","type":"performer","cost":4,"count":1,"health_micro":41367402,"attack_micro":9606940,"traits":[],"effects":[{"trigger":"entrance","op":"damage","target":"front_or_ride","amount_micro":9209304}]},
+{"spec":41,"id":"parade_float","type":"attraction","cost":4,"count":1,"health_micro":51825345,"attack_micro":4646642,"traits":[],"effects":[{"trigger":"entrance","op":"spawn","target":"own_stage","helper":{"id":"marcher","health_micro":24128410,"attack_micro":3216869}}]},
+{"spec":42,"id":"rollercoaster_rex","type":"performer","cost":6,"count":1,"health_micro":107534189,"attack_micro":11139287,"traits":[],"effects":[]},
+{"spec":43,"id":"fireworks_tower","type":"attraction","cost":5,"count":1,"health_micro":88540874,"attack_micro":6894910,"traits":[],"effects":[{"trigger":"finale","op":"damage","target":"all_enemies","amount_micro":18651432}]},
+{"spec":44,"id":"inferno_tortoise","type":"performer","cost":6,"count":1,"health_micro":101206924,"attack_micro":7031435,"traits":[],"effects":[{"trigger":"pulse","op":"damage","target":"all_enemies","amount_micro":9588494,"period_ms":3000}]},
+{"spec":45,"id":"blizzard","type":"trick","cost":6,"count":0,"health_micro":0,"attack_micro":0,"traits":[],"effects":[{"trigger":"trick","op":"freeze","target":"all_enemies_all_open","duration_ms":2000},{"trigger":"trick","op":"damage","target":"all_enemies_all_open","amount_micro":63401653}]},
+{"spec":46,"id":"marching_mammoth","type":"performer","cost":6,"count":1,"health_micro":99053098,"attack_micro":8197627,"traits":[],"effects":[{"trigger":"static","op":"shield","target":"self","amount_micro":38235592}]},
+{"spec":47,"id":"ghost_conductor","type":"performer","cost":5,"count":1,"health_micro":85659990,"attack_micro":9402364,"traits":[],"effects":[{"trigger":"finale","op":"freeze","target":"all_enemies","duration_ms":2000}]},
+{"spec":48,"id":"carousel","type":"attraction","cost":5,"count":1,"health_micro":98038010,"attack_micro":7722203,"traits":[],"effects":[{"trigger":"pulse","op":"heal","target":"friends","amount_micro":6640165,"period_ms":6000}]},
+{"spec":49,"id":"hype_train","type":"attraction","cost":6,"count":1,"health_micro":118173703,"attack_micro":6962148,"traits":[],"effects":[{"trigger":"pulse","op":"damage","target":"front_or_ride","amount_micro":27445755,"period_ms":6000}]},
+{"spec":50,"id":"hype_dragon","type":"performer","cost":8,"count":1,"health_micro":116323395,"attack_micro":10664848,"traits":[],"effects":[{"trigger":"entrance","op":"damage","target":"all_enemies","amount_micro":29075358}]},
+{"spec":51,"id":"grand_parade","type":"trick","cost":6,"count":0,"health_micro":0,"attack_micro":0,"traits":[],"effects":[{"trigger":"trick","op":"damage","target":"all_enemies_all_open","amount_micro":64875889}]},
+{"spec":52,"id":"kraken_tank","type":"attraction","cost":7,"count":1,"health_micro":130092660,"attack_micro":10299281,"traits":[],"effects":[{"trigger":"pulse","op":"startle","target":"all_enemies","period_ms":5000,"duration_ms":1000}]},
+];
+
+/* The ride match's rules, version 4.3, one rule set for the client and for the simulations (Node).
+   RivalsRidesEngine.cs gives the same answers, integer for integer (docs/plans/2026-12-26-ride-match/CONTRACT.md).
+   Time unit ("tick"): 100 ms. Health and hits are whole numbers inside; the screen shows them divided by 7.
+   Every number is a whole number, and so is every step on the way to it (the pack's millionths of a base unit times quarters of a level,
+   shares in ten-thousandths): a product is rounded once, half up, by one integer division. No step depends on how a fraction is stored.
+
+   One moment, always in this order, and always for both players at the same time:
+     1. cards and abilities (landings, Tricks, clouds, timed abilities): all damage and all healing are added up first, then knockouts
+     2. hits: every fighter that is still there, ready and not stunned hits once
+     3. pushes and pulls: at most one move per fighter
+     4. rides at zero close their stage; two rides that break in the same moment both count
+   So the order in which two players act inside one moment can never change the result. */
+(function (root) {
+  'use strict';
+  const HP = 70, SEC = 10, SHOW = 7, INF = 1e9, AREA = { all_enemies: 1, all_enemies_all_open: 1 };
+  const MICRO = 1e6, SHARE = 1e4, HAND = 4, DECK = 8;
+  const div = (a, b) => Math.floor((2 * a + b) / (2 * b));        // a / b, rounded half up; a and b whole
+  const scale = (m, z) => div(m * (z * 4), 4 * MICRO);            // m millionths of a base unit at strength z (z is always a whole number of quarters)
+  const levelOf = z => (z * 4 - HP * 4) / 7 + 1;
+  const RULES = {
+    ride: 900,          // ride health at level 15, before the level scale
+    rideLv: 1.75,          // ride health grows with the average level of both decks
+    lvStep: 1.75,       // one card level = +1.75 on a base of 70
+    start: 5, cap: 10, eMs: 2800, eSteps: null, // Energy; eSteps [[tick, times], ...] only for special modes
+    settle: 5,          // a fighter lands about half a second after the card, on the beat
+    beat: 5, summon: 10,
+    trick: 1,           // a Trick works a tenth of a second after the card
+    warm: 10,           // first hit one second after landing, then one hit a second
+    ramp: { from: 900, per: 150, times: 2, max: 8 }, // fighters hit rides x1, from 1:30 on twice as hard every 15 seconds (x2, x4 from 1:45, x8 from 2:00)
+    trickMax: 1,        // the most a Trick's number is multiplied on a ride: 1 = a Trick always does the number on the card
+    need: 2, end: 3000, // break 2 rides, or be ahead at 5:00
+    back: 1,            // the Energy comes back when the stage closes before the fighter has landed
+    ampLv: 84,          // Amp Up grows with its level: its number is true at level 9 (70 + 1.75 x 8)
+  };
+  function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 } }
+  function hash(...a) { let h = 2166136261; for (const c of a.join('|')) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) } return h >>> 0 }
+  /* The cards as the rules read them, by key. `list` holds the pack's own rows (Packs/rides.v1.json; cards.js carries them as R.CARDS); anything else a row carries stays on the card.
+     Whole numbers end in M (millionths) or are shares in ten-thousandths; hp, atk, amount, cap and pct are the same numbers as fractions, for the eyes and for rough guesses only. */
+  function compile(list = root && root.CARDS || []) {
+    const out = {};
+    const one = c => {
+      const k = { ...c, n: c.spec, cat: c.type, trick: c.type === 'trick', perf: c.type === 'performer', hpM: c.health_micro, atkM: c.attack_micro, hp: c.health_micro / MICRO, atk: c.attack_micro / MICRO, cast: {} };
+      k.fx = c.effects.map(e => {
+        const f = { ...e, amountM: e.amount_micro || 0, amount: (e.amount_micro || 0) / MICRO };
+        if (e.share_bp) { f.share = e.share_bp; f.pct = e.share_bp / SHARE }
+        if (e.cap_micro) { f.capM = e.cap_micro; f.cap = e.cap_micro / MICRO }
+        if (e.period_ms) { f.periodMs = e.period_ms; f.step = e.period_ms / 100 }
+        if (e.duration_ms) { f.durationMs = e.duration_ms; f.len = e.duration_ms / 100 }
+        if (e.helper) f.unit = one({ spec: -c.spec, id: e.helper.id, type: 'performer', cost: 0, count: 1, health_micro: e.helper.health_micro, attack_micro: e.helper.attack_micro, effects: [] });
+        (k.cast[e.trigger] = k.cast[e.trigger] || []).push(f); return f;
+      });
+      k.target = k.trick && k.cast.trick ? k.cast.trick[0].target : null;
+      // chip = the damage this Trick would do to one target, and to an empty ride
+      k.chip = k.trick ? (k.cast.trick || []).reduce((a, e) => a + (e.op === 'damage' ? e.amount : 0), 0) + (k.cast.zone || []).reduce((a, e) => a + (e.op === 'damage' ? e.amount * e.len / e.step : 0), 0) : 0;
+      k.own = k.trick && (k.cast.trick || []).some(e => e.op === 'encore'); if (k.own) k.target = null;
+      k.wide = k.target === 'all_enemies_all_open';
+      k.aimed = !!k.target && k.target !== 'pull' && !AREA[k.target];
+      k.pulse = (k.cast.pulse || [null])[0]; k.aura = (k.cast.aura || [null])[0];
+      k.shieldM = (k.cast.static || []).reduce((a, e) => a + (e.op === 'shield' ? e.amountM : 0), 0); k.shield = k.shieldM / MICRO;
+      return k;
+    };
+    for (const c of list) out[c.id] = one(c);
+    return out;
+  }
+  /* What a card is at a level, in the match's own whole numbers: what a preview or a card's page shows is exactly what the match does.
+     share: how much harder friends hit, in ten-thousandths. helper: the same for the one it calls */
+  function at(c, lv) {
+    const z = HP + RULES.lvStep * (lv - 1), n = m => scale(m || 0, z);
+    return { hp: n(c.hpM), atk: n(c.atkM), shield: n(c.shieldM), fx: c.fx.map(e => ({ trigger: e.trigger, op: e.op, target: e.target, amount: n(e.amountM), cap: n(e.capM), share: e.share ? e.trigger === 'zone' ? div(e.share * (z * 4), RULES.ampLv * 4) : e.share : 0, step: e.step || 0, len: e.len || 0, helper: e.unit ? at(e.unit, lv) : null })) };
+  }
+  // the card (or the helper: minus the number of the card that calls it) with this public number
+  const byNumber = new WeakMap();
+  function numbered(C, n) { let m = byNumber.get(C); if (!m) { byNumber.set(C, m = new Map()); for (const c of Object.values(C)) { m.set(c.n, c); for (const e of c.fx) if (e.unit) m.set(e.unit.n, e.unit) } } return m.get(n) || null }
+  const cardOf = (C, x) => typeof x === 'number' ? numbered(C, x) : C[x] || null;
+  // who a Trick or an ability hits when nobody was chosen: the front fighter, or the one with the strongest hit
+  function pickTarget(us, key) {
+    if (!us.length) return null;
+    if (!key.startsWith('strongest')) return us[0];
+    let best = us[0]; for (const u of us) if (u.atk > best.atk) best = u; return best;
+  }
+  class Match {
+    constructor(cards, rules, A, B) { // A, B: {deck: [8 ids], level: number, one per card or {id: level}, seed}, or {order: [8 ids as they are dealt], level}
+      this.blank(cards, rules);
+      this.p = [A, B].map(d => {
+        const deck = d.order || d.deck, h = deck.slice();
+        if (!d.order) { const r = rng(d.seed); for (let i = h.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [h[i], h[j]] = [h[j], h[i]] } }
+        const lv = deck.reduce((o, id, i) => (o[id] = Array.isArray(d.level) ? d.level[i] : typeof d.level === 'object' ? d.level[id] || 1 : d.level, o), {});
+        return { hand: h.slice(0, HAND), q: h.slice(HAND), en: rules.start * this.E, spent: 0, plays: 0, tricks: 0, leak: 0, lv, avg: deck.reduce((a, id) => a + lv[id], 0) / deck.length, opens: 0, answers: 0 };
+      });
+      // both players always get the same rides: their health follows the sixteen levels
+      const n = A.order ? A.order.length + B.order.length : A.deck.length + B.deck.length, sum = this.p.reduce((a, p) => a + Object.values(p.lv).reduce((x, y) => x + y, 0), 0);
+      const f = rules.rideLv ? div(rules.ride * HP * (4 * HP * n + 4 * rules.rideLv * (sum - n)), (4 * HP + 4 * rules.rideLv * 14) * n) : rules.ride * HP;
+      this.max = [f, f]; this.hp = [[f, f, f], [f, f, f]];
+    }
+    blank(cards, rules) {
+      this.C = cards; this.R = rules; this.E = rules.eMs / 100; this.t = 0; this.uid = 0;
+      this.army = [[[], [], []], [[], [], []]]; // army[side][stage]; the first one is the front fighter
+      this.booked = [[0, 0, 0], [0, 0, 0]]; this.open = [true, true, true]; this.score = [0, 0];
+      this.pend = []; this.zones = []; this.next = INF; this.first = 0; this.leader = -1; this.win = null; this.log = null; this.peak = 0;
+      this.hit = []; this.moves = [];
+    }
+    energy(s) { return this.p[s].en / this.E }
+    energyRate() { let rate = 1; if (this.R.eSteps) for (const [at, times] of this.R.eSteps) if (this.t >= at) rate = times; return rate }
+    z(s, id) { return HP + this.R.lvStep * (this.p[s].lv[id] - 1) }
+    mulAt(t) { const q = this.R.ramp, n = Math.max(0, Math.floor((t - q.from) / q.per) + 1); return Math.min(q.max || INF, q.times ? q.times ** n : 1 + n * q.add) } // how hard fighters hit rides at time t
+    mul() { return this.mulAt(this.t) }
+    mulr() { return Math.min(this.mul(), this.R.trickMax) }                                                                     // Tricks on rides
+    can(s, id, l) {
+      const c = this.C[id], p = this.p[s];
+      if (this.win !== null || !p.hand.includes(id) || c.cost * this.E > p.en + 1e-9 || !this.open[l]) return false;
+      return !c.trick || !c.own || this.army[s][l].length > 0;
+    }
+    // the rivals a Trick would hit if it were dropped on stage l now (an empty list = it hits the ride)
+    targets(s, c, l) {
+      const foe = this.army[1 - s];
+      if (!c.target) return [];
+      if (c.target === 'pull') { let b = null; for (let k = 0; k < 3; k++) if (k !== l && this.open[k]) for (const u of foe[k]) if (!b || u.atk > b.atk) b = u; b = b || pickTarget(foe[l], 'strongest'); return b ? [b] : [] }
+      if (c.wide) return [0, 1, 2].flatMap(k => this.open[k] ? foe[k] : []);
+      if (AREA[c.target]) return foe[l];
+      const u = pickTarget(foe[l], c.target); return u ? [u] : [];
+    }
+    // Plays a card. `aim`: the rival fighter the player chose for a single-target Trick. Returns false, and costs nothing, when that fighter is gone.
+    play(s, id, l, aim) {
+      const c = this.C[id], p = this.p[s]; let lock = null;
+      if (aim && c.aimed) { if (!aim.live || aim.s === s || aim.l !== l) return false; lock = aim }
+      else if (c.target === 'pull' || c.aimed) lock = this.targets(s, c, l)[0] || null;
+      p.hand.splice(p.hand.indexOf(id), 1); p.q.push(id); p.en -= c.cost * this.E;
+      return this.put(s, c, l, lock, this.z(s, id));
+    }
+    /* A play the server has taken (its CardPlayed event). Hand and Energy are not asked, so it works for a rival nobody knows them of.
+       `card`: key or public number. `target`: the id of the rival fighter it is aimed at, or nothing. Returns false when that fighter or the stage is gone:
+       then this match is not the server's any more. */
+    order(s, card, l, target, lv) {
+      const c = cardOf(this.C, card), p = this.p[s], lock = target ? this.find(target) : null; if (!c || this.win !== null || !this.open[l] || target && !lock) return false;
+      const i = p.hand.indexOf(c.id); if (i >= 0) p.hand.splice(i, 1); if (!p.hidden) { p.q.push(c.id); p.en = Math.max(0, p.en - c.cost * this.E) }
+      return this.put(s, c, l, lock || (c.target === 'pull' || c.aimed ? this.targets(s, c, l)[0] || null : null), lv ? HP + this.R.lvStep * (lv - 1) : this.z(s, c.id));
+    }
+    // the same match once more, to look ahead in or to go back to
+    copy() {
+      const m = Object.create(Match.prototype), twin = new Map(), two = u => { const v = { ...u }; twin.set(u, v); return v };
+      Object.assign(m, this); m.log = null; m.hit = []; m.moves = []; m.army = this.army.map(a => a.map(b => b.map(two))); m.booked = this.booked.map(a => a.slice()); m.open = this.open.slice(); m.score = this.score.slice(); m.hp = this.hp.map(a => a.slice());
+      m.pend = this.pend.map(e => ({ ...e, lock: e.lock ? twin.get(e.lock) || null : null })); m.zones = this.zones.map(q => ({ ...q })); m.p = this.p.map(p => ({ ...p, hand: p.hand.slice(), q: p.q.slice() })); return m;
+    }
+    find(id) { for (const a of this.army) for (const b of a) for (const u of b) if (u.id === id) return u; return null }
+    put(s, c, l, lock, z) {
+      const p = this.p[s]; p.spent += c.cost; p.plays++;
+      if (c.trick) p.tricks++; else { if (this.army[1 - s][l].length) p.answers++; else p.opens++; this.booked[s][l] += c.count }
+      const b = this.R.beat, t = c.trick ? this.t + this.R.trick : Math.ceil((this.t + this.R.settle - 2) / b) * b;
+      this.book({ t, s, c, l, lock, z, draw: true });
+      if (this.log) this.log.push({ t: this.t, k: 'play', s, id: c.id, l, lock: lock && lock.id, due: t });
+      return true;
+    }
+    book(e) { let i = this.pend.length; while (i > 0 && this.pend[i - 1].t > e.t) i--; this.pend.splice(i, 0, e); if (e.t < this.next) this.next = e.t }
+    refund(s, l, c) { const p = this.p[s]; if (this.R.back) { p.en = Math.min(this.R.cap * this.E, p.en + c.cost * this.E); p.spent -= c.cost } if (this.log) this.log.push({ t: this.t, k: 'late', s, l, id: c.id, back: this.R.back ? c.cost : 0 }) }
+    summon(u, c) { // a helper takes its place now and appears a second later, on the beat
+      const b = this.R.beat; this.booked[u.s][u.l]++; this.book({ t: Math.ceil((this.t + this.R.summon) / b) * b, s: u.s, c, l: u.l, lock: null, z: u.z, draw: false });
+    }
+    unit(c, s, l, z, g) { const hp = scale(c.hpM, z); return { id: ++this.uid, c, s, l, z, hp, max: hp, atk: scale(c.atkM, z), sh: scale(c.shieldM, z), start: this.t, end: INF, pulse: c.pulse ? this.t + c.pulse.step : INF, st: 0, fz: 0, live: true, g, d: 0, h: 0, on: false } }
+    touch(u) { if (!u.on) { u.on = true; this.hit.push(u) } }
+    dmg(u, n, why, by) { if (!u.live) return; this.touch(u); u.d += n; if (this.log) this.log.push({ t: this.t, k: 'dmg', u: u.id, s: u.s, l: u.l, n, why, by }) }
+    mend(u, n) { if (!u.live) return; this.touch(u); u.h += n }
+    ride(s, l, n, why, by) { this.hp[s][l] -= n; if (this.log) this.log.push({ t: this.t, k: 'ride', s, l, n, why, by }) } // side s loses ride health
+    front(s, l, n, why, by) { const f = this.army[1 - s][l]; if (f.length) this.dmg(f[0], n, why, by); else this.ride(1 - s, l, n * this.mul(), why, by) } // the front rival, or the ride when nobody stands there
+    halt(u, e, by) { // stunned or frozen: the fighter is paused, so its next ability comes that much later too
+      const old = Math.max(this.t, u.st, u.fz), k = e.op === 'freeze' ? 'fz' : 'st'; u[k] = Math.max(u[k], this.t + e.len);
+      const more = Math.max(u.st, u.fz) - old; if (more > 0 && u.pulse < INF) { const b = this.R.beat; u.pulse = Math.ceil((u.pulse + more) / b) * b }
+      if (this.log) this.log.push({ t: this.t, k: e.op, u: u.id, s: u.s, l: u.l, by });
+    }
+    effect(e, s, l, z, src, lock, by) {
+      const us = this.army[s][l], foe = this.army[1 - s][l], A = scale(e.amountM, z), tr = e.trigger === 'trick' || e.trigger === 'zone';
+      switch (e.op) {
+        case 'damage':
+          if (e.target === 'front_or_ride') this.front(s, l, A, e.trigger, by);
+          else if (lock) this.dmg(lock, A, 'trick', by);
+          else if (tr && !foe.length) this.ride(1 - s, l, A * this.mulr(), 'trick', by);
+          else if (AREA[e.target]) for (const u of foe) this.dmg(u, A, tr ? 'trick' : e.trigger, by);
+          break;
+        case 'encore': for (const u of us) this.mend(u, A); break;
+        case 'heal': for (const u of us) this.mend(u, A); break;
+        case 'push': { const u = lock || (tr ? null : foe[0]); if (u) this.moves.push([u, -1, by]); break }
+        case 'pull': if (lock) this.moves.push([lock, l, by]); break;
+        case 'freeze': case 'startle': if (lock) this.halt(lock, e, by); else if (AREA[e.target]) for (const u of foe) this.halt(u, e, by); else if (foe.length) this.halt(pickTarget(foe, e.target), e, by); break;
+        case 'spawn': case 'rebirth': this.summon(src, e.unit); break;
+        case 'crescendo': { const a = Math.min(scale(e.capM, z), src.atk + A); if (a > src.atk) { src.atk = a; if (this.log) this.log.push({ t: this.t, k: 'grow', u: src.id }) } break }
+      }
+    }
+    // adds up everything that happened to every fighter, then removes the knocked out ones; their last acts belong to the same moment
+    settle() {
+      while (this.hit.length) {
+        const list = this.hit, fin = []; this.hit = []; let any = false;
+        for (const u of list) { u.on = false; const d = Math.max(0, u.d - u.sh); u.sh = Math.max(0, u.sh - u.d); const low = u.hp - d; u.hp = Math.min(u.max, low + u.h); if (this.log && u.h && u.hp > low && u.hp > 0) this.log.push({ t: this.t, k: 'heal', u: u.id, n: u.hp - low }); u.d = u.h = 0; if (u.hp <= 0) { u.live = false; any = true; if (u.c.cast.finale) fin.push(u); if (this.log) this.log.push({ t: this.t, k: 'out', u: u.id, s: u.s, l: u.l, ko: true }) } }
+        if (any) for (let s = 0; s < 2; s++) for (let l = 0; l < 3; l++) { const a = this.army[s][l]; if (a.length && a.some(u => !u.live)) this.army[s][l] = a.filter(u => u.live) }
+        for (const u of fin) for (const e of u.c.cast.finale) this.effect(e, u.s, u.l, u.z, u, null, u.c.id);
+      }
+    }
+    dest(u) { let k = -1; for (let q = 0; q < 3; q++) if (q !== u.l && this.open[q] && (k < 0 || this.army[u.s][q].length < this.army[u.s][k].length)) k = q; return k } // a pushed fighter goes to the open stage with the fewest of its friends
+    resolve() {
+      const t = this.t, R = this.R, W0 = R.warm;
+      // ---- 1. cards and abilities
+      const due = [], fire = [];
+      while (this.pend.length && this.pend[0].t <= t) {
+        const e = this.pend.shift(), { s, c, l, z } = e;
+        if (e.draw) { const p = this.p[s]; if (p.q.length) p.hand.push(p.q.shift()) }
+        if (!c.trick) this.booked[s][l] -= c.count;
+        if (!this.open[l] && !c.wide) { if (e.draw) this.refund(s, l, c); continue }
+        if (c.trick) { due.push([e, null]); continue }
+        const g = ++this.uid; for (let i = 0; i < c.count; i++) { const u = this.unit(c, s, l, z, g); u.i = i; this.army[u.s][u.l].push(u); if (c.cast.entrance) due.push([e, u]); if (this.log) this.log.push({ t, k: 'in', u: u.id, s, l, id: c.id, i }) }
+      }
+      for (let l = 0; l < 3; l++) if (this.open[l]) for (let s = 0; s < 2; s++) { const a = this.army[s][l]; if (a.length > this.peak) this.peak = a.length; for (const u of a) if (t >= u.pulse && t >= u.st && t >= u.fz) { fire.push(u); u.pulse = t + u.c.pulse.step } }
+      for (const [e, u] of due) {
+        const { s, c, l, z } = e, lock = e.lock && e.lock.live ? e.lock : c.aimed || c.target === 'pull' ? pickTarget(this.army[1 - s][l], c.target === 'pull' ? 'strongest' : c.target) : null; // somebody who lands in this very moment on a stage that was empty is hit like anybody else
+        if (c.cast.zone) { // the same cloud or song again on the same stage starts afresh
+          const old = this.zones.findIndex(q => q.s === s && q.l === l && q.c === c); if (old >= 0) { const q = this.zones[old], a = t - q.t; if (q.e.op === 'damage' && a > 0 && a % q.e.step === 0) this.effect(q.e, s, l, q.z, null, null, c.id); this.zones.splice(old, 1) }
+          this.zones.push({ s, l, c, t, e: c.cast.zone[0], z }); if (this.log) this.log.push({ t, k: 'zone', s, l, id: c.id }); continue;
+        }
+        for (const fx of c.cast[c.trick ? 'trick' : 'entrance']) if (c.wide) { for (let k = 0; k < 3; k++) if (this.open[k]) this.effect(fx, s, k, z, u, null, c.id) } else this.effect(fx, s, l, z, u, lock, c.id);
+        if (this.log && c.trick) this.log.push({ t, k: 'cast', s, l, id: c.id, lock: lock && lock.id });
+      }
+      const amp = [[0, 0, 0], [0, 0, 0]];
+      if (this.zones.length) this.zones = this.zones.filter(q => {
+        const a = t - q.t; if (!this.open[q.l]) return false;
+        if (q.e.op === 'amp') { if (a < q.e.len) amp[q.s][q.l] = q.e.share * (q.z * 4) } else if (a && a <= q.e.len && a % q.e.step === 0) this.effect(q.e, q.s, q.l, q.z, null, null, q.c.id);
+        return a < q.e.len;
+      });
+      for (const u of fire) this.effect(u.c.pulse, u.s, u.l, u.z, u, null, u.c.id);
+      this.settle();
+      // ---- 2. hits: everybody hits from where they stand, whoever is in front, or the ride if nobody is
+      const blow = [], full = R.ampLv * 4, all = full * SHARE;
+      for (let l = 0; l < 3; l++) if (this.open[l]) for (let s = 0; s < 2; s++) {
+        const us = this.army[s][l]; if (!us.length) continue;
+        let au = null, top = 0, two = 0; for (const u of us) if (u.c.aura && t >= u.st && t >= u.fz) { const p = u.c.aura.share; if (p > top) { two = top; top = p; au = u } else if (p > two) two = p } // only the largest boost counts, and nobody boosts themselves
+        const foe = this.army[1 - s][l], m = this.mul(); let n = 0;
+        for (const u of us) {
+          const a = t - u.start; if (a < W0 || (a - W0) % SEC || t < u.st || t < u.fz) continue;
+          const h = u.atk + div(Math.max((u === au ? two : top) * full, amp[s][l]) * u.atk, all), free = !foe.length; n += h;
+          if (this.log && h) this.log.push({ t, k: 'swing', u: u.id, s, l, n: h, to: free ? 0 : foe[0].id, ride: free, eff: free ? h * m : h });
+        }
+        if (n) blow.push([s, l, n, foe[0], m]);
+      }
+      for (const [s, l, n, f, m] of blow) {
+        if (!f) { this.ride(1 - s, l, n * m, 'hit'); continue }
+        const cap = f.hp + f.sh; if (this.log && cap < n) for (const e of this.log) if (e.k === 'swing' && e.t === t && e.s === s && e.l === l) e.eff = div(e.n * cap, n);
+        this.dmg(f, n, 'hit');
+      }
+      this.settle();
+      // ---- 3. pushes and pulls: one move per fighter, a pull before a push
+      if (this.moves.length) {
+        // Keep the source of the chosen move so a preview can show just its own card's effects.
+        const go = new Map(); for (const move of this.moves) { const [u, k] = move; if (u.live && (k >= 0 || !go.has(u))) go.set(u, move) } this.moves = [];
+        for (const [u, to, by] of [...go.values()].sort((a, b) => a[0].id - b[0].id)) {
+          const k = to < 0 ? this.dest(u) : to; if (k < 0 || k === u.l || !this.open[k] || !this.open[u.l]) { if (this.log && k !== u.l) this.log.push({ t, k: 'stuck', u: u.id, s: u.s, l: u.l, by }); continue }
+          const from = u.l, a = this.army[u.s]; a[from] = a[from].filter(x => x !== u); u.l = k; this.army[u.s][u.l].push(u); if (this.log) this.log.push({ t, k: 'move', u: u.id, s: u.s, l: k, from, by });
+        }
+      }
+      // ---- 4. rides
+      const was = this.first; for (let l = 0; l < 3; l++) if (this.open[l]) {
+        const a = this.hp[0][l] <= 0, b = this.hp[1][l] <= 0; if (!a && !b) continue;
+        this.open[l] = false; if (a) { this.hp[0][l] = 0; this.score[1]++ } if (b) { this.hp[1][l] = 0; this.score[0]++ } if (!this.first) this.first = t;
+        if (this.log) this.log.push({ t, k: 'close', w: a && b ? 2 : a ? 1 : 0, l });
+        for (let s = 0; s < 2; s++) { for (const u of this.army[s][l]) u.live = false; this.army[s][l] = [] }
+        this.zones = this.zones.filter(q => q.l !== l);
+      }
+      if (!was && this.first && this.score[0] !== this.score[1]) this.leader = this.score[1] > this.score[0] ? 1 : 0;
+      this.next = this.when();
+    }
+    // when does something happen next? Answered from the state alone, so a match loaded at any moment goes on exactly like the one that never stopped
+    when() {
+      const t = this.t, W0 = this.R.warm; let n = this.pend.length ? this.pend[0].t : INF;
+      for (const a of this.army) for (const b of a) for (const u of b) { const q = t - u.start, h = q < W0 ? u.start + W0 : t + SEC - (q - W0) % SEC; if (h < n) n = h; if (u.pulse < n) n = Math.max(t + 1, u.pulse) }
+      for (const q of this.zones) { const h = q.e.op === 'amp' ? q.t + q.e.len : t + q.e.step - (t - q.t) % q.e.step; if (h < n) n = Math.max(t + 1, h) }
+      return n;
+    }
+    tick(to) { // advances to time `to` and resolves everything due on the way
+      while (this.win === null && this.t < to) {
+        const R = this.R; let n = Math.min(to, this.next, this.t < R.end ? R.end : INF);
+        if (R.eSteps) for (const [a] of R.eSteps) if (this.t < a && a < n) n = a;
+        const dt = (n - this.t) * this.energyRate(), c = R.cap * this.E; for (const p of this.p) { p.en += dt; if (p.en > c) { p.leak += p.en - c; p.en = c } }
+        this.t = n; if (n >= this.next) this.resolve(); this.judge();
+      }
+    }
+    left(s) { let v = 0; for (let l = 0; l < 3; l++) if (this.open[l]) v += Math.max(1, div(this.hp[s][l], SHOW)); return v } // ride health left, exactly as the screen shows it
+    // more broken rides win; if that is equal, more ride health left; if that is equal too, a draw
+    judge() {
+      const [x, y] = this.score, over = Math.max(x, y) >= this.R.need; if (this.win !== null || !over && this.t < this.R.end) return;
+      const d = x - y || this.left(0) - this.left(1); this.win = d > 0 ? 0 : d < 0 ? 1 : -1; this.why = over ? 'two' : 'limit'; this.by = x !== y ? 'rides' : d ? 'health' : 'equal';
+    }
+  }
+  // ---- the wire (CONTRACT.md, section 4)
+  const n01 = b => b ? 1 : 0;
+  // everything about a match that both players may see, as plain numbers. A checksum over the same numbers tells a drift
+  function save(m) {
+    const w = { v: 1, t: m.t, uid: m.uid, max: m.max[0], hp: m.hp.map(a => a.slice()), open: m.open.map(n01), broken: m.score.slice(), army: [], pend: [], zones: [] };
+    for (const a of m.army) for (const b of a) for (const u of b) w.army.push([u.id, u.c.n, u.s, u.l, levelOf(u.z), u.hp, u.max, u.atk, u.sh, u.start, u.pulse < INF ? u.pulse : -1, u.st, u.fz, u.g, u.i]);
+    for (const e of m.pend) w.pend.push([e.t, e.s, e.c.n, e.l, levelOf(e.z), e.lock && e.lock.live ? e.lock.id : 0, n01(e.draw)]);
+    for (const q of m.zones) w.zones.push([q.s, q.l, q.c.n, q.t, levelOf(q.z)]);
+    w.sum = check(w); return w;
+  }
+  const check = w => hash(w.t, w.uid, w.max, ...w.hp.flat(), ...w.open, ...w.broken, ...w.army.flat(), ...w.pend.flat(), ...w.zones.flat());
+  const sum = m => save(m).sum;
+  /* A match from the server's `rides`, at any tick. It goes on exactly like the one that never stopped.
+     own: what only this player knows: {me: 0 or 1, energy: whole points, units: what is there of the next one, 0 to 2,799, hand: [cards], queue: [the cards behind it, as far as they are known], levels: {card: level}}.
+     Cards are keys or public numbers; a card nobody knows yet is null. The other player's hand and Energy stay unknown: only order() plays for them. rules: what differs from RULES (MODES below) */
+  function load(w, C, own, rules) {
+    const m = Object.create(Match.prototype), key = x => { const c = x === null || x === undefined ? null : cardOf(C, x); return c && c.id }, z = lv => HP + m.R.lvStep * (lv - 1);
+    m.blank(C, { ...RULES, ...rules }); m.t = w.t; m.uid = w.uid; m.max = [w.max, w.max]; m.hp = w.hp.map(a => a.slice()); m.open = w.open.map(x => !!x); m.score = w.broken.slice();
+    for (const [id, n, s, l, lv, hp, max, atk, sh, start, pulse, st, fz, g, i] of w.army) m.army[s][l].push({ id, c: numbered(C, n), s, l, z: z(lv), hp, max, atk, sh, start, end: INF, pulse: pulse < 0 ? INF : pulse, st, fz, live: true, g, d: 0, h: 0, on: false, i });
+    for (const [t, s, n, l, lv, lock, draw] of w.pend) { const c = numbered(C, n); m.pend.push({ t, s, c, l, lock: lock ? m.find(lock) : null, z: z(lv), draw: !!draw }); if (!c.trick) m.booked[s][l] += c.count }
+    for (const [s, l, n, t, lv] of w.zones) { const c = numbered(C, n); m.zones.push({ s, l, c, t, e: c.cast.zone[0], z: z(lv) }) }
+    m.p = [0, 1].map(s => {
+      const p = { hand: [], q: [], en: 0, spent: 0, plays: 0, tricks: 0, leak: 0, lv: {}, avg: 0, opens: 0, answers: 0, hidden: true }; if (!own || own.me !== s) return p;
+      p.hidden = false; p.hand = own.hand.map(key); p.q = (own.queue || []).map(key); while (p.hand.length + p.q.length < DECK) p.q.push(null);
+      // The server includes the fraction of a tick on the wire. A tick in Double Energy is 200 of those units, never 100.
+      const rate = m.energyRate();
+      p.en = own.energy * m.E + Math.floor((own.units || 0) / (100 * rate)) * rate;
+      for (const [id, lv] of Object.entries(own.levels || {})) { const c = cardOf(C, /^\d+$/.test(id) ? +id : id); if (c) p.lv[c.id] = lv } return p;
+    });
+    if (m.score[0] !== m.score[1] && !(m.score[0] && m.score[1])) m.leader = m.score[1] > m.score[0] ? 1 : 0;
+    m.next = m.when(); m.judge(); return m;
+  }
+  // the friendly modes, as rules on top of RULES. sudden: the first broken ride wins. double: Energy comes twice as fast and the bar starts empty
+  const MODES = { sudden: { need: 1 }, double: { start: 0, eSteps: [[0, 2]] } };
+  const API = { HP, SEC, SHOW, INF, RULES, MODES, rng, hash, scale, levelOf, compile, at, numbered, pickTarget, Match, AREA, load, save, sum, check };
+  if (root) root.Core = API; else module.exports = API;
+})(typeof R !== 'undefined' ? R : null);
+
+(function hostInPage() {
+    const K = R.Core, C = K.compile(R.CARDS), ids = Object.keys(C), harness = window.__harness, SEATS = ["Blue", "Red"];
+    const DECK = ["rocket_rabbit", "bruno_the_bear", "beach_ball_crew", "piano_llama", "balloon_vendor", "popcorn_blast", "water_balloon", "encore_flowers"];
+    let match = null, o = null, startedAt = 0, ahead = 0, timer = 0, lastSnapshot = 0, next = 0, rnd = Math.random, steps = 0, alarm = null, sent = 0, over = false;
+    const events = [], receipts = new Map(), line = { lag: 0, jitter: 0, lost: 0, cut: false, free: [0, 0], queue: [[], []] };
+    const host = window.rideHost = { K, C, teach: null, heldAt: null, frames: 0, dropped: 0, plays: [], sums: [], line, get match() { return match; }, get events() { return events; } };
+    const hub = () => harness.connections.filter(c => String(c.url || "").includes("/api/ws/rivals-match")).at(-1);
+    const ms = () => over ? match.t * 100 : host.heldAt !== null ? host.heldAt : Math.max(0, Date.now() - startedAt + ahead);
+    const numberOf = id => C[id].n;
+    /* one ordered wire each way, as a socket is */
+    const carry = (way, run, sure) => {
+        if (line.cut || !sure && rnd() < line.lost) { host.dropped += 1; return; }
+        const at = Math.max(line.free[way], performance.now() + line.lag + rnd() * line.jitter); line.free[way] = at;
+        const wait = at - performance.now(), queue = line.queue[way]; queue.push(run); // (two timers of nearly one moment may fire the wrong way round: each takes whatever is first in the line)
+        if (wait < 1 && queue.length === 1) queue.shift()(); else setTimeout(() => queue.shift()?.(), Math.max(0, wait));
+    };
+    const say = (name, payload, sure) => {
+        const connection = hub(); if (!connection) return; let body = payload; if (alarm) { body = alarm(name, payload); if (body === null) return; }
+        carry(1, () => { if (hub() === connection && connection.state === "Connected") { host.frames += 1; void connection.emit(name, body); } }, sure);
+    };
+    /* numbered as RivalsRidesEngine.EventViewHighWater does: a viewer's own sequence has no holes where a command of the
+       other seat was left out, and a rival's draw is told without its card */
+    const PRIVATE = ["CommandAccepted", "CommandRejected", "EnergyChanged"]; let high = 0;
+    const emit = (kind, more = {}) => {
+        const e = { Sequence: 0, TimeMs: match ? match.t * 100 : 0, Kind: kind, Seat: null, StageId: null, InstanceId: null, CardId: null, ActKey: null, Amount: 0, Detail: null, CommandId: null, Level: 0, ...more }, other = e.Seat === SEATS[1 - o.me];
+        e.Sequence = other && PRIVATE.includes(kind) ? high : ++high; if (other) { e.CommandId = null; if (kind === "CardDrawn") e.CardId = null; } events.push(e);
+    };
+    /* what the viewer may see of the ledger: a rival's commands are not in it */
+    const seen = () => events.filter(e => !(e.Seat === SEATS[1 - o.me] && PRIVATE.includes(e.Kind)));
+    host.snapshot = () => {
+        const p = match.p[o.me], units = p.en % match.E * 100, half = side => side === o.me ? {
+            Seat: SEATS[side], ExactEnergy: Math.floor(p.en / match.E), EnergyUnitsRemainder: match.win === null && p.en < match.R.cap * match.E ? units : 0, Hand: p.hand.map(numberOf),
+            NextPreview: p.q.length ? numberOf(p.q[0]) : null, Ovations: match.score[side], PendingDraws: match.pend.filter(e => e.draw && e.s === side).map((e, i) => ({ DueAtMs: e.t * 100, PlaySequence: i + 1, BlockedNotified: false })), NextAfterPreview: p.q.length > 1 ? numberOf(p.q[1]) : null,
+        } : { Seat: SEATS[side], ExactEnergy: null, EnergyUnitsRemainder: null, Hand: null, NextPreview: null, Ovations: match.score[side], PendingDraws: null, NextAfterPreview: null };
+        const winner = match.win === null ? "None" : match.win < 0 ? "Draw" : SEATS[match.win], reason = match.win === null ? "None" : match.why === "two" ? "SecondOvation" : match.by === "rides" ? "RegulationOvations" : match.by === "health" ? "FinalTiebreak" : "TrueDraw";
+        const intents = []; for (const id of p.hand) for (let l = 0; l < 3; l++) if (match.can(o.me, id, l)) intents.push({ CardId: numberOf(id), StageId: l, TargetInstanceId: null });
+        const at = ms(), now = Date.now(), order = [...p.hand, ...p.q];
+        return {
+            Match: {
+                MatchId: o.id, TimeMs: at, LastEventSequence: high, Overtime: false, Ended: match.win !== null, Winner: winner, EndReason: reason, Blue: half(0), Red: half(1),
+                Stages: [0, 1, 2].map(l => ({ StageId: l, IsOpen: match.open[l], Winner: null, ContestedAtCrowd: false, BlueHypeMilli: match.max[1] - match.hp[1][l], RedHypeMilli: match.max[0] - match.hp[0][l], BlueHypeRemainder: 0, RedHypeRemainder: 0, BlueContestDeltaMilli: 0, RedContestDeltaMilli: 0, BlueContestRemainder: 0, RedContestRemainder: 0, BlueOverflowMilli: 0, RedOverflowMilli: 0 })),
+                Acts: [], Zones: [], PendingTricks: [],
+            },
+            ServerUnixMs: now, MatchCommitment: "sha256:rides", ViewerPermutation: o.order[o.me].map(numberOf), ViewerLevels: o.order[o.me].map(id => match.p[o.me].lv[id]), IsFinal: match.win !== null, Winner: winner, EndReason: match.win === null ? "none" : reason,
+            SelfLifecycle: { Connected: true, LastActivityAtMs: at, AfkDeadlineAtMs: null, DisconnectedAtMs: null, DisconnectGraceEndsAtMs: null }, CrowdMilliHype: match.max[0], EnergyCap: 10, RegulationMs: 300000, OvertimeEndMs: 300000, EnergyUnitDenominator: 2800, EnergyPhaseMultipliers: [1, 1, 1],
+            ReleaseIdentity: null, LegalIntents: intents, TargetableIntents: intents, CoachOverlay: host.teach ? host.teach.coach() : o.coach || null, Paused: null, MatchTimeAtUnixMs: now, MatchRules: "rides", Rides: { ...K.save(match) }, _order: undefined && order,
+        };
+    };
+    const window_ = after => ({ AfterSequence: after, ThroughSequence: high });
+    const tell = () => {
+        const from = sent, fresh = seen().filter(e => e.Sequence > from); sent = high; if (fresh.length) say("Events", fresh);
+        lastSnapshot = performance.now(); say("Snapshot", host.snapshot()); host.sums.push([match.t, K.sum(match)]);
+    };
+    const settle = () => {                                   // the ledger's own entries of the ticks that have just been resolved
+        let told = false;
+        for (const e of match.log.splice(0)) {
+            if (e.k === "close") { for (const s of e.w === 2 ? [0, 1] : [e.w]) emit("StageWon", { TimeMs: e.t * 100, Seat: SEATS[s], StageId: e.l }); told = true; }
+        }
+        for (const at of [900, 1050, 1200]) if (match.t >= at && steps < at) { steps = at; emit("PhaseChanged", { TimeMs: at * 100, Amount: match.mulAt(at), Detail: "ride_hits" }); told = true; }
+        if (match.win !== null && !over) { over = true; emit("MatchEnded", { Detail: `winner=${match.win};reason=${match.why}` }); told = true; }
+        return told;
+    };
+    const run = () => {
+        if (over) return false; const to = Math.min(match.R.end, Math.floor(ms() / 100)); let told = false;
+        const drawn = match.pend.filter(e => e.draw && e.t <= to).map(e => [e.t, e.s]), hands = match.p.map(p => p.hand.slice());
+        match.tick(to);
+        for (const [t, s] of drawn) { const id = match.p[s].hand.find(x => !hands[s].includes(x)); if (id) { hands[s].push(id); emit("CardDrawn", { TimeMs: t * 100, Seat: SEATS[s], CardId: numberOf(id) }); told = true; } }
+        told = settle() || told;
+        return !over && host.teach && host.teach.step() || told;
+    };
+    host.play = (side, card, stage, target, commandId = `host-${host.plays.length}`) => {
+        if (receipts.has(side + commandId)) return receipts.get(side + commandId);
+        run(); const c = K.numbered(C, Number(card)), aim = target ? match.find(Number(target)) : undefined; let detail = null, status = "Accepted";
+        if (match.win !== null) status = "MatchEnded"; else if (!c || !match.p[side].hand.includes(c.id)) status = "CardNotInHand"; else if (c.cost * match.E > match.p[side].en) status = "InsufficientEnergy";
+        else if (!(stage >= 0 && stage < 3)) status = "InvalidStage"; else if (!match.can(side, c.id, stage)) { status = "InvalidStage"; detail = match.open[stage] ? "nobody_to_help" : "stage_closed"; }
+        else if (target && c.aimed && (!aim || aim.s === side || aim.l !== stage)) { status = "InvalidTarget"; detail = "target_gone"; }
+        if (status === "Accepted" && host.teach && side === o.me && !host.teach.guard(c, stage)) { status = "IllegalPlay"; detail = "lesson"; }
+        host.plays.push({ t: match.t, side, card: Number(card), stage, target: target || null, status, detail });
+        const receipt = { Status: status, CommandId: commandId, Sequence: host.plays.length, Detail: detail }; receipts.set(side + commandId, receipt);
+        if (status !== "Accepted") return receipt;
+        /* the server reads its clock once for a whole command (State.TimeMs): a second reading, on a busy machine already in the next tick, would tell a play a tick later than it was made */
+        const at = Math.min(ms(), match.t * 100 + 99), lock = aim || match.targets(side, c, stage)[0]; emit("CommandAccepted", { TimeMs: at, Seat: SEATS[side], StageId: stage, CardId: c.n, CommandId: commandId });
+        match.play(side, c.id, stage, c.aimed && aim || undefined); match.log.length = 0;
+        emit("CardPlayed", { TimeMs: at, Seat: SEATS[side], StageId: stage, InstanceId: (c.aimed || c.target === "pull") && lock ? lock.id : null, CardId: c.n, Amount: c.cost, CommandId: commandId, Level: match.p[side].lv[c.id] });
+        host.teach?.played(side, c, stage); tell();
+        return receipt;
+    };
+    const rival = () => {
+        const side = 1 - o.me, now = performance.now(); if (over || o.rival === "none" || now < next) return; next = now + 1200 + rnd() * 2600;
+        const can = []; for (const id of match.p[side].hand) for (let l = 0; l < 3; l++) if (match.can(side, id, l)) can.push([id, l]);
+        if (can.length && (o.rival === "eager" || match.energy(side) > 5 || rnd() < 0.4)) { const [id, l] = can[Math.floor(rnd() * can.length)]; host.play(side, C[id].n, l, 0); }
+    };
+    host.hold = yes => { if (yes === (host.heldAt !== null)) return; if (yes) host.heldAt = match.t * 100; else { startedAt = Date.now() + ahead - host.heldAt; host.heldAt = null; } };
+    host.link = more => Object.assign(line, more);
+    host.mangle = fn => { alarm = fn; };
+    host.advance = ticks => { ahead += ticks * 100; if (run()) tell(); else say("Snapshot", host.snapshot()); return match.t; };
+    host.state = () => ({ t: match.t, sum: K.sum(match), energy: match.energy(o.me), hand: match.p[o.me].hand.map(numberOf), win: match.win, score: match.score.slice(), hp: match.hp.map(a => a.slice()), army: match.army.map(a => a.map(b => b.map(u => ({ id: u.id, card: u.c.n, hp: u.hp, max: u.max })))) });
+    host.stop = () => { clearInterval(timer); match = null; }; // (a next match's join is answered by its own state only)
+    host.start = options => {
+        /* a second match on the same page is a match of its own: its events count from one, its clock from its start */
+        clearInterval(timer); events.length = 0; receipts.clear(); host.plays.length = host.sums.length = 0; high = sent = steps = 0; over = false; host.heldAt = null; line.free = [0, 0];
+        o = { me: 0, id: "", levels: 9, seed: 1, rival: "random", beat: 2500, ...options }; rnd = K.rng(K.hash("ride-host", o.seed)); o.id ||= String(window.HypeRivalsMatch?.viewState?.()?.matchId || RR.Match._summary?.match_id || "");
+        const deal = () => { for (; ;) { const list = ids.slice(); for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } const d = list.slice(0, 8); if (d.filter(id => !C[id].trick).length >= 3) return d; } };
+        const deck = d => d === "deal" ? deal() : (d || DECK).map(x => K.at ? (typeof x === "number" ? K.numbered(C, x).id : x) : x), levels = Array.isArray(o.levels) ? o.levels : [o.levels, o.levels];
+        o.order = [deck(o.decks?.[0]), deck(o.decks?.[1])];
+        match = new K.Match(C, { ...K.RULES, ...(o.rules || {}) }, { order: o.order[0], deck: o.order[0], level: levels[0] }, { order: o.order[1], deck: o.order[1], level: levels[1] }); match.log = [];
+        if (o.ride) { match.max = [o.ride, o.ride]; match.hp = [[o.ride, o.ride, o.ride], [o.ride, o.ride, o.ride]]; }
+        o.order = match.p.map(p => [...p.hand, ...p.q]); startedAt = Date.now(); ahead = (o.from || 0) * 100; Object.assign(line, { lag: o.lag || 0, jitter: o.jitter || 0, lost: 0, cut: false });
+        if (o.prepare) o.prepare(match); // a match somebody comes back to
+        emit("PhaseChanged", { Amount: 1, Detail: "opening_act" }); run(); sent = high;
+        say("Resume", { Snapshot: host.snapshot(), Events: seen(), EventWindow: window_(0) }, true); line.lost = o.lost || 0;
+        next = performance.now() + (o.rivalWaits ?? 1500);
+        timer = setInterval(() => { if (run()) tell(); else if (performance.now() - lastSnapshot > o.beat && !over) { lastSnapshot = performance.now(); say("Snapshot", host.snapshot()); host.sums.push([match.t, K.sum(match)]); } rival(); }, 50);
+        return host.state();
+    };
+    /* the hub's own answers: a join is answered with the whole state, a play with its receipt */
+    const build = window.signalR.HubConnectionBuilder.prototype.build;
+    window.signalR.HubConnectionBuilder.prototype.build = function () {
+        const connection = build.call(this), invoke = connection.invoke.bind(connection); if (!String(connection.url || "").includes("/api/ws/rivals-match")) return connection;
+        connection.invoke = async (method, ...args) => {
+            if (!match) return invoke(method, ...args);
+            if (method === "PlayCard") {
+                connection.invocations.push({ ordinal: connection.invocations.length + 1, method, args: structuredClone(args), atUnixMs: Date.now(), atMonotonicMs: performance.now() });
+                const c = args[1] || {}, read = name => c[name] ?? c[name[0].toLowerCase() + name.slice(1)];
+                carry(0, () => { const receipt = host.play(o.me, read("CardId"), Number(read("StageId")), read("TargetInstanceId"), String(read("CommandId"))); if (receipt.Status === "Accepted") say("CommandAccepted", receipt); else say("CommandRejected", { MatchId: o.id, Code: "rivals.match.command_rejected", CommandId: receipt.CommandId, Status: receipt.Status, Detail: receipt.Detail }); });
+                return null;
+            }
+            const answer = await invoke(method, ...args);
+            if (method === "JoinMatch") { const after = Number(args[1]) || 0; run(); sent = high; say("Resume", { Snapshot: host.snapshot(), Events: seen().filter(e => e.Sequence > after), EventWindow: window_(after) }, true); }
+            return answer;
+        };
+        return connection;
+    };
+})(); }; if (window.signalR) boot(); else addEventListener("DOMContentLoaded", boot, { once: true }); })();
+(() => { const boot = function lessonInPage() {
+    const host = rideHost, { C, K } = host, LEFT = 0, MIDDLE = 1, RIGHT = 2;
+    const DEAL = ["bruno_the_bear", "confetti_kid", "beach_ball_crew", "balloon_vendor", "spotlight_flick", "sir_slothington", "rocket_rabbit", "popcorn_blast"];
+    const RIVAL = ["rocket_rabbit", "squeaky_mouse", "ferret_duo", "balloon_vendor", "beach_ball_crew", "bruno_the_bear", "confetti_kid", "sir_slothington"];
+    const LAST = { rocket_rabbit: LEFT, squeaky_mouse: RIGHT, ferret_duo: LEFT, balloon_vendor: RIGHT };
+    let red = [], blue = [], held = false, brokeAt = null, playing = false;
+    const land = t => Math.ceil((t + 3) / 5) * 5, m = () => host.match, fighters = () => m().p[0].hand.map(id => C[id]).filter(c => !c.trick);
+    const best = () => fighters().filter(c => c.cost <= m().energy(0) + 1e-6).sort((a, b) => b.cost - a.cost)[0];
+    const read = () => {
+        if (!blue.length) return "m1"; if (m().open[MIDDLE]) return "m2"; brokeAt ??= m().t;
+        const stop = red[0] && blue.find(p => p.l === LEFT && !p.c.trick && p.t >= red[0].t); if (!stop) return "m5";
+        const trick = red[1] && blue.find(p => p.l === RIGHT && p.c.trick && p.t >= red[1].t); if (!trick) return "m6";
+        const win = red[3] && blue.find(p => p.l === LEFT && !p.c.trick && p.t >= red[3].t); return win ? "m8" : "m7";
+    };
+    const askAt = beat => beat === "m1" ? 0 : beat === "m5" && red[0] ? land(red[0].t) + 11 : beat === "m6" && red[1] ? land(red[1].t) + 11 : beat === "m7" && red[3] ? Math.max(land(red[2].t), land(red[3].t)) + 2 : null;
+    const asked = beat => { const at = askAt(beat); return at !== null && m().t >= at; };
+    const closed = beat => (beat === "m5" || beat === "m7") && !m().open[LEFT] || beat === "m6" && !m().open[RIGHT];
+    const allows = (c, l, beat = read()) => beat === "m1" || beat === "m2" ? !c.trick && l === MIDDLE : beat === "m8" || closed(beat) ? true
+        : beat === "m6" ? (asked(beat) ? c.trick && l === RIGHT : !c.trick && l === LEFT) : asked(beat) && !c.trick && l === LEFT;
+    const payable = beat => m().p[0].hand.some(id => [0, 1, 2].some(l => m().can(0, id, l) && allows(C[id], l, beat)));
+    const answered = (l, trick, from) => blue.find(p => p.l === l && p.c.trick === trick && p.t >= from).t;
+    const plan = beat => beat === "m5" && red.length === 0 ? { t: brokeAt + 15, id: RIVAL[0] } : beat === "m6" && red.length === 1 ? { t: answered(LEFT, false, red[0].t) + 25, id: RIVAL[1] }
+        : beat === "m7" && red.length === 2 ? { t: Math.max(answered(RIGHT, true, red[1].t) + 10, best() ? 0 : m().t + 1), id: RIVAL[2] } : beat === "m7" && red.length === 3 ? { t: red[2].t, id: RIVAL[3] } : null;
+    /* the earliest moment a hold can begin, in ms: the client's clock never runs past it (hold_horizon_ms) */
+    const horizon = beat => {
+        const at = askAt(beat); if (at !== null && at > m().t) return at * 100; if (at !== null || beat === "m8") return null;
+        if (beat === "m2") { const c = m().copy(); while (c.open[MIDDLE] && c.t < m().t + 600) c.tick(c.t + 1); return c.open[MIDDLE] ? null : (land(c.t + 15) + 11) * 100; }
+        const next = plan(beat); return next ? (land(Math.max(m().t, next.t)) + (beat === "m7" ? 2 : 11)) * 100 : null;
+    };
+    host.teach = {
+        guard: (c, l) => allows(c, l),
+        played(side, c, l) { (side ? red : blue).push({ t: m().t, c, l }); if (!side && held) { held = false; host.hold(false); } },
+        step() {
+            if (playing) return false; const beat = read(), next = plan(beat);
+            if (!held && next && m().t >= next.t && m().can(1, next.id, LAST[next.id])) { playing = true; host.play(1, C[next.id].n, LAST[next.id], 0); playing = false; return host.teach.step() || true; }
+            if (!held && !closed(beat) && asked(beat) && payable(beat)) { held = true; host.hold(true); return true; }
+            return false;
+        },
+        coach() {
+            const beat = read(), now = asked(beat) && !closed(beat), flick = m().p[0].hand.includes("spotlight_flick") ? C.spotlight_flick : m().p[0].hand.map(id => C[id]).find(c => c.trick);
+            const card = beat === "m1" || beat === "m2" || now && beat !== "m6" && beat !== "m8" ? best() : now && beat === "m6" ? flick : null;
+            return {
+                TutorialId: "first_show", StepId: "tutorial_first_show", Lesson: 1, TitleKey: "", BodyKey: "", PromptKey: { m1: "rivals.rides.first.drag", m2: "rivals.rides.first.more", m5: "rivals.rides.first." + (now ? "stop" : "broke"), m6: now ? "rivals.rides.first.trick" : "", m7: now ? "rivals.rides.first.win" : "" }[beat] || "",
+                SuggestedCardId: card ? card.n : null, SuggestedStageId: card ? { m1: MIDDLE, m2: MIDDLE, m5: LEFT, m6: RIGHT, m7: LEFT }[beat] : null, SuggestedTargetInstanceId: null, AvoidStageId: null, CompletionType: "match_win", Completed: m().win === 0, ActiveCueId: "",
+                Beat: beat, Held: held, ClockRunning: !held, ClockZeroMs: 0, EnergyRunning: !held, LockedStageId: null, Staging: "rides_first_show_v1", HoldHorizonMs: held ? null : horizon(beat),
+            };
+        },
+    };
+    host.lesson = () => ({ beat: read(), held, t: m().t, win: m().win, score: m().score.slice(), energy: m().energy(0), hand: m().p[0].hand.map(id => C[id].n), blue: blue.map(p => [p.t, p.c.id, p.l]), red: red.map(p => [p.t, p.c.id, p.l]), refused: host.plays.filter(p => p.status !== "Accepted").length });
+    /* the lesson as it stands, for a page that is loaded again: startLesson({ kept }) goes on from there */
+    host.keep = () => JSON.stringify({ t: m().t, held, brokeAt, plays: [...blue.map(p => [p.t, 0, p.c.id, p.l]), ...red.map(p => [p.t, 1, p.c.id, p.l])].sort((a, b) => a[0] - b[0]) });
+    host.startLesson = ({ kept, ...given } = {}) => {
+        const was = kept ? JSON.parse(kept) : null;
+        return host.start({ decks: [DEAL, RIVAL], levels: 1, me: 0, rival: "none", ride: 5600, ...given, ...(was ? { from: was.t, prepare(match) {
+            for (const [t, side, id, l] of was.plays) { match.tick(t); match.play(side, id, l); (side ? red : blue).push({ t, c: C[id], l }); }
+            match.tick(was.t); match.log.length = 0; brokeAt = was.brokeAt; held = was.held; if (held) host.heldAt = was.t * 100;
+        } } : {}) });
+    };
+}; if (window.rideHost) boot(); else addEventListener("DOMContentLoaded", boot, { once: true }); })();
