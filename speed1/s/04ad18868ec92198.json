@@ -1,0 +1,1652 @@
+{
+  "version": "hype.v2",
+  "notes": "Production 52-card launch pack. {l1,l15} appears ONLY on hype-shaped values (rate, burst, crowd pop, amp rate, crescendo step/cap, spawned-unit rate); every time-shaped value (Show Time, Cut/Encore/Shield seconds, durations, intervals) is a plain number and never scales. Crews carry per-member stats. Encore never exceeds printed Show Time.",
+  "cards": [
+    {
+      "specNumber": 1,
+      "id": "rocket_rabbit",
+      "name": "Rocket Rabbit",
+      "type": "performer",
+      "rarity": "common",
+      "cost": 2,
+      "arena": 1,
+      "hypePerSecond": {
+        "l1": 2.0,
+        "l15": 3.2
+      },
+      "showTimeSeconds": 9,
+      "burst": {
+        "l1": 4,
+        "l15": 6.4
+      },
+      "textEn": "Entrance: Gain +4 Hype. Pumps 2/s for 9s.",
+      "crAncestor": "Goblins",
+      "hardAnsweredBy": [
+        "water_balloon",
+        "startle_horn",
+        "spotlight_flick",
+        "popcorn_blast"
+      ]
+    },
+    {
+      "specNumber": 2,
+      "id": "bruno_the_bear",
+      "name": "Bruno the Bear",
+      "type": "performer",
+      "rarity": "common",
+      "cost": 3,
+      "arena": 1,
+      "hypePerSecond": {
+        "l1": 2.8,
+        "l15": 4.48
+      },
+      "showTimeSeconds": 12,
+      "textEn": "Pumps 2.8/s for 12s.",
+      "crAncestor": "Knight",
+      "hardAnsweredBy": [
+        "popcorn_blast",
+        "water_balloon",
+        "big_splash"
+      ]
+    },
+    {
+      "specNumber": 3,
+      "id": "beach_ball_crew",
+      "name": "Beach Ball Crew",
+      "type": "performer",
+      "rarity": "common",
+      "cost": 3,
+      "arena": 1,
+      "crew": 3,
+      "hypePerSecond": {
+        "l1": 2.3,
+        "l15": 3.68
+      },
+      "showTimeSeconds": 5,
+      "textEn": "Crew of 3. Each ball pumps 2.3/s for 5s. An aimed Trick hits only one member.",
+      "crAncestor": "Skeleton Army",
+      "hardAnsweredBy": [
+        "popcorn_blast",
+        "stink_cloud",
+        "grand_parade"
+      ]
+    },
+    {
+      "specNumber": 4,
+      "id": "piano_llama",
+      "name": "Piano Llama",
+      "type": "performer",
+      "rarity": "common",
+      "cost": 4,
+      "arena": 3,
+      "hypePerSecond": {
+        "l1": 4.3,
+        "l15": 6.88
+      },
+      "showTimeSeconds": 12,
+      "textEn": "Pumps 4.3/s for 12s.",
+      "crAncestor": "Musketeer",
+      "hardAnsweredBy": [
+        "water_balloon",
+        "big_splash",
+        "freeze_pop"
+      ]
+    },
+    {
+      "specNumber": 5,
+      "id": "sir_slothington",
+      "name": "Sir Slothington",
+      "type": "performer",
+      "rarity": "common",
+      "cost": 5,
+      "arena": 1,
+      "huge": true,
+      "hypePerSecond": {
+        "l1": 4.1,
+        "l15": 6.56
+      },
+      "showTimeSeconds": 16,
+      "textEn": "Huge: can't be moved. Pumps 4.1/s for 16s.",
+      "crAncestor": "Giant",
+      "hardAnsweredBy": [
+        "popcorn_blast",
+        "freeze_pop",
+        "big_splash"
+      ]
+    },
+    {
+      "specNumber": 6,
+      "id": "balloon_vendor",
+      "name": "Balloon Vendor",
+      "type": "performer",
+      "rarity": "common",
+      "cost": 3,
+      "arena": 1,
+      "hypePerSecond": {
+        "l1": 2.3,
+        "l15": 3.68
+      },
+      "showTimeSeconds": 12,
+      "effects": [
+        {
+          "op": "amp_aura",
+          "ratePlus": {
+            "l1": 1.2,
+            "l15": 1.92
+          },
+          "who": "other_friendly_performers_here"
+        }
+      ],
+      "textEn": "Pumps 2.3/s for 12s. Amp: while it performs, your other Performers on this stage gain +1.2/s each.",
+      "crAncestor": "(walking Rage)",
+      "hardAnsweredBy": [
+        "spotlight_flick",
+        "water_balloon",
+        "big_splash"
+      ]
+    },
+    {
+      "specNumber": 7,
+      "id": "water_balloon",
+      "name": "Water Balloon",
+      "type": "trick",
+      "rarity": "common",
+      "cost": 2,
+      "arena": 3,
+      "aim": "unit",
+      "target_relation": "rival",
+      "target_types": [
+        "act"
+      ],
+      "retarget_policy": "fizzle",
+      "effects": [
+        {
+          "op": "cut",
+          "seconds": 6,
+          "target": "aimed"
+        },
+        {
+          "op": "burst",
+          "amount": {
+            "l1": 4,
+            "l15": 6.4
+          }
+        }
+      ],
+      "textEn": "Pick one rival Act and Cut 6s of its Show Time. Crowd Pop: Gain +4 Hype on its stage. If your target is gone when this lands, the whole Trick fizzles.",
+      "crAncestor": "Zap (single-target)",
+      "hardAnsweredBy": [
+        "shadow_raccoon",
+        "slippery_seal"
+      ]
+    },
+    {
+      "specNumber": 8,
+      "id": "popcorn_blast",
+      "name": "Popcorn Blast",
+      "type": "trick",
+      "rarity": "common",
+      "cost": 3,
+      "arena": 1,
+      "aim": "stage",
+      "effects": [
+        {
+          "op": "cut",
+          "seconds": 5,
+          "target": "all_rival_acts_here"
+        },
+        {
+          "op": "burst",
+          "amount": {
+            "l1": 5,
+            "l15": 8.0
+          }
+        }
+      ],
+      "textEn": "Cut 5s of Show Time from every rival Act on the stage you pick. Crowd Pop: Gain +5 Hype on that stage.",
+      "crAncestor": "Arrows",
+      "hardAnsweredBy": []
+    },
+    {
+      "specNumber": 9,
+      "id": "squeaky_mouse",
+      "name": "Squeaky Mouse",
+      "type": "performer",
+      "rarity": "common",
+      "cost": 1,
+      "arena": 2,
+      "hypePerSecond": {
+        "l1": 1.0,
+        "l15": 1.6
+      },
+      "showTimeSeconds": 8,
+      "burst": {
+        "l1": 2,
+        "l15": 3.2
+      },
+      "textEn": "Entrance: Gain +2 Hype. Pumps 1/s for 8s.",
+      "crAncestor": "Skeletons / Ice Spirit",
+      "hardAnsweredBy": [
+        "water_balloon",
+        "popcorn_blast"
+      ]
+    },
+    {
+      "specNumber": 10,
+      "id": "startle_horn",
+      "name": "Startle Horn",
+      "type": "trick",
+      "rarity": "common",
+      "cost": 2,
+      "arena": 2,
+      "aim": "stage",
+      "effects": [
+        {
+          "op": "startle",
+          "seconds": 1.5,
+          "target": "all_rival_acts_here"
+        },
+        {
+          "op": "cut",
+          "seconds": 2,
+          "target": "all_rival_acts_here"
+        },
+        {
+          "op": "burst",
+          "amount": {
+            "l1": 6,
+            "l15": 9.6
+          }
+        }
+      ],
+      "textEn": "Startle every rival Act on the stage you pick for 1.5s, then Cut 2s from each. Startled Crescendos reset to their starting rate. Crowd Pop: Gain +6 Hype on that stage.",
+      "crAncestor": "Zap (tempo + Inferno reset)",
+      "hardAnsweredBy": []
+    },
+    {
+      "specNumber": 11,
+      "id": "pretzel_pigeons",
+      "name": "Pretzel Pigeons",
+      "type": "performer",
+      "rarity": "common",
+      "cost": 1,
+      "arena": 2,
+      "crew": 2,
+      "hypePerSecond": {
+        "l1": 1.15,
+        "l15": 1.84
+      },
+      "showTimeSeconds": 5,
+      "textEn": "Crew of 2. Each pigeon pumps 1.15/s for 5s.",
+      "crAncestor": "Skeletons (cycle)",
+      "hardAnsweredBy": [
+        "popcorn_blast",
+        "spotlight_flick"
+      ]
+    },
+    {
+      "specNumber": 12,
+      "id": "ferret_duo",
+      "name": "Ferret Duo",
+      "type": "performer",
+      "rarity": "common",
+      "cost": 2,
+      "arena": 3,
+      "crew": 2,
+      "hypePerSecond": {
+        "l1": 1.55,
+        "l15": 2.48
+      },
+      "showTimeSeconds": 7,
+      "textEn": "Crew of 2. Each ferret pumps 1.55/s for 7s.",
+      "crAncestor": "Spear Goblins",
+      "hardAnsweredBy": [
+        "popcorn_blast",
+        "stink_cloud"
+      ]
+    },
+    {
+      "specNumber": 13,
+      "id": "confetti_kid",
+      "name": "Confetti Kid",
+      "type": "performer",
+      "rarity": "common",
+      "cost": 3,
+      "arena": 1,
+      "hypePerSecond": {
+        "l1": 2.4,
+        "l15": 3.84
+      },
+      "showTimeSeconds": 10,
+      "finale": [
+        {
+          "op": "burst",
+          "amount": {
+            "l1": 9,
+            "l15": 14.4
+          }
+        }
+      ],
+      "textEn": "Pumps 2.4/s for 10s. Finale: Gain +9 Hype on this stage when it leaves. Leaving while Frozen skips the Finale.",
+      "crAncestor": "Balloon (delayed payload)",
+      "hardAnsweredBy": [
+        "freeze_pop",
+        "snowball_toss"
+      ],
+      "softAnsweredBy": [
+        "popcorn_blast"
+      ]
+    },
+    {
+      "specNumber": 14,
+      "id": "spotlight_flick",
+      "name": "Spotlight Flick",
+      "type": "trick",
+      "rarity": "common",
+      "cost": 1,
+      "arena": 1,
+      "aim": "unit",
+      "target_relation": "rival",
+      "target_types": [
+        "act"
+      ],
+      "retarget_policy": "fizzle",
+      "effects": [
+        {
+          "op": "cut",
+          "seconds": 3,
+          "target": "aimed"
+        },
+        {
+          "op": "burst",
+          "amount": {
+            "l1": 3,
+            "l15": 4.8
+          }
+        }
+      ],
+      "textEn": "Pick one rival Act and Cut 3s of its Show Time. Crowd Pop: Gain +3 Hype on its stage. If your target is gone when this lands, the whole Trick fizzles.",
+      "crAncestor": "(1-cost scalpel)",
+      "hardAnsweredBy": [
+        "shadow_raccoon",
+        "slippery_seal"
+      ]
+    },
+    {
+      "specNumber": 15,
+      "id": "mailman_sprint",
+      "name": "Mailman Sprint",
+      "type": "performer",
+      "rarity": "common",
+      "cost": 3,
+      "arena": 4,
+      "hypePerSecond": {
+        "l1": 3,
+        "l15": 4.8
+      },
+      "showTimeSeconds": 10,
+      "burst": {
+        "l1": 6,
+        "l15": 9.6
+      },
+      "burstCondition": "no_rival_act_here",
+      "textEn": "Entrance: Gain +6 Hype if no rival Act is on this stage. Pumps 3/s for 10s.",
+      "crAncestor": "Ram Rider (opportunist)",
+      "hardAnsweredBy": [
+        "startle_horn",
+        "water_balloon"
+      ]
+    },
+    {
+      "specNumber": 16,
+      "id": "shove",
+      "name": "Shove",
+      "type": "trick",
+      "rarity": "common",
+      "cost": 2,
+      "arena": 4,
+      "aim": "unit",
+      "target_relation": "rival",
+      "target_types": [
+        "performer"
+      ],
+      "retarget_policy": "fizzle",
+      "effects": [
+        {
+          "op": "cut",
+          "seconds": 4,
+          "target": "aimed"
+        },
+        {
+          "op": "shove",
+          "target": "aimed",
+          "fallback": [
+            {
+              "op": "cut",
+              "seconds": 4,
+              "target": "aimed"
+            }
+          ]
+        },
+        {
+          "op": "burst",
+          "amount": {
+            "l1": 5,
+            "l15": 8.0
+          }
+        }
+      ],
+      "textEn": "Pick one rival Performer that isn't Huge. Cut 4s from it, then push it to its owner's coldest other open stage. If none is open, Cut 4s more instead. Crowd Pop: Gain +5 Hype on its stage. If your target is gone when this lands, the whole Trick fizzles.",
+      "crAncestor": "The Log (knockback)",
+      "hardAnsweredBy": [
+        "sir_slothington",
+        "hype_dragon",
+        "shadow_raccoon",
+        "slippery_seal"
+      ]
+    },
+    {
+      "specNumber": 17,
+      "id": "snowball_toss",
+      "name": "Snowball Toss",
+      "type": "trick",
+      "rarity": "common",
+      "cost": 2,
+      "arena": 4,
+      "aim": "unit",
+      "target_relation": "rival",
+      "target_types": [
+        "act"
+      ],
+      "retarget_policy": "fizzle",
+      "effects": [
+        {
+          "op": "freeze",
+          "seconds": 2,
+          "target": "aimed"
+        },
+        {
+          "op": "cut",
+          "seconds": 4,
+          "target": "aimed"
+        },
+        {
+          "op": "burst",
+          "amount": {
+            "l1": 7,
+            "l15": 11.2
+          }
+        }
+      ],
+      "textEn": "Pick one rival Act. Freeze it for 2s and Cut 4s from it. Crowd Pop: Gain +7 Hype on its stage. If your target is gone when this lands, the whole Trick fizzles.",
+      "crAncestor": "Ice Spirit (mini-freeze)",
+      "hardAnsweredBy": [
+        "snow_cone_yeti",
+        "shadow_raccoon"
+      ]
+    },
+    {
+      "specNumber": 18,
+      "id": "drumline_ducks",
+      "name": "Drumline Ducks",
+      "type": "performer",
+      "rarity": "common",
+      "cost": 4,
+      "arena": 5,
+      "crew": 4,
+      "hypePerSecond": {
+        "l1": 1.25,
+        "l15": 2.0
+      },
+      "showTimeSeconds": 9,
+      "textEn": "Crew of 4. Each duck pumps 1.25/s for 9s.",
+      "crAncestor": "Minions",
+      "hardAnsweredBy": [
+        "popcorn_blast",
+        "stink_cloud"
+      ]
+    },
+    {
+      "specNumber": 19,
+      "id": "encore_flowers",
+      "name": "Encore Flowers",
+      "type": "trick",
+      "rarity": "common",
+      "cost": 3,
+      "arena": 5,
+      "aim": "unit",
+      "target_relation": "friendly",
+      "target_types": [
+        "performer"
+      ],
+      "retarget_policy": "fizzle",
+      "effects": [
+        {
+          "op": "encore",
+          "seconds": 9,
+          "target": "aimed"
+        },
+        {
+          "op": "burst",
+          "amount": {
+            "l1": 3,
+            "l15": 4.8
+          }
+        }
+      ],
+      "textEn": "Pick one of your Performers and Encore up to +9s of Show Time, never above its printed time. Crowd Pop: Gain +3 Hype on its stage. If your target is gone when this lands, the whole Trick fizzles.",
+      "crAncestor": "Heal",
+      "hardAnsweredBy": []
+    },
+    {
+      "specNumber": 20,
+      "id": "cannonball_coyote",
+      "name": "Cannonball Coyote",
+      "type": "performer",
+      "rarity": "common",
+      "cost": 3,
+      "arena": 5,
+      "hypePerSecond": {
+        "l1": 2.0,
+        "l15": 3.2
+      },
+      "showTimeSeconds": 5,
+      "finale": [
+        {
+          "op": "burst",
+          "amount": {
+            "l1": 24,
+            "l15": 38.4
+          }
+        }
+      ],
+      "textEn": "Pumps 2/s for a 5s run-up. Finale: Gain +24 Hype on this stage when it leaves. Leaving while Frozen skips the Finale.",
+      "crAncestor": "Balloon (payload you must deny)",
+      "hardAnsweredBy": [
+        "freeze_pop",
+        "snowball_toss"
+      ]
+    },
+    {
+      "specNumber": 21,
+      "id": "strongman_otter",
+      "name": "Strongman Otter",
+      "type": "performer",
+      "rarity": "rare",
+      "cost": 4,
+      "arena": 6,
+      "hypePerSecond": {
+        "l1": 3.35,
+        "l15": 5.36
+      },
+      "showTimeSeconds": 12,
+      "shieldSeconds": 4,
+      "finale": [
+        {
+          "op": "shove",
+          "target": "newest_rival_performer_here_not_huge",
+          "fallback": [
+            {
+              "op": "cut",
+              "seconds": 3,
+              "target": "newest_rival_performer_here_not_huge"
+            }
+          ]
+        }
+      ],
+      "textEn": "Shield: blocks the first 4s of Cuts. Pumps 3.35/s for 12s. Finale: push the newest rival Performer on this stage that isn't Huge to its owner's coldest other open stage. If none is open, Cut 3s from it instead. Leaving while Frozen skips the Finale.",
+      "crAncestor": "Dark Prince",
+      "hardAnsweredBy": [
+        "freeze_pop"
+      ],
+      "softAnsweredBy": [
+        "big_splash"
+      ]
+    },
+    {
+      "specNumber": 22,
+      "id": "big_splash",
+      "name": "Big Splash",
+      "type": "trick",
+      "rarity": "common",
+      "cost": 4,
+      "arena": 6,
+      "aim": "unit",
+      "target_relation": "rival",
+      "target_types": [
+        "act"
+      ],
+      "retarget_policy": "fizzle",
+      "effects": [
+        {
+          "op": "cut",
+          "seconds": 14,
+          "target": "aimed"
+        },
+        {
+          "op": "burst",
+          "amount": {
+            "l1": 6,
+            "l15": 9.6
+          }
+        }
+      ],
+      "textEn": "Pick one rival Act and Cut 14s of its Show Time. Crowd Pop: Gain +6 Hype on its stage. If your target is gone when this lands, the whole Trick fizzles.",
+      "crAncestor": "Fireball",
+      "hardAnsweredBy": [
+        "shadow_raccoon",
+        "slippery_seal"
+      ]
+    },
+    {
+      "specNumber": 23,
+      "id": "drumroll_dog",
+      "name": "Drumroll Dog",
+      "type": "performer",
+      "rarity": "common",
+      "cost": 3,
+      "arena": 6,
+      "hypePerSecond": {
+        "l1": 2,
+        "l15": 3.2
+      },
+      "showTimeSeconds": 10,
+      "crescendo": {
+        "stepRate": {
+          "l1": 1.0,
+          "l15": 1.6
+        },
+        "intervalSeconds": 2.5,
+        "capRate": {
+          "l1": 5.0,
+          "l15": 8.0
+        }
+      },
+      "textEn": "Performs for 10s. Crescendo: starts at 2/s, gains +1/s every 2.5s, up to 5/s. Startle resets it to the start.",
+      "crAncestor": "(common Inferno teacher)",
+      "hardAnsweredBy": [
+        "startle_horn",
+        "water_balloon"
+      ]
+    },
+    {
+      "specNumber": 24,
+      "id": "freeze_pop",
+      "name": "Freeze Pop",
+      "type": "trick",
+      "rarity": "rare",
+      "cost": 4,
+      "arena": 7,
+      "aim": "unit",
+      "target_relation": "rival",
+      "target_types": [
+        "act"
+      ],
+      "retarget_policy": "fizzle",
+      "effects": [
+        {
+          "op": "freeze",
+          "seconds": 6,
+          "target": "aimed"
+        },
+        {
+          "op": "cut",
+          "seconds": 4,
+          "target": "aimed"
+        },
+        {
+          "op": "burst",
+          "amount": {
+            "l1": 4,
+            "l15": 6.4
+          }
+        }
+      ],
+      "textEn": "Pick one rival Act. Freeze it for 6s and Cut 4s from it. A Frozen Act stops pumping and skips its Finale if it leaves. Crowd Pop: Gain +4 Hype on its stage. If your target is gone when this lands, the whole Trick fizzles.",
+      "crAncestor": "Freeze (scalpel)",
+      "hardAnsweredBy": [
+        "snow_cone_yeti",
+        "shadow_raccoon",
+        "slippery_seal"
+      ]
+    },
+    {
+      "specNumber": 25,
+      "id": "hype_hamster",
+      "name": "Hype Hamster",
+      "type": "performer",
+      "rarity": "rare",
+      "cost": 3,
+      "arena": 7,
+      "hypePerSecond": {
+        "l1": 1.1,
+        "l15": 1.76
+      },
+      "showTimeSeconds": 12,
+      "crescendo": {
+        "stepRate": {
+          "l1": 1,
+          "l15": 1.6
+        },
+        "intervalSeconds": 2,
+        "capRate": {
+          "l1": 4.1,
+          "l15": 6.56
+        }
+      },
+      "textEn": "Performs for 12s. Crescendo: starts at 1.1/s, gains +1/s every 2s, up to 4.1/s. Startle resets it to the start.",
+      "crAncestor": "(offensive Inferno)",
+      "hardAnsweredBy": [
+        "startle_horn",
+        "water_balloon"
+      ]
+    },
+    {
+      "specNumber": 26,
+      "id": "firefly_swarm",
+      "name": "Firefly Swarm",
+      "type": "performer",
+      "rarity": "common",
+      "cost": 3,
+      "arena": 7,
+      "crew": 5,
+      "hypePerSecond": {
+        "l1": 0.8,
+        "l15": 1.28
+      },
+      "showTimeSeconds": 8,
+      "textEn": "Crew of 5. Each firefly pumps 0.8/s for 8s.",
+      "crAncestor": "Minion Horde (wide)",
+      "hardAnsweredBy": [
+        "popcorn_blast",
+        "stink_cloud"
+      ]
+    },
+    {
+      "specNumber": 27,
+      "id": "amp_up",
+      "name": "Amp Up",
+      "type": "trick",
+      "rarity": "rare",
+      "cost": 3,
+      "arena": 8,
+      "aim": "stage",
+      "effects": [
+        {
+          "op": "amp_zone",
+          "ratePlus": {
+            "l1": 0.8,
+            "l15": 1.28
+          },
+          "durationSeconds": 24
+        },
+        {
+          "op": "burst",
+          "amount": {
+            "l1": 15,
+            "l15": 24.0
+          }
+        }
+      ],
+      "textEn": "Zone for 24s on the stage you pick: your Performers there gain +0.8/s each. Crowd Pop: Gain +15 Hype on that stage.",
+      "crAncestor": "Rage",
+      "hardAnsweredBy": []
+    },
+    {
+      "specNumber": 28,
+      "id": "shadow_raccoon",
+      "name": "Shadow Raccoon",
+      "type": "performer",
+      "rarity": "rare",
+      "cost": 3,
+      "arena": 8,
+      "sneak": true,
+      "hypePerSecond": {
+        "l1": 3.8,
+        "l15": 6.08
+      },
+      "showTimeSeconds": 10,
+      "textEn": "Sneak: Rival unit-aimed Tricks can't pick this Performer. Pumps 3.8/s for 10s.",
+      "crAncestor": "Royal Ghost",
+      "hardAnsweredBy": [
+        "popcorn_blast",
+        "stink_cloud"
+      ]
+    },
+    {
+      "specNumber": 29,
+      "id": "slippery_seal",
+      "name": "Slippery Seal",
+      "type": "performer",
+      "rarity": "rare",
+      "cost": 3,
+      "arena": 8,
+      "slipAway": true,
+      "hypePerSecond": {
+        "l1": 3.7,
+        "l15": 5.92
+      },
+      "showTimeSeconds": 10,
+      "textEn": "Slip Away: the first rival aimed Trick that targets it fizzles, then it hops to your coldest other open stage. Pumps 3.7/s for 10s.",
+      "crAncestor": "(dodge tech)",
+      "hardAnsweredBy": [
+        "popcorn_blast",
+        "stink_cloud"
+      ]
+    },
+    {
+      "specNumber": 30,
+      "id": "lifeguard_capybara",
+      "name": "Lifeguard Capybara",
+      "type": "performer",
+      "rarity": "rare",
+      "cost": 4,
+      "arena": 13,
+      "hypePerSecond": {
+        "l1": 3.5,
+        "l15": 5.6
+      },
+      "showTimeSeconds": 12,
+      "effects": [
+        {
+          "op": "encore",
+          "seconds": 4,
+          "target": "friendly_performer_least_show_time_here"
+        }
+      ],
+      "textEn": "Entrance: Encore up to +4s to your Performer on this stage with the least Show Time left, never above its printed time. Pumps 3.5/s for 12s.",
+      "crAncestor": "Battle Healer",
+      "hardAnsweredBy": [
+        "big_splash",
+        "water_balloon"
+      ]
+    },
+    {
+      "specNumber": 31,
+      "id": "bounce_house",
+      "name": "Bounce House",
+      "type": "attraction",
+      "rarity": "common",
+      "cost": 4,
+      "arena": 9,
+      "hypePerSecond": {
+        "l1": 1.45,
+        "l15": 2.32
+      },
+      "showTimeSeconds": 25,
+      "spawner": {
+        "intervalSeconds": 6,
+        "unit": {
+          "id": "bouncer",
+          "hypePerSecond": {
+            "l1": 1.0,
+            "l15": 1.6
+          },
+          "showTimeSeconds": 5
+        }
+      },
+      "textEn": "Sets up for 25s, pumping 1.45/s. Every 6s, a Bouncer joins this stage and pumps 1/s for 5s.",
+      "crAncestor": "Goblin Hut",
+      "hardAnsweredBy": [
+        "big_splash",
+        "stink_cloud"
+      ]
+    },
+    {
+      "specNumber": 32,
+      "id": "stink_cloud",
+      "name": "Stink Cloud",
+      "type": "trick",
+      "rarity": "rare",
+      "cost": 3,
+      "arena": 10,
+      "aim": "stage",
+      "effects": [
+        {
+          "op": "cut_zone",
+          "secondsPerSecond": 1.0,
+          "durationSeconds": 8
+        },
+        {
+          "op": "burst",
+          "amount": {
+            "l1": 3,
+            "l15": 4.8
+          }
+        }
+      ],
+      "textEn": "Zone for 8s on the stage you pick: every second, Cut 1s from each rival Act there. Crowd Pop: Gain +3 Hype on that stage.",
+      "crAncestor": "Poison",
+      "hardAnsweredBy": []
+    },
+    {
+      "specNumber": 33,
+      "id": "peacock_prince",
+      "name": "Peacock Prince",
+      "type": "performer",
+      "rarity": "rare",
+      "cost": 4,
+      "arena": 13,
+      "hypePerSecond": {
+        "l1": 4.0,
+        "l15": 6.4
+      },
+      "showTimeSeconds": 11,
+      "burst": {
+        "l1": 10,
+        "l15": 16.0
+      },
+      "burstCondition": "no_other_friendly_act_here",
+      "textEn": "Entrance: Gain +10 Hype if this is your only Act on this stage. Pumps 4/s for 11s.",
+      "crAncestor": "(solo diva)",
+      "hardAnsweredBy": [
+        "water_balloon",
+        "startle_horn"
+      ]
+    },
+    {
+      "specNumber": 34,
+      "id": "snack_cart",
+      "name": "Snack Cart",
+      "type": "attraction",
+      "rarity": "rare",
+      "cost": 4,
+      "arena": 11,
+      "hypePerSecond": {
+        "l1": 2.2,
+        "l15": 3.52
+      },
+      "showTimeSeconds": 22,
+      "pulse": {
+        "intervalSeconds": 5,
+        "ops": [
+          {
+            "op": "encore",
+            "seconds": 1,
+            "target": "friendly_performer_least_show_time_here"
+          }
+        ]
+      },
+      "textEn": "Sets up for 22s, pumping 2.2/s. Every 5s, Encore up to +1s to your Performer on this stage with the least Show Time left.",
+      "crAncestor": "(sustain drip)",
+      "hardAnsweredBy": [
+        "water_balloon",
+        "big_splash"
+      ]
+    },
+    {
+      "specNumber": 35,
+      "id": "bulldozer_beetle",
+      "name": "Bulldozer Beetle",
+      "type": "performer",
+      "rarity": "rare",
+      "cost": 5,
+      "arena": 15,
+      "hypePerSecond": {
+        "l1": 4.8,
+        "l15": 7.68
+      },
+      "showTimeSeconds": 13,
+      "effects": [
+        {
+          "op": "shove",
+          "target": "newest_rival_performer_here_not_huge",
+          "fallback": [
+            {
+              "op": "cut",
+              "seconds": 3,
+              "target": "newest_rival_performer_here_not_huge"
+            }
+          ]
+        }
+      ],
+      "textEn": "Entrance: push the newest rival Performer on this stage that isn't Huge to its owner's coldest other open stage. If none is open, Cut 3s from it instead. Pumps 4.8/s for 13s.",
+      "crAncestor": "(knockback on legs)",
+      "hardAnsweredBy": [
+        "freeze_pop",
+        "big_splash"
+      ]
+    },
+    {
+      "specNumber": 36,
+      "id": "snow_cone_yeti",
+      "name": "Snow Cone Yeti",
+      "type": "performer",
+      "rarity": "rare",
+      "cost": 5,
+      "arena": 16,
+      "huge": true,
+      "hypePerSecond": {
+        "l1": 4.8,
+        "l15": 7.68
+      },
+      "showTimeSeconds": 14,
+      "immunities": [
+        "freeze"
+      ],
+      "textEn": "Huge. Can't be Frozen. Pumps 4.8/s for 14s.",
+      "crAncestor": "Ice Golem (tech tank)",
+      "hardAnsweredBy": [
+        "big_splash",
+        "stink_cloud"
+      ]
+    },
+    {
+      "specNumber": 37,
+      "id": "magnet_beam",
+      "name": "Magnet Beam",
+      "type": "trick",
+      "rarity": "rare",
+      "cost": 3,
+      "arena": 12,
+      "aim": "stage",
+      "effects": [
+        {
+          "op": "magnet",
+          "target": "strongest_rival_performer_other_open_stage_not_huge",
+          "onMoved": [
+            {
+              "op": "cut",
+              "seconds": 4,
+              "target": "moved"
+            }
+          ],
+          "fallback": [
+            {
+              "op": "cut",
+              "seconds": 8,
+              "target": "strongest_rival_act_here"
+            }
+          ]
+        },
+        {
+          "op": "burst",
+          "amount": {
+            "l1": 10,
+            "l15": 16.0
+          }
+        }
+      ],
+      "textEn": "Aim at your side of a stage. Pull the strongest rival Performer that isn't Huge there from another open stage, then Cut 4s from it. If nothing can be pulled, Cut 8s from the strongest rival Act already there. Crowd Pop: Gain +10 Hype on that stage.",
+      "crAncestor": "Tornado (cross-lane)",
+      "hardAnsweredBy": [
+        "sir_slothington",
+        "hype_dragon"
+      ]
+    },
+    {
+      "specNumber": 38,
+      "id": "disco_panda",
+      "name": "Disco Panda",
+      "type": "performer",
+      "rarity": "epic",
+      "cost": 5,
+      "arena": 9,
+      "hypePerSecond": {
+        "l1": 3.8,
+        "l15": 6.08
+      },
+      "showTimeSeconds": 14,
+      "effects": [
+        {
+          "op": "amp_aura",
+          "ratePlus": {
+            "l1": 2.0,
+            "l15": 3.2
+          },
+          "who": "other_friendly_performers_here"
+        }
+      ],
+      "textEn": "Pumps 3.8/s for 14s. Amp: while it performs, your other Performers on this stage gain +2/s each.",
+      "crAncestor": "(Rage aura)",
+      "hardAnsweredBy": [
+        "water_balloon",
+        "freeze_pop"
+      ]
+    },
+    {
+      "specNumber": 39,
+      "id": "phoenix_chick",
+      "name": "Phoenix Chick",
+      "type": "performer",
+      "rarity": "legendary",
+      "cost": 5,
+      "arena": 10,
+      "hypePerSecond": {
+        "l1": 4.8,
+        "l15": 7.68
+      },
+      "showTimeSeconds": 10,
+      "finale": [
+        {
+          "op": "rebirth",
+          "unit": {
+            "id": "phoenix_reborn",
+            "hypePerSecond": {
+              "l1": 3.0,
+              "l15": 4.8
+            },
+            "showTimeSeconds": 8
+          }
+        }
+      ],
+      "textEn": "Pumps 4.8/s for 10s. Finale: returns for an encore show that pumps 3/s for 8s. Leaving while Frozen skips the Finale.",
+      "crAncestor": "Phoenix",
+      "hardAnsweredBy": [
+        "freeze_pop",
+        "blizzard"
+      ]
+    },
+    {
+      "specNumber": 40,
+      "id": "ninja_lemur",
+      "name": "Ninja Lemur",
+      "type": "performer",
+      "rarity": "epic",
+      "cost": 4,
+      "arena": 14,
+      "sneak": true,
+      "hypePerSecond": {
+        "l1": 4.0,
+        "l15": 6.4
+      },
+      "showTimeSeconds": 8,
+      "burst": {
+        "l1": 8,
+        "l15": 12.8
+      },
+      "textEn": "Sneak. Entrance: Gain +8 Hype. Pumps 4/s for 8s.",
+      "crAncestor": "(assassin)",
+      "hardAnsweredBy": [
+        "popcorn_blast",
+        "stink_cloud"
+      ]
+    },
+    {
+      "specNumber": 41,
+      "id": "parade_float",
+      "name": "Parade Float",
+      "type": "attraction",
+      "rarity": "rare",
+      "cost": 4,
+      "arena": 14,
+      "hypePerSecond": {
+        "l1": 1.55,
+        "l15": 2.48
+      },
+      "showTimeSeconds": 24,
+      "spawner": {
+        "intervalSeconds": 6,
+        "unit": {
+          "id": "marcher",
+          "hypePerSecond": {
+            "l1": 1.2,
+            "l15": 1.92
+          },
+          "showTimeSeconds": 5
+        }
+      },
+      "textEn": "Sets up for 24s, pumping 1.55/s. Every 6s, a Marcher joins this stage and pumps 1.2/s for 5s.",
+      "crAncestor": "Furnace (spawner)",
+      "hardAnsweredBy": [
+        "big_splash",
+        "stink_cloud"
+      ]
+    },
+    {
+      "specNumber": 42,
+      "id": "rollercoaster_rex",
+      "name": "Rollercoaster Rex",
+      "type": "performer",
+      "rarity": "rare",
+      "cost": 6,
+      "arena": 15,
+      "huge": true,
+      "hypePerSecond": {
+        "l1": 5.7,
+        "l15": 9.12
+      },
+      "showTimeSeconds": 15,
+      "textEn": "Huge. Pumps 5.7/s for 15s.",
+      "crAncestor": "P.E.K.K.A slot",
+      "hardAnsweredBy": [
+        "freeze_pop",
+        "big_splash"
+      ]
+    },
+    {
+      "specNumber": 43,
+      "id": "fireworks_tower",
+      "name": "Fireworks Tower",
+      "type": "attraction",
+      "rarity": "epic",
+      "cost": 5,
+      "arena": 11,
+      "hypePerSecond": {
+        "l1": 2.5,
+        "l15": 4.0
+      },
+      "showTimeSeconds": 20,
+      "finale": [
+        {
+          "op": "cut",
+          "seconds": 6,
+          "target": "all_rival_acts_here"
+        }
+      ],
+      "textEn": "Sets up for 20s, pumping 2.5/s. Finale: Cut 6s from every rival Act on this stage when it leaves. Leaving while Frozen skips the Finale.",
+      "crAncestor": "(death-nova building)",
+      "hardAnsweredBy": [
+        "freeze_pop"
+      ],
+      "softAnsweredBy": [
+        "water_balloon"
+      ]
+    },
+    {
+      "specNumber": 44,
+      "id": "inferno_tortoise",
+      "name": "Inferno Tortoise",
+      "type": "performer",
+      "rarity": "epic",
+      "cost": 6,
+      "arena": 16,
+      "huge": true,
+      "hypePerSecond": {
+        "l1": 3,
+        "l15": 4.8
+      },
+      "showTimeSeconds": 16,
+      "crescendo": {
+        "stepRate": {
+          "l1": 0.9,
+          "l15": 1.44
+        },
+        "intervalSeconds": 2,
+        "capRate": {
+          "l1": 8,
+          "l15": 12.8
+        }
+      },
+      "textEn": "Huge. Performs for 16s. Crescendo: starts at 3/s, gains +0.9/s every 2s, up to 8/s. Startle resets it to the start.",
+      "crAncestor": "Inferno Dragon",
+      "hardAnsweredBy": [
+        "startle_horn",
+        "freeze_pop",
+        "big_splash"
+      ]
+    },
+    {
+      "specNumber": 45,
+      "id": "blizzard",
+      "name": "Blizzard",
+      "type": "trick",
+      "rarity": "epic",
+      "cost": 4,
+      "arena": 12,
+      "aim": "stage",
+      "effects": [
+        {
+          "op": "freeze",
+          "seconds": 5,
+          "target": "all_rival_acts_here"
+        },
+        {
+          "op": "cut",
+          "seconds": 1,
+          "target": "all_rival_acts_here"
+        },
+        {
+          "op": "burst",
+          "amount": {
+            "l1": 5,
+            "l15": 8.0
+          }
+        }
+      ],
+      "textEn": "Freeze every rival Act on the stage you pick for 5s, then Cut 1s from each. Crowd Pop: Gain +5 Hype on that stage.",
+      "crAncestor": "Freeze (classic area)",
+      "hardAnsweredBy": [
+        "snow_cone_yeti"
+      ]
+    },
+    {
+      "specNumber": 46,
+      "id": "marching_mammoth",
+      "name": "Marching Mammoth",
+      "type": "performer",
+      "rarity": "rare",
+      "cost": 6,
+      "arena": 16,
+      "huge": true,
+      "hypePerSecond": {
+        "l1": 4.9,
+        "l15": 7.84
+      },
+      "showTimeSeconds": 16,
+      "textEn": "Huge. Pumps 4.9/s for 16s.",
+      "crAncestor": "Golem slot",
+      "hardAnsweredBy": [
+        "freeze_pop",
+        "big_splash"
+      ]
+    },
+    {
+      "specNumber": 47,
+      "id": "ghost_conductor",
+      "name": "Ghost Conductor",
+      "type": "performer",
+      "rarity": "epic",
+      "cost": 5,
+      "arena": 17,
+      "hypePerSecond": {
+        "l1": 5.6,
+        "l15": 8.96
+      },
+      "showTimeSeconds": 12,
+      "finale": [
+        {
+          "op": "encore",
+          "seconds": 4,
+          "target": "all_friendly_performers_here"
+        }
+      ],
+      "textEn": "Pumps 5.6/s for 12s. Finale: Encore up to +4s to each of your Performers on this stage, never above printed time. Leaving while Frozen skips the Finale.",
+      "crAncestor": "(death rally)",
+      "hardAnsweredBy": [
+        "freeze_pop"
+      ],
+      "softAnsweredBy": [
+        "big_splash"
+      ]
+    },
+    {
+      "specNumber": 48,
+      "id": "carousel",
+      "name": "Carousel",
+      "type": "attraction",
+      "rarity": "epic",
+      "cost": 5,
+      "arena": 17,
+      "hypePerSecond": {
+        "l1": 2.25,
+        "l15": 3.6
+      },
+      "showTimeSeconds": 24,
+      "pulse": {
+        "intervalSeconds": 6,
+        "ops": [
+          {
+            "op": "encore",
+            "seconds": 2,
+            "target": "all_friendly_performers_here"
+          }
+        ]
+      },
+      "textEn": "Sets up for 24s, pumping 2.25/s. Every 6s, Encore up to +2s to each of your Performers on this stage, never above printed time.",
+      "crAncestor": "(sustain engine)",
+      "hardAnsweredBy": [
+        "big_splash",
+        "water_balloon"
+      ]
+    },
+    {
+      "specNumber": 49,
+      "id": "hype_train",
+      "name": "Hype Train",
+      "type": "attraction",
+      "rarity": "epic",
+      "cost": 6,
+      "arena": 17,
+      "hypePerSecond": {
+        "l1": 2.5,
+        "l15": 4.0
+      },
+      "showTimeSeconds": 21,
+      "pulse": {
+        "intervalSeconds": 7,
+        "ops": [
+          {
+            "op": "burst",
+            "amount": {
+              "l1": 12,
+              "l15": 19.2
+            }
+          }
+        ]
+      },
+      "textEn": "Sets up for 21s, pumping 2.5/s. Every 7s, Gain +12 Hype on this stage.",
+      "crAncestor": "(pulse-burst engine)",
+      "hardAnsweredBy": [
+        "big_splash",
+        "water_balloon"
+      ]
+    },
+    {
+      "specNumber": 50,
+      "id": "hype_dragon",
+      "name": "Hype Dragon",
+      "type": "performer",
+      "rarity": "legendary",
+      "cost": 8,
+      "arena": 18,
+      "huge": true,
+      "hypePerSecond": {
+        "l1": 6.1,
+        "l15": 9.76
+      },
+      "showTimeSeconds": 15,
+      "burst": {
+        "l1": 10,
+        "l15": 16.0
+      },
+      "shieldSeconds": 5,
+      "textEn": "Huge. Entrance: Gain +10 Hype. Shield: blocks the first 5s of Cuts. Pumps 6.1/s for 15s.",
+      "crAncestor": "Mega Knight (marquee)",
+      "hardAnsweredBy": [
+        "freeze_pop",
+        "blizzard",
+        "big_splash"
+      ]
+    },
+    {
+      "specNumber": 51,
+      "id": "grand_parade",
+      "name": "The Grand Parade",
+      "type": "trick",
+      "rarity": "legendary",
+      "cost": 5,
+      "arena": 18,
+      "aim": "stage",
+      "scope": "global_open_stages",
+      "effects": [
+        {
+          "op": "cut",
+          "seconds": 4,
+          "target": "all_rival_acts_all_open_stages"
+        },
+        {
+          "op": "burst_all_open_stages",
+          "amount": {
+            "l1": 6,
+            "l15": 9.6
+          }
+        }
+      ],
+      "textEn": "Cut 4s from every rival Act on every open stage. Crowd Pop: Gain +6 Hype on every open stage.",
+      "crAncestor": "(global splash)",
+      "hardAnsweredBy": [
+        "strongman_otter",
+        "hype_dragon"
+      ]
+    },
+    {
+      "specNumber": 52,
+      "id": "kraken_tank",
+      "name": "The Kraken Tank",
+      "type": "attraction",
+      "rarity": "legendary",
+      "cost": 7,
+      "arena": 18,
+      "hypePerSecond": {
+        "l1": 4.75,
+        "l15": 7.6
+      },
+      "showTimeSeconds": 20,
+      "pulse": {
+        "intervalSeconds": 8,
+        "ops": [
+          {
+            "op": "magnet",
+            "target": "strongest_rival_performer_other_open_stage_not_huge",
+            "onMoved": [
+              {
+                "op": "startle",
+                "seconds": 1,
+                "target": "moved"
+              }
+            ]
+          }
+        ]
+      },
+      "textEn": "Sets up for 20s, pumping 4.75/s. Every 8s, pull the strongest rival Performer that isn't Huge from another open stage to this stage, then Startle it for 1s. If nothing can be pulled, it idles.",
+      "crAncestor": "(Tornado on a timer)",
+      "hardAnsweredBy": [
+        "freeze_pop",
+        "big_splash"
+      ]
+    }
+  ],
+  "starter_deck": [
+    "rocket_rabbit",
+    "bruno_the_bear",
+    "beach_ball_crew",
+    "confetti_kid",
+    "sir_slothington",
+    "balloon_vendor",
+    "spotlight_flick",
+    "popcorn_blast"
+  ],
+  "rarity_census": {
+    "common": 24,
+    "rare": 16,
+    "epic": 8,
+    "legendary": 4
+  },
+  "archetypes": {
+    "starter": [
+      "rocket_rabbit",
+      "bruno_the_bear",
+      "beach_ball_crew",
+      "confetti_kid",
+      "sir_slothington",
+      "balloon_vendor",
+      "spotlight_flick",
+      "popcorn_blast"
+    ],
+    "rush": [
+      "squeaky_mouse",
+      "rocket_rabbit",
+      "ferret_duo",
+      "mailman_sprint",
+      "ninja_lemur",
+      "cannonball_coyote",
+      "startle_horn",
+      "spotlight_flick"
+    ],
+    "heavy": [
+      "sir_slothington",
+      "rollercoaster_rex",
+      "hype_dragon",
+      "bruno_the_bear",
+      "squeaky_mouse",
+      "freeze_pop",
+      "water_balloon",
+      "snack_cart"
+    ],
+    "control": [
+      "piano_llama",
+      "strongman_otter",
+      "shadow_raccoon",
+      "peacock_prince",
+      "big_splash",
+      "water_balloon",
+      "carousel",
+      "blizzard"
+    ],
+    "swarm": [
+      "beach_ball_crew",
+      "parade_float",
+      "drumline_ducks",
+      "firefly_swarm",
+      "pretzel_pigeons",
+      "bounce_house",
+      "balloon_vendor",
+      "water_balloon"
+    ],
+    "support": [
+      "balloon_vendor",
+      "spotlight_flick",
+      "lifeguard_capybara",
+      "peacock_prince",
+      "bruno_the_bear",
+      "piano_llama",
+      "encore_flowers",
+      "water_balloon"
+    ],
+    "finale": [
+      "confetti_kid",
+      "phoenix_chick",
+      "ghost_conductor",
+      "fireworks_tower",
+      "hype_train",
+      "grand_parade",
+      "water_balloon",
+      "snowball_toss"
+    ],
+    "circus": [
+      "shove",
+      "magnet_beam",
+      "bulldozer_beetle",
+      "kraken_tank",
+      "slippery_seal",
+      "marching_mammoth",
+      "squeaky_mouse",
+      "piano_llama"
+    ],
+    "crescendo": [
+      "drumroll_dog",
+      "hype_hamster",
+      "inferno_tortoise",
+      "snow_cone_yeti",
+      "disco_panda",
+      "stink_cloud",
+      "amp_up",
+      "encore_flowers"
+    ],
+    "engines": [
+      "bounce_house",
+      "parade_float",
+      "snack_cart",
+      "carousel",
+      "ferret_duo",
+      "hype_train",
+      "water_balloon",
+      "popcorn_blast"
+    ],
+    "zone_control": [
+      "stink_cloud",
+      "blizzard",
+      "grand_parade",
+      "piano_llama",
+      "marching_mammoth",
+      "sir_slothington",
+      "big_splash",
+      "squeaky_mouse"
+    ]
+  },
+  "keyword_users_exceptions": {
+    "slip_away": "single-user protection tech by design (Slippery Seal)"
+  },
+  "burst_share_exceptions": {}
+}
