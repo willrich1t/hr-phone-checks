@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b1147">
+<meta name="robots" content="noindex">
+<title>Paint the Park: old against new</title>
+<style>
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#1b1147;color:#fff;font:500 17px/1.45 system-ui,-apple-system,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:520px;margin:0 auto;padding:calc(24px + env(safe-area-inset-top)) 20px calc(28px + env(safe-area-inset-bottom))}
+h1{margin:0 0 12px;font-size:28px;line-height:1.15;color:#ffd35c}
+p,ul{margin:0 0 14px}ul{padding-left:22px}li{margin:0 0 4px}
+label{display:block;margin:0 0 16px;font-size:15px}
+input{display:block;width:100%;margin-top:4px;padding:11px 12px;border:2px solid #5b46b8;border-radius:12px;background:#2b1d6b;color:#fff;font:inherit;font-size:17px}
+button{display:block;width:100%;min-height:54px;margin:0 0 12px;border:0;border-radius:16px;font:inherit;font-size:20px;font-weight:700;background:#ffc93c;color:#3b2100}
+button.second{min-height:46px;background:#38277f;color:#fff;font-size:16px}
+button[disabled]{opacity:.55}
+button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+pre{margin:0 0 14px;padding:12px;border-radius:12px;background:#120a33;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+#note:empty{display:none}
+#play{position:fixed;inset:0;background:#1b1147;display:none}
+body.running #play{display:block}body.running main{display:none}body.running{overflow:hidden;touch-action:none}
+#play iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
+#say{position:absolute;left:0;right:0;top:calc(40% - 40px);z-index:2;padding:16px 24px;text-align:center;font-weight:700;background:#1b1147}
+#say[hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+<section id="before">
+<h1>Old against new</h1>
+<p>This page plays the old and the new Paint the Park by turns and tells how each ran on this phone. It takes about <span id="long">7</span> minutes and needs no touch.</p>
+<ul><li>Low Power Mode and battery saver off, other apps closed.</li><li>Leave the page open and the phone lying until it says that it is finished.</li><li>It uses about 80 MB of data, so Wi-Fi is better. There is no sound.</li></ul>
+<label>Which phone is this?<input id="name" autocomplete="off" maxlength="60"></label>
+<button id="go">Start</button>
+</section>
+<section id="after" hidden>
+<h1>Finished</h1>
+<p>Please copy the result and paste it into the chat.</p>
+<button id="copy">Copy the result</button>
+<button id="file" class="second" hidden>Send it as a file</button>
+<pre id="text"></pre>
+<button id="again" class="second">Play the test once more</button>
+</section>
+<p id="note" role="status"></p>
+</main>
+<div id="play"><div id="say" role="status"></div></div>
+<script src="run.js?speed1-100752d-a045367"></script>
+</body>
+</html>
